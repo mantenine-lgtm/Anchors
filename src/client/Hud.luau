@@ -571,8 +571,16 @@ local function fillResults(data: any)
 			y += 44
 		end
 		local reward = string.format("코인 +%s", Fmt.comma(me.coins))
+		-- 코인 중 황금 항로·미션 보너스로 더 받은 몫
+		local parts = {}
 		if type(me.goldenCoins) == "number" and me.goldenCoins > 0 then
-			reward ..= string.format(" (황금 항로 +%s)", Fmt.comma(me.goldenCoins))
+			table.insert(parts, string.format("황금 항로 +%s", Fmt.comma(me.goldenCoins)))
+		end
+		if type(me.bonusCoins) == "number" and me.bonusCoins > 0 then
+			table.insert(parts, string.format("미션 보너스 +%s", Fmt.comma(me.bonusCoins)))
+		end
+		if #parts > 0 then
+			reward ..= " (" .. table.concat(parts, " · ") .. ")"
 		end
 		if me.tickets > 0 then
 			reward ..= string.format(" · 티켓 +%d", me.tickets)
