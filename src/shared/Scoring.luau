@@ -122,17 +122,36 @@ function Scoring.rank(id: string, contributions: { [string]: number }, entries: 
 	return rank, people
 end
 
--- 코인: 거리만큼. 황금 항로를 쓴 뒤로 난 거리(goldenKm)는 goldenMultiplier 배. 자리 비움이면 절반.
-function Scoring.coins(distanceKm: number, afk: boolean, goldenKm: number?, goldenMultiplier: number?): number
+-- 코인: 거리만큼. 황금 항로를 쓴 뒤로 난 거리(goldenKm)는 goldenMultiplier 배. bonus(미션 보너스 합)를 더하고, 자리 비움이면 합계를 절반.
+function Scoring.coins(distanceKm: number, afk: boolean, goldenKm: number?, goldenMultiplier: number?, bonus: number?): number
 	local km = distanceKm
 	if goldenKm ~= nil and goldenMultiplier ~= nil and goldenKm > 0 then
 		km += math.clamp(goldenKm, 0, math.max(distanceKm, 0)) * (goldenMultiplier - 1)
 	end
 	local coins = math.floor(km * Config.Rewards.CoinsPerKm)
+	if bonus ~= nil and bonus > 0 then
+		coins += math.floor(bonus)
+	end
 	if afk then
 		coins = math.floor(coins * Config.Rewards.AfkCoinFactor)
 	end
 	return coins
+end
+
+-- 미션 보너스: 미션 1번 성공에 받는 코인 = 이번 판 예상 코인(예상 거리 × CoinsPerKm)의 MissionBonusShare (Config.Rewards).
+-- 보기 좋게 앞 두 자리만 남기고 반올림 (1,234 -> 1,200), 적어도 MissionBonusMin. 이상한 값(음수·NaN)은 0 km 로 봄
+function Scoring.missionBonus(expectedKm: number?): number
+	local R = Config.Rewards
+	local km = if type(expectedKm) == "number" and expectedKm == expectedKm and expectedKm > 0 then expectedKm else 0
+	local raw = math.min(km, 1e12) * R.CoinsPerKm * R.MissionBonusShare
+	local rounded: number
+	if raw < 100 then
+		rounded = math.floor(raw + 0.5)
+	else
+		local unit = 10 ^ (math.floor(math.log10(raw)) - 1)
+		rounded = math.floor(raw / unit + 0.5) * unit
+	end
+	return math.max(rounded, R.MissionBonusMin)
 end
 
 -- 비행 중 화면에 보여 줄 이번 비행 코인 (정산의 Scoring.coins 와 같은 계산, 자리 비움 반영 전)과 그중 부스터마다의 몫.

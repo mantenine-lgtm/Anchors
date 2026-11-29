@@ -29,6 +29,20 @@ Ui.FontLight = Enum.Font.GothamMedium
 Ui.RefWidth = 1280
 Ui.RefHeight = 720
 
+-- 비행 화면 아래 가운데에 쌓는 것들 (기준 단위, 화면 아래 끝에서 잰 높이. Nick 11-29: 비행 거리와 충격파와의 거리는
+-- 화면 아래쪽에 같이, 커맨드는 그 위에): 맨 아래 거리 판(Hud) → 그 바로 위 미션 판(MissionUi) → 그 위 감사 버튼(Hud).
+-- 너비 600 은 양옆 연타 버튼(왼쪽 끝에서 60~260, 오른쪽 끝에서 50~250) 사이에 들어감 (기준 화면 가로는 늘 1280 이상).
+-- 그 위 한 줄 안내·위기 경고·아이템 알림(화면 높이 33% 쯤부터)과 닿지 않게 틈은 작게: 휴대폰 안전 영역(홈 막대)에서도 안 닿음.
+Ui.Bottom = {
+	Width = 600,
+	DistanceGap = 10, -- 화면 아래 끝 ~ 거리 판 아래 끝
+	DistanceHeight = 56,
+	MissionGap = 6, -- 거리 판 위 끝 ~ 미션 판 아래 끝
+	MissionHeight = 162,
+}
+Ui.Bottom.Mission = Ui.Bottom.DistanceGap + Ui.Bottom.DistanceHeight + Ui.Bottom.MissionGap -- 미션 판 아래 끝
+Ui.Bottom.MissionTop = Ui.Bottom.Mission + Ui.Bottom.MissionHeight -- 미션 판 위 끝 (코인은 이보다 아래로 안 감)
+
 -- 인스턴스를 만들고 속성을 한 번에 넣음 (Parent 는 맨 마지막에)
 function Ui.make(className: string, props: { [string]: any }?): any
 	local instance: any = Instance.new(className)

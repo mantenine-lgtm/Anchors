@@ -6,8 +6,10 @@
 --   (쓴 사람을 비추는 클로즈업이 끝나 카메라가 내 캐릭터로 돌아온 뒤에).
 -- - 내 캐릭터에 닿은 코인은 머리 둘레를 잠깐 돌고 (무더기가 다 모일 때까지, 길어도 0.8초), 머리 위에 '+N'(부스터면 '+N 터보 엔진')을 띄운 뒤
 --   칸으로 날아갑니다. 전광판·쓴 사람이 화면 밖이면 그쪽 화면 가장자리에서 날아옵니다. 칸 숫자는 코인이 칸에 닿을 때 오름.
--- - 내 캐릭터가 화면에 없으면(바깥 시점·클로즈업) 거리 코인은 위쪽 거리 글자에서, 부스터 코인은 화면 가운데에서 바로 칸으로 날아가고
---   '+N'은 칸 아래에 뜹니다.
+-- - 미션 보너스 (Nick 11-29): 미션에 성공하면 서버가 보너스 코인(Config.Rewards.MissionBonusShare)을 알려 주고, 그 코인이 부스터 코인처럼
+--   초록 빛무리로 화면 아래 미션 판('나: 성공' 줄 위)에서 터져 나와 내 캐릭터로 모였다가 머리 위에 '+N 미션 보너스'를 띄우고 칸으로 들어갑니다.
+-- - 내 캐릭터가 화면에 없으면(바깥 시점·클로즈업) 거리 코인은 위쪽 거리 글자에서, 부스터 코인은 화면 가운데에서, 미션 보너스는 미션 판에서
+--   바로 칸으로 날아가고 '+N'은 칸 아래에 뜹니다.
 -- - 한 번에 들어오는 코인이 많을수록 코인 수·크기·퍼지는 폭·글자·고리·반짝임·소리가 커지고, 적으면 작게 들어옵니다.
 --   크기는 이번 판 예상 코인(조립 때 예상 거리 × CoinsPerKm)에 대한 비율이라 장비가 좋아져도 같은 비율이면 같은 느낌입니다.
 -- - 숫자는 정산과 같은 계산(Scoring.liveCoins, 자리 비움이면 절반)이라 비행이 끝나면 '이번 비행 +N'은 정산 화면의
@@ -60,7 +62,7 @@ local POPUP_SECONDS = 1.4
 -- 내 캐릭터로 모으기 (기준 단위)
 local EDGE = 28 -- 화면 밖(전광판·쓴 사람)에서 오는 코인이 나타나는 좌우 가장자리 여백
 local EDGE_TOP = 64 -- 위쪽 가장자리 (위쪽 제목·칸 줄 아래)
-local BOTTOM_KEEP = 200 -- 아래쪽 미션 판(아래 끝에서 184까지) 자리: 코인이 그 위로 지나가지 않게 비워 둠
+local BOTTOM_KEEP = Ui.Bottom.MissionTop + 16 -- 아래쪽 미션 판·거리 판(아래 끝에서 Ui.Bottom.MissionTop 까지) 자리: 코인이 그 위로 지나가지 않게 비워 둠
 local HEAD_MAX_DEPTH = 45 -- 내 머리가 카메라에서 이보다 멀면 (바깥 시점처럼) 머리로 모으지 않음
 local ORBIT_RADIUS = 16 -- 머리 둘레를 도는 코인의 가로 반지름 (세로는 절반)
 local ORBIT_SPEED = 7 -- 머리 둘레를 도는 빠르기 (라디안/초)
@@ -75,13 +77,18 @@ local CAMERA_SETTLE = 0.15 -- 클로즈업이 끝난 뒤 카메라가 내 캐릭
 local HUD_TEXTS = { "Toast", "CrisisLabel", "ItemBanner" }
 local HEAD_LABEL_WIDTH = 360
 
+-- 미션 보너스 무더기 (부스터 코인과 같은 길로 날지만 부스터가 아님): 무더기·코인 그림의 Booster 속성에 이 이름을 씀
+local MISSION = "Mission"
+local MISSION_NAME = "미션 보너스"
+local MISSION_COLOR = C.Green -- 미션 결과의 '나: 성공' 글자 색
+
 local GOLD = Color3.fromRGB(255, 196, 46)
 local GOLD_DARK = Color3.fromRGB(184, 116, 12)
 local GOLD_LIGHT = Color3.fromRGB(255, 238, 150)
 
 type Burst = {
 	serial: number,
-	id: string?, -- 부스터 Id (거리 코인이면 nil)
+	id: string?, -- 부스터 Id (거리 코인이면 nil, 미션 보너스면 MISSION)
 	amount: number, -- 이 무더기의 코인 (자리 비움 반영 전)
 	power: number, -- 0(가장 작음) ~ 1(가장 화려함)
 	count: number, -- 날린 코인 그림 수
@@ -128,7 +135,7 @@ type Sprite = {
 
 type HeadLabel = {
 	label: TextLabel,
-	id: string?, -- 부스터 Id (거리 코인이면 nil)
+	id: string?, -- 부스터 Id (거리 코인이면 nil, 미션 보너스면 MISSION)
 	serial: number, -- 이 글자를 만든 무더기
 	burst: Burst,
 	amount: number, -- 지금까지 머리에 닿은 코인 (자리 비움 반영 전)
@@ -201,8 +208,17 @@ local headDepth = 1 -- 카메라에서 머리까지 거리 (스터드)
 local headFresh = false -- 이번 프레임에 머리가 다시 보이기 시작함 (카메라가 바뀜)
 local labelBase = 0 -- 머리 위 '+N' 글자 묶음의 아래 끝 (안내 글자와 겹치면 그 위로)
 local labelDodge = 0 -- 안내 글자를 피해 글자 묶음을 머리 위에서 더 올린 만큼
+local labelHold = false -- 안내 글자 위로 비킨 적이 있음: 내려오는 길에 그 글자가 있으면 사라질 때까지 위에 머묾
 local closeupSeen = -math.huge -- 클로즈업을 마지막으로 본 때 (os.clock)
 local hudTexts: { GuiObject } = {}
+local missionPanel: GuiObject? = nil -- 화면 아래 가운데 미션 판 (MissionUi 가 만든 것. 미션 보너스 코인이 나오는 곳)
+
+-- 이번 비행의 미션 보너스 (모두 자리 비움 반영 전 값). 서버가 미션 결과와 함께 보내 주고, 정산 코인에도 들어 있음
+local bonusEarned = 0 -- 받은 미션 보너스 합
+local bonusDue = 0 -- 받았지만 아직 날리지 않은 것
+local bonusFrom = 0 -- 그것을 받은 때 (os.clock)
+local bonusClaimed = 0 -- 날려 보낸 것
+local bonusLanded = 0 -- 그중 칸에 닿은 것
 
 -- 보유 코인 (칸의 큰 숫자). 서버는 정산 때 한꺼번에 보유 코인을 늘리므로, 비행 중에는 화면에서 따로 셈
 local inFlight = false -- 탄 사람: 비행 시작 ~ 정산 코인이 다 날아와 닿을 때까지 '비행 전 보유 코인 + 닿은 코인'을 보임
@@ -237,6 +253,20 @@ local function sortOrder()
 		end
 		return a < b
 	end)
+end
+
+-- 무더기 이름 ('+N 이름'): 부스터 이름 또는 '미션 보너스'
+local function nameOf(id: string): string
+	if id == MISSION then
+		return MISSION_NAME
+	end
+	local info = Boosters.get(id)
+	return if info then info.Name else "부스터"
+end
+
+-- 무더기 색: 부스터 색 또는 미션 보너스 초록
+local function colorOf(id: string): Color3
+	return if id == MISSION then MISSION_COLOR else BoosterMenu.colorOf(id)
 end
 
 -- ------------------------------------------------------------ 계산
@@ -447,6 +477,37 @@ local function orbitPoint(s: Sprite, t: number): (number, number)
 	return headX + math.cos(angle) * ORBIT_RADIUS, headY - 4 + math.sin(angle) * ORBIT_RADIUS * 0.5
 end
 
+-- 미션 판을 찾아 둠 (MissionUi 가 만든 것)
+local function findMissionPanel(): GuiObject?
+	local found = missionPanel
+	if found ~= nil and found.Parent ~= nil then
+		return found
+	end
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	local gui = playerGui and playerGui:FindFirstChild("RoflyMission")
+	local missionRoot = gui and gui:FindFirstChild("Root")
+	local panel = missionRoot and missionRoot:FindFirstChild("MissionPanel")
+	missionPanel = if panel and panel:IsA("GuiObject") then panel else nil
+	return missionPanel
+end
+
+-- 미션 보너스 코인이 나오는 화면 자리: 아래 가운데 미션 판의 위 끝 가운데 ('나: 성공' 줄 위).
+-- 코인이 미션 판을 가리지 않게 다닐 수 있는 곳 안(미션 판 바로 위)으로 당김. 판을 못 찾으면 그 자리 (아래 가운데)
+local function panelPoint(): (number, number)
+	local refW, refH = refSize()
+	local left, right, top, bottom = band(refW, refH)
+	local x, y = refW * 0.5, bottom
+	local panel = findMissionPanel()
+	if panel ~= nil and panel.AbsoluteSize.X > 0 then
+		local origin = flyRoot.AbsolutePosition
+		local scale = flyRoot:FindFirstChildOfClass("UIScale")
+		local s = if scale and scale.Scale > 0 then scale.Scale else 1
+		x = (panel.AbsolutePosition.X + panel.AbsoluteSize.X * 0.5 - origin.X) / s
+		y = (panel.AbsolutePosition.Y - origin.Y) / s
+	end
+	return math.clamp(x, left, right), math.clamp(y, top, bottom)
+end
+
 -- 화면 가운데의 안내 글자들을 찾아 둠 (Hud 가 만든 것)
 local function findHudTexts()
 	if #hudTexts > 0 then
@@ -494,6 +555,28 @@ local function clearOfHud(x: number, bottom: number, height: number): number
 	return bottom
 end
 
+-- 글자 묶음이 지금 아래 끝(current)에서 target 까지 내려가는 길에 보이는 안내 글자가 있으면 그 글자 바로 위의 아래 끝
+-- (없으면 target). 천천히 내려오며 글자 위를 오래 지나가지 않게, 그 글자가 사라질 때까지 위에 머물게 함
+local function stopAboveHud(x: number, current: number, target: number): number
+	findHudTexts()
+	local origin = flyRoot.AbsolutePosition
+	local scale = flyRoot:FindFirstChildOfClass("UIScale")
+	local s = if scale and scale.Scale > 0 then scale.Scale else 1
+	local stop = target
+	for _, item in ipairs(hudTexts) do
+		if item.Visible and item.Parent ~= nil then
+			local position, size = item.AbsolutePosition, item.AbsoluteSize
+			local top = (position.Y - origin.Y) / s
+			local left = (position.X - origin.X) / s
+			local right = (position.X + size.X - origin.X) / s
+			if top >= current and top - 4 < stop and x + HEAD_LABEL_WIDTH / 2 > left and x - HEAD_LABEL_WIDTH / 2 < right then
+				stop = top - 4
+			end
+		end
+	end
+	return stop
+end
+
 -- ------------------------------------------------------------ 소리
 local function playSound(speed: number, volume: number, force: boolean?)
 	if #sounds == 0 then
@@ -522,8 +605,7 @@ local function popup(burst: Burst)
 	local amount = math.floor(burst.amount * afkFactor())
 	local text = "+" .. Fmt.comma(amount)
 	if burst.id ~= nil then
-		local info = Boosters.get(burst.id)
-		text ..= " " .. (if info then info.Name else "부스터")
+		text ..= " " .. nameOf(burst.id)
 	end
 	if burst.power >= 0.7 then
 		text ..= "!"
@@ -596,9 +678,10 @@ local function gleam(power: number)
 end
 
 -- ------------------------------------------------------------ 날리기
--- 코인 amount 개를 한 무더기로 날림. id 가 있으면 부스터 코인, 없으면 거리 코인.
+-- 코인 amount 개를 한 무더기로 날림. id 가 있으면 부스터 코인(MISSION 이면 미션 보너스), 없으면 거리 코인.
 -- 내 캐릭터가 보이면: 거리 코인은 전광판 거리 숫자에서, 부스터 코인은 쓴 사람 캐릭터에서 나옴 (화면 밖이면 그쪽 가장자리에서).
--- 안 보이면: 거리 코인은 위쪽 거리 글자에서, 부스터 코인은 화면 가운데에서 나와 바로 칸으로
+-- 안 보이면: 거리 코인은 위쪽 거리 글자에서, 부스터 코인은 화면 가운데에서 나와 바로 칸으로.
+-- 미션 보너스는 늘 미션 판에서 나와 위로 퍼진 뒤 내 캐릭터로 (안 보이면 바로 칸으로). 크기·코인 수는 부스터 코인과 같은 규칙
 local function launch(id: string?, amount: number)
 	if amount < 1 then
 		return
@@ -609,7 +692,7 @@ local function launch(id: string?, amount: number)
 	-- 화면에 이미 많이 날아다니면 줄여서 날림. 그래도 하나는 날림 (숫자는 코인 그림이 칸에 닿을 때만 오름)
 	local count = math.max(1, math.min(wanted, FX.MaxSprites - #sprites))
 	burstSerial += 1
-	local color = if id ~= nil then BoosterMenu.colorOf(id) else GOLD_LIGHT
+	local color = if id ~= nil then colorOf(id) else GOLD_LIGHT
 	local burst: Burst = {
 		serial = burstSerial,
 		id = id,
@@ -634,11 +717,13 @@ local function launch(id: string?, amount: number)
 	local refW, refH = refSize()
 	local left, right, top, bottom = band(refW, refH)
 	-- 코인이 나오는 곳
-	local source = if id ~= nil then "Center" else "Title"
+	local source = if id == MISSION then "Mission" elseif id ~= nil then "Center" else "Title"
 	local sx, sy = refW * 0.5, if id ~= nil then refH * 0.5 else 34
 	local startScale = 1
 	local camera = Workspace.CurrentCamera
-	if headOn and camera ~= nil then
+	if id == MISSION then
+		sx, sy = panelPoint()
+	elseif headOn and camera ~= nil then
 		local world: Vector3? = nil
 		if id == nil then
 			world = Board.coinSource()
@@ -679,13 +764,22 @@ local function launch(id: string?, amount: number)
 			midX = fromX + math.cos(angle) * reach
 			midY = fromY + math.sin(angle) * reach
 		else
-			-- 쓴 사람(또는 화면 가운데·그쪽 가장자리)에서 터져 나옴: 가장자리면 화면 안쪽으로, 아니면 위쪽 반원으로 (미션 판은 가리지 않게)
+			-- 쓴 사람(또는 화면 가운데·그쪽 가장자리·미션 판)에서 터져 나옴: 가장자리면 화면 안쪽으로, 아니면 위쪽 반원으로 (미션 판은 가리지 않게)
 			local angle = if source == "Edge" then inward + (rng:NextNumber() - 0.5) * 2.2 else math.rad(-172 + 164 * rng:NextNumber())
 			local reach = (50 + 250 * power) * (0.35 + 0.65 * rng:NextNumber())
 			fromX = sx + (rng:NextNumber() - 0.5) * 30
 			fromY = sy + (rng:NextNumber() - 0.5) * 20
 			midX = sx + math.cos(angle) * reach
 			midY = sy + math.sin(angle) * reach * 0.75
+		end
+		if source == "Edge" then
+			-- 화면 밖에서 오는 코인은 가장자리 선 위에서 나옴 (선을 따라서만 흩어짐: 큰 무더기도 처음부터 가장자리에 붙어 보이게)
+			if math.abs(sx - left) < 1 or math.abs(sx - right) < 1 then
+				fromX = sx
+			end
+			if math.abs(sy - top) < 1 or math.abs(sy - bottom) < 1 then
+				fromY = sy
+			end
 		end
 		if source ~= "Title" then
 			fromX, fromY = math.clamp(fromX, left, right), math.clamp(fromY, top, bottom)
@@ -702,7 +796,7 @@ local function launch(id: string?, amount: number)
 		holder:SetAttribute("Amount", amount)
 		holder:SetAttribute("Power", power)
 		holder:SetAttribute("Wanted", wanted) -- 한도로 줄이기 전 코인 그림 수
-		holder:SetAttribute("Source", source) -- 검사 도구가 봄: Board | Member | Edge | Title | Center
+		holder:SetAttribute("Source", source) -- 검사 도구가 봄: Board | Member | Edge | Title | Center | Mission
 		holder:SetAttribute("Stage", "out")
 		table.insert(sprites, {
 			holder = holder,
@@ -785,8 +879,7 @@ end
 local function headLabelText(h: HeadLabel): string
 	local text = "+" .. Fmt.comma(math.floor(h.amount * afkFactor()))
 	if h.id ~= nil then
-		local info = Boosters.get(h.id)
-		text ..= " " .. (if info then info.Name else "부스터")
+		text ..= " " .. nameOf(h.id)
 	end
 	if h.power >= 0.7 then
 		text ..= "!"
@@ -881,6 +974,10 @@ end
 local function arrive(sprite: Sprite)
 	local burst = sprite.burst
 	landed += sprite.value
+	if burst.id == MISSION then
+		bonusLanded += sprite.value
+		counter:SetAttribute("MissionLanded", bonusLanded) -- 검사 도구가 봄
+	end
 	arrivedNow = true
 	burst.left -= 1
 	pulse = math.max(pulse, 0.04 + (MAX_PULSE - 0.04) * burst.power)
@@ -925,8 +1022,16 @@ local function resetCount()
 	lastDistance = 0
 	official = nil
 	walletAfter = nil
+	bonusEarned = 0
+	bonusDue = 0
+	bonusClaimed = 0
+	bonusLanded = 0
 	counter:SetAttribute("Official", -1)
 	counter:SetAttribute("Mismatch", 0)
+	-- 검사 도구가 봄: 이번 비행에 받은·날린·칸에 닿은 미션 보너스 (Earned·Claimed 는 거리·부스터 코인만)
+	counter:SetAttribute("MissionBonus", 0)
+	counter:SetAttribute("MissionClaimed", 0)
+	counter:SetAttribute("MissionLanded", 0)
 	for _, id in ipairs(ORDER) do
 		counter:SetAttribute("Boost_" .. id, 0) -- 검사 도구가 봄: 부스터마다 날려 보낸 코인
 	end
@@ -1027,6 +1132,24 @@ local function collect(flush: boolean)
 	end
 	counter:SetAttribute("Earned", earned)
 	counter:SetAttribute("Claimed", claimed)
+end
+
+-- 미션 보너스: 받은 뒤 MissionDelay 초 기다렸다가 (미션 결과 글자가 먼저 뜨게) 미션 판에서 한 무더기로 날림.
+-- 부스터 코인처럼 클로즈업 중이면 끝나 카메라가 내 캐릭터로 돌아온 뒤에 (너무 오래 기다리면 그냥). flush 면 바로 (비행이 끝남)
+local function collectBonus(flush: boolean)
+	if bonusDue < 1 then
+		return
+	end
+	local clock = os.clock()
+	local waited = clock - bonusFrom
+	local settled = clock - closeupSeen >= CAMERA_SETTLE
+	if flush or (waited >= FX.MissionDelay and (settled or waited >= FX.MissionDelay + BOOST_WAIT_MAX)) then
+		local give = bonusDue
+		bonusDue = 0
+		launch(MISSION, give)
+		bonusClaimed += give
+		counter:SetAttribute("MissionClaimed", bonusClaimed)
+	end
 end
 
 -- ------------------------------------------------------------ 매 프레임
@@ -1162,10 +1285,12 @@ local function updateHeadLabels(dt: number)
 	end
 	-- 거리 '+N'이 머리에 가장 가깝게, 그 위로 부스터 '+N'(먼저 생긴 것부터)
 	local stack = 0
+	local reach = 0 -- 코인이 닿을 때 커졌다 돌아오는 글자(최대 1.25배)까지 든 높이
 	for pass = 1, 2 do
 		for _, h in ipairs(headLabels) do
 			if h.released == nil and ((pass == 1) == (h.id == nil)) then
 				h.lift += (stack - h.lift) * math.min(1, dt * 12)
+				reach = math.max(reach, stack + h.size * 1.25)
 				stack += h.size + 4
 			end
 		end
@@ -1173,7 +1298,7 @@ local function updateHeadLabels(dt: number)
 	if headOn then
 		-- 머리 바로 위 (걸어도 바로 따라감). 안내 글자와 겹치면 그 위로: 떠오르며 사라지는 글자까지 비키게 높이를 잼.
 		-- 새 안내 글자가 뜨면 빠르게 올리고, 내려올 때는 천천히. 카메라가 바뀌었거나 많이 옮기면 바로
-		local extent = math.max(stack, 24)
+		local extent = math.max(stack, reach, 24)
 		for _, h in ipairs(headLabels) do
 			local released = h.released
 			if released ~= nil then
@@ -1182,6 +1307,16 @@ local function updateHeadLabels(dt: number)
 		end
 		local base = headTopY - HEAD_LABEL_GAP
 		local dodge = base - clearOfHud(headX, base, extent)
+		-- 비킨 뒤 글자 묶음이 줄어 내려올 때: 길에 안내 글자가 있으면 그 글자가 사라질 때까지 위에 머묾
+		-- (예전에는 천천히 내려오며 글자 위를 지나가 큰 글자는 오래 겹쳐 보이고, 묶음이 늘었다 줄었다 하면 오르내렸음)
+		if dodge > 0 then
+			labelHold = true
+		end
+		if headFresh or labelDodge < 0.5 then
+			labelHold = false
+		elseif labelHold and dodge < labelDodge then
+			dodge = math.max(dodge, base - stopAboveHud(headX, base - labelDodge, base - dodge))
+		end
 		local rate = if dodge > labelDodge then 30 else 10
 		labelDodge = if headFresh or math.abs(dodge - labelDodge) > 200 then dodge else labelDodge + (dodge - labelDodge) * math.min(1, dt * rate)
 		labelBase = base - labelDodge
@@ -1332,6 +1467,9 @@ function CoinFx.update(dt: number)
 		collect(false)
 	end
 	if inFlight then
+		collectBonus(not counting) -- 비행이 끝난 뒤에 온 미션 보너스는 바로
+	end
+	if inFlight then
 		local change = wallet - lastWallet
 		if change ~= 0 and (not flightOver or change < 0) then
 			-- 비행 중에 따로 받거나 쓴 코인 (감사·디버그). 비행이 끝난 뒤 늘어나는 것은 정산 몫이라 빼고, 줄어드는 것(정산 중 뽑기)은 바로 뺌
@@ -1420,6 +1558,19 @@ function CoinFx.init()
 
 	State.on("FlightEnd", function(_info: any)
 		flightOver = true
+	end)
+	State.on("MissionResult", function(info: any)
+		-- 미션 보너스: 내가 성공한 미션만 서버가 보너스 코인을 알려 줌 (정산 코인에도 들어 있음). 탄 사람이 비행하는 동안만
+		if type(info) ~= "table" or type(info.bonus) ~= "number" or not (info.bonus >= 1) or not inFlight then
+			return
+		end
+		local amount = math.floor(info.bonus)
+		if bonusDue < 1 then
+			bonusFrom = os.clock()
+		end
+		bonusDue += amount
+		bonusEarned += amount
+		counter:SetAttribute("MissionBonus", bonusEarned)
 	end)
 	State.on("ItemUsed", function(info: any)
 		-- 부스터 코인은 그 부스터를 쓴 사람 캐릭터에서 나옴

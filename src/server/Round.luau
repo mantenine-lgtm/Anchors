@@ -49,6 +49,7 @@ type Member = {
 	afk: boolean, -- 자리 비움으로 판정됨 (코인 절반)
 	left: boolean, -- 판 도중에 나감
 	lastResult: string,
+	bonus: number, -- 이번 판에 받은 미션 보너스 코인 합 (사람만, 정산 때 코인에 더함)
 }
 
 local rng = Random.new()
@@ -192,6 +193,7 @@ local function resetFlightState()
 	state:SetAttribute("FeverBonus", 0) -- 부품 피버로 빨라진 비율 (0.13 = 속도 +13%)
 	state:SetAttribute("TapId", 0) -- 지금 진행 중인 연타 미션 번호 (없으면 0)
 	state:SetAttribute("TapTotal", 0) -- 그 연타 미션의 로켓 전체 연타 합계 (ShowInterval 초마다)
+	state:SetAttribute("MissionBonus", 0) -- 이번 비행의 미션 1번 성공 보너스 코인 (비행이 시작할 때 정함)
 end
 
 local function showOptions()
@@ -291,6 +293,7 @@ local function newMember(id: string, name: string, player: Player?, botIndex: nu
 		afk = false,
 		left = false,
 		lastResult = "none",
+		bonus = 0,
 	}
 end
 
@@ -459,6 +462,7 @@ local function runBuild(joined: { Player }): any
 		lastItem = nil, -- 감사 버튼이 가리키는 마지막 부스터
 		goldenFromKm = nil, -- 황금 항로를 쓴 지점 (km)
 		missionCount = 0,
+		missionBonus = 0, -- 미션 1번 성공에 받는 코인 (비행이 시작할 때 예상 거리로 정함, Scoring.missionBonus)
 		expectedTap = 1, -- 연타 미션 평균 배율 (refreshAssembly). 디버그 빨리 감기 때 건너뛴 연타 미션에 씀
 		rateSum = 0,
 		humanAttempts = 0,
@@ -706,6 +710,7 @@ local function resolveMission(round: any, mission: any): (number, number)
 			round.humanAttempts += 1
 			if ok then
 				round.humanSuccesses += 1
+				member.bonus += round.missionBonus -- 미션 보너스 (정산 때 코인에 더함)
 			end
 		end
 	end
@@ -798,6 +803,8 @@ local function broadcastMissionResult(round: any, mission: any, rate: number, fe
 			tapLevel = if tap then TapMission.level(mission.total) else nil,
 			tapFactor = if tap then mission.factor else nil,
 			tapMine = if tap and member then mission.taps[member.id] or 0 else nil,
+			-- 이번 판정으로 받은 미션 보너스 코인 (내가 성공했을 때만. 화면에서 미션 판의 코인이 내 캐릭터로 모임)
+			bonus = if member and member.lastResult == "success" then round.missionBonus else 0,
 		})
 	end
 end
@@ -836,6 +843,9 @@ end
 local function runFlight(round: any)
 	local sim = FlightSim.new(round.totals, round.captainBonus)
 	round.sim = sim
+	-- 미션 보너스: 이번 판 예상 코인으로 한 번 정해서 이 비행의 미션은 모두 같은 값 (Config.Rewards.MissionBonusShare)
+	round.missionBonus = Scoring.missionBonus(round.expectedKm)
+	state:SetAttribute("MissionBonus", round.missionBonus)
 	state:SetAttribute("HotTime", sim.stats.hot)
 	state:SetAttribute("FuelTime", sim.stats.fuel)
 	state:SetAttribute("SailTime", sim.stats.sail)
@@ -949,7 +959,14 @@ local function runFlight(round: any)
 	state:SetAttribute("Crisis", false)
 	state:SetAttribute("Escaped", sim.escaped)
 	-- 탈출이 아니면 충격파에 잡힘 (디버그 건너뛰기·시간 한도도 같음): 엔딩이 시작된 시각
-	state:SetAttribute("CaughtAt", if sim.escaped then 0 else now())
+	local caughtAt = if sim.escaped then 0 else now()
+	state:SetAttribute("CaughtAt", caughtAt)
+	if caughtAt > 0 then
+		-- 둥둥: 로켓이 터지는 순간부터 탄 사람과 봇이 우주로 떠서 퍼져 나감 (서버는 그 자리에 고정만, 움직임은 client/Drift.luau)
+		local driftAt = caughtAt + Config.Ending.BlastAt
+		Seating.drift(driftAt)
+		Bots.drift(driftAt)
+	end
 	Net.event("FlightEnd"):FireAllClients({
 		escaped = sim.escaped,
 		km = sim.x,
@@ -1211,8 +1228,9 @@ local function runResults(round: any)
 		local member: Member? = round.byPlayer[player]
 		local me: any = nil
 		if member and not member.left then
-			local coins = Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier)
-			local goldenCoins = coins - Scoring.coins(distance, member.afk)
+			local coins = Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus)
+			local goldenCoins = coins - Scoring.coins(distance, member.afk, nil, nil, member.bonus)
+			local bonusCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier)
 			local tickets = awardTickets[member.id] or 0
 			local newBest = distance > getNumber(player, "BestKm")
 			if newBest then
@@ -1226,6 +1244,7 @@ local function runResults(round: any)
 			me = {
 				coins = coins,
 				goldenCoins = goldenCoins, -- 코인 중 황금 항로로 더 받은 몫
+				bonusCoins = bonusCoins, -- 코인 중 미션 보너스 (미션에 성공할 때마다 받은 몫)
 				wallet = getNumber(player, "Coins"), -- 정산 코인을 더한 보유 코인 (화면의 보유 코인이 두 번 세지 않게)
 				tickets = tickets,
 				contributionKm = contributions[member.id] or 0,

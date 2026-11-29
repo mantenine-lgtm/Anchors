@@ -4,6 +4,8 @@
 --  · 바깥 시점: 오른쪽 위 '시점' 버튼으로 바꾸는 연출 카메라 (로켓을 밖에서 봄)
 --  · 클로즈업: 카운트다운 시작 때 선장, 부스터를 쓴 사람을 잠깐 비춤 (그 사람이 선실 어디에 있든 따라감)
 --  · 엔딩: 충격파에 잡히면 정산이 끝날 때까지 모두 바깥 엔딩 카메라로 강제로 옮김 (시점 버튼 숨김, 조작 잠금. 폭발은 Ending.luau)
+--    로켓이 터진 뒤에는 로켓 둘레를 돌며 내 캐릭터 쪽으로 다가가, 우주로 둥둥 떠가는 나를 비춤 (Drift.luau, Nick 11-29).
+--    정산 판이 뜨면 내가 판 왼쪽 빈 곳에 보이게 카메라를 살짝 돌림
 -- 승무원은 내 미션 입력을 받는 동안만 걷기·점프가 잠기고(방향키·스페이스가 미션 입력이 되도록), 관전자는 늘 잠깁니다.
 -- 타 있는 동안은 캐릭터 초기화 버튼을 막습니다.
 
@@ -17,6 +19,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Cabin = require(Shared:WaitForChild("Cabin"))
 local Config = require(Shared:WaitForChild("Config"))
 
+local Drift = require(script.Parent:WaitForChild("Drift"))
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
@@ -33,6 +36,10 @@ local CLOSEUP_DISTANCE = 9 -- 클로즈업 카메라가 그 사람 머리에서 
 local OFFSET_SHAKE = 12 -- 선실 시점(기본 카메라)의 흔들림: 연출 카메라의 흔들림 각도(라디안)를 이 거리(스터드)만큼 옮겨 비슷하게 보임
 local ROCKET_CENTER = Vector3.new(0, 128, 0) -- 바깥 시점에서 조명 초점을 맞추는 곳 (로켓 가운데쯤)
 local ENDING_SHAKE = 1.5 -- 엔딩에서 로켓이 터지는 순간의 흔들림
+local DRIFT_LOOK_LEAD = 1.3 -- 내 캐릭터로 다가갈 때 바라보는 곳은 카메라 자리보다 이만큼 빨리 옮겨감
+local SHIFT_SPEED = 3 -- 정산 판을 피해 카메라를 돌리는 빠르기 (1/초)
+-- 엔딩·정산 동안 화면 가운데를 덮는 판: (ScreenGui 이름, 판 이름). 정산 판(Hud)과 다음 행성 슬롯 판(PlanetSlot)
+local CENTER_PANELS = { { "RoflyHud", "Results" }, { "RoflyPlanetSlot", "SlotPanel" } }
 
 local view = "Interior" -- "Interior" 선실 | "Exterior" 바깥
 local managed = false -- 타 있는 동안 이 모듈이 카메라를 맡고 있음 (내리면 판 끝 넘기기를 거쳐 기본 카메라로 돌려줌)
@@ -53,6 +60,11 @@ local resetApplied: boolean? = nil -- 초기화 버튼에 마지막으로 적용
 local resetSyncing = false -- 초기화 버튼을 맞추는 반복이 돌고 있는지
 local lobbyMaxZoom: number? = nil -- 발사장에서 쓰는 원래 최대 확대 거리
 local offsetHumanoid: Humanoid? = nil -- 흔들림을 넣어 둔 Humanoid (CameraOffset 을 되돌릴 대상)
+local panels: { GuiObject } = {} -- 화면 가운데를 덮는 판 (찾아 둔 것)
+local panelsAt = 0 -- 판을 마지막으로 찾은 os.clock()
+local shiftWeight = 0 -- 정산 판을 피해 카메라를 돌린 정도 (0~1)
+local shiftX = 0.5 -- 그때 내 캐릭터를 둘 화면 가로 자리 (비율)
+local swoopTurn: number? = nil -- 내 캐릭터로 다가가며 로켓 축 둘레를 도는 각도 (지난 프레임. 반대편에 있어도 도는 쪽이 바뀌지 않게)
 
 -- ------------------------------------------------------------ 조작과 기본 UI 켜고 끄기
 local function getControls(): any
@@ -171,16 +183,108 @@ local function exteriorCFrame(): CFrame
 end
 
 -- 엔딩 카메라: 바깥 시점과 같은 쪽에서 조금 더 멀리, 로켓 전체와 그 아래 충격파 면이 함께 보이게 (Config.Ending.Camera).
--- 잡힌 순간부터 엔딩이 끝날 때까지 천천히 물러나고(PullBack), 정산 동안은 가장 물러난 자리에 머묾
-local function endingCFrame(): CFrame
+-- 잡힌 순간부터 엔딩이 끝날 때까지 천천히 물러나고(PullBack), 정산 동안은 가장 물러난 자리에 머묾. 돌려줌: 카메라 자리, 바라보는 곳
+local function endingEyeLook(): (Vector3, Vector3)
 	local E = Config.Ending
 	local at = E.Camera
 	local look = Vector3.new(0, at[4], 0)
 	local elapsed = math.max(0, State.now() - State.caughtAt())
 	local u = math.clamp(elapsed / math.max(E.Seconds, 0.1), 0, 1)
 	local back = 1 + E.PullBack * (1 - (1 - u) * (1 - u))
-	local eye = look + (Vector3.new(at[1], at[2], at[3]) - look) * back
-	return CFrame.lookAt(eye, look)
+	return look + (Vector3.new(at[1], at[2], at[3]) - look) * back, look
+end
+
+-- 판이 화면에 보이는지 (자기와 위의 판이 모두 보이고 ScreenGui 가 켜져 있음)
+local function onScreen(item: Instance): boolean
+	local current: Instance? = item
+	while current do
+		if current:IsA("GuiObject") then
+			if not current.Visible then
+				return false
+			end
+		elseif current:IsA("LayerCollector") then
+			return current.Enabled
+		end
+		current = current.Parent
+	end
+	return false
+end
+
+-- 화면 가운데를 덮는 판(정산·다음 행성 슬롯)의 왼쪽 끝 (화면 너비 비율). 보이는 판이 없으면 nil
+local function panelLeft(width: number, clock: number): number?
+	if #panels < #CENTER_PANELS and clock >= panelsAt then
+		panelsAt = clock + 1
+		table.clear(panels)
+		local playerGui = player:FindFirstChildOfClass("PlayerGui")
+		for _, spec in ipairs(CENTER_PANELS) do
+			local screen = playerGui and playerGui:FindFirstChild(spec[1])
+			local found = screen and screen:FindFirstChild(spec[2], true)
+			if found and found:IsA("GuiObject") then
+				table.insert(panels, found)
+			end
+		end
+	end
+	local left: number? = nil
+	for _, panel in ipairs(panels) do
+		if panel.Parent and onScreen(panel) then
+			local x = panel.AbsolutePosition.X / width
+			if x > 0.02 and x < 0.5 then
+				left = math.min(left or 1, x)
+			end
+		end
+	end
+	return left
+end
+
+local function smooth(u: number): number
+	local x = math.clamp(u, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- 엔딩·정산 카메라. 터진 뒤 Config.Drift.CameraFrom 초까지는 바깥 엔딩 카메라. 그 뒤 CameraTime 초 동안 로켓 축 둘레를 돌며
+-- (곧장 오면 터진 자리 한가운데를 지나감) 내 캐릭터 쪽으로 다가가, CameraDistance 떨어져 CameraElevation 도로 내려다보며
+-- 둥둥 떠가는 나를 따라감 (방향은 다른 사람에게 가리지 않는 쪽: Drift.mine().side). 정산 판이 뜨면 내가 판 왼쪽 빈 곳에
+-- 보이게 카메라를 오른쪽으로 돌리고 PanelDistance 까지 물러남. 돌려줌: 카메라 자리, 조명 초점, 다가간 정도(0 = 바깥 엔딩 카메라, 1 = 나를 따라감)
+local function endingView(camera: Camera, clock: number, dt: number): (CFrame, Vector3, number)
+	local farEye, farLook = endingEyeLook()
+	local mine = Drift.mine()
+	local D = Config.Drift
+	-- 정산 중에 들어왔으면 처음 본 때부터 다가감
+	local u = if mine then math.min(mine.since - D.CameraFrom, clock - mine.seen) / math.max(D.CameraTime, 0.1) else 0
+	if not mine or u <= 0 then
+		shiftWeight = 0
+		swoopTurn = nil
+		return CFrame.lookAt(farEye, farLook), ROCKET_CENTER, 0
+	end
+	-- 정산 판을 피함: 판이 뜨면 내가 판 왼쪽 빈 곳의 가운데에 오도록 카메라를 오른쪽으로 돌리고 조금 물러남 (판이 사라지면 천천히 되돌림)
+	local viewport = camera.ViewportSize
+	local left = if viewport.X > 0 and viewport.Y > 0 then panelLeft(viewport.X, clock) else nil
+	if left then
+		shiftX = left * 0.5
+	end
+	local want = if left and u >= 1 then 1 else 0
+	shiftWeight += (want - shiftWeight) * math.min(1, dt * SHIFT_SPEED)
+	local s = smooth(u)
+	local elevation = math.rad(D.CameraElevation)
+	local distance = D.CameraDistance + (D.PanelDistance - D.CameraDistance) * shiftWeight
+	local nearEye = mine.position + mine.side * (distance * math.cos(elevation)) + Vector3.new(0, distance * math.sin(elevation), 0)
+	local farRadius = Vector2.new(farEye.X, farEye.Z).Magnitude
+	local nearRadius = Vector2.new(nearEye.X, nearEye.Z).Magnitude
+	local farAngle = math.atan2(farEye.Z, farEye.X)
+	-- 처음에는 가까운 쪽으로 돌고, 그 뒤로는 지난 프레임 각도에서 이어지게 (내가 엔딩 카메라 반대편으로 떠가도 도는 쪽이 갑자기 바뀌지 않음)
+	local raw = math.atan2(nearEye.Z, nearEye.X) - farAngle
+	local previous = swoopTurn or 0
+	local turn = previous + (raw - previous + math.pi) % (math.pi * 2) - math.pi
+	swoopTurn = turn
+	local radius = farRadius + (nearRadius - farRadius) * s
+	local angle = farAngle + turn * s
+	local eye = Vector3.new(math.cos(angle) * radius, farEye.Y + (nearEye.Y - farEye.Y) * s, math.sin(angle) * radius)
+	local view = CFrame.lookAt(eye, farLook:Lerp(mine.position, smooth(u * DRIFT_LOOK_LEAD)))
+	if shiftWeight > 0.001 and viewport.Y > 0 then
+		local spread = math.tan(math.rad(FIELD_OF_VIEW) / 2) * viewport.X / viewport.Y
+		view = view * CFrame.Angles(0, -math.atan((1 - 2 * shiftX) * spread) * shiftWeight, 0)
+	end
+	return view, if s > 0.5 then mine.position else ROCKET_CENTER, s
 end
 
 -- 발사장 리스폰 지점을 뒤에서 비추는 자리 (새 캐릭터가 나타났을 때 기본 카메라가 잡는 구도와 비슷하게)
@@ -374,10 +478,19 @@ function CameraRig.update(dt: number)
 		return
 	end
 	local aboard = State.aboard()
-	-- 엔딩·정산(충격파에 잡힌 판): 로켓이 터졌으므로 바깥 엔딩 카메라에 고정. 시점 버튼·내 테두리 없음
+	-- 엔딩·정산(충격파에 잡힌 판): 로켓이 터졌으므로 엔딩 카메라에 고정. 시점 버튼 없음.
+	-- 내 테두리는 바깥 엔딩 카메라에서는 없고, 카메라가 떠가는 나에게 다가가면 다시 (여러 사람 사이에서 나를 찾게)
 	local ending = aboard and State.caught()
+	local clock = os.clock()
+	local endTarget, endFocus, nearness = CFrame.identity, ROCKET_CENTER, 0
+	if ending then
+		endTarget, endFocus, nearness = endingView(camera, clock, dt)
+	else
+		shiftWeight = 0
+		swoopTurn = nil
+	end
 	viewButton.Visible = aboard and not ending
-	updateHighlight(aboard and not ending)
+	updateHighlight(aboard and (not ending or nearness > 0.5))
 	setCabinZoom(aboard)
 
 	if not aboard then
@@ -385,7 +498,6 @@ function CameraRig.update(dt: number)
 		if managed then
 			-- 판이 끝나면 서버가 캐릭터를 새로 만들어 발사장에 놓습니다. 새 캐릭터가 나타나기 전에 기본 카메라로
 			-- 넘기면 따라갈 대상이 없어 빈 선실이나 선체 벽이 잠깐 보이므로, 나타날 때까지 발사장을 비춥니다.
-			local clock = os.clock()
 			if not handover then
 				handover = true
 				handoverFrom = player.Character
@@ -448,12 +560,11 @@ function CameraRig.update(dt: number)
 	-- (넘기는 중에 풀렸다가 다음 판이 시작돼도 다시 맞춰짐)
 	lockMovement(State.role() ~= "Crew" or State.missionInput or ending)
 
-	local clock = os.clock()
 	local turn, offset = shakeAmount(dt, clock)
 	local target: CFrame? = nil
 	local focus = ROCKET_CENTER
 	if ending then
-		target = endingCFrame() -- 남은 클로즈업은 다음 판(탑승·조립)이 시작될 때 지움
+		target, focus = endTarget, endFocus -- 남은 클로즈업은 다음 판(탑승·조립)이 시작될 때 지움
 	elseif clock < closeupUntil then
 		target, focus = closeupCFrame(closeupSeat)
 	end
@@ -489,7 +600,7 @@ function CameraRig.update(dt: number)
 	if camera.CameraType ~= Enum.CameraType.Scriptable then
 		camera.CameraType = Enum.CameraType.Scriptable
 	end
-	if clock >= revealAt and not ending then -- 엔딩에서는 Ending 이 탄 사람을 숨김
+	if clock >= revealAt then -- 엔딩에서도 (터지면 우주로 떠가는 내 캐릭터를 비춤)
 		revealAt = clock + 0.25
 		revealCharacter()
 	end

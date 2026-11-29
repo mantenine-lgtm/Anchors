@@ -2,6 +2,9 @@
 --  · 승무원: 판이 시작하면 선실 바닥의 탑승 자리로 옮기고, 그 뒤로는 선실 안을 자유롭게 걸어다닙니다(의자 없음).
 --    선실 밖으로 나가면(엔진이 새 캐릭터를 뒤늦게 리스폰 지점으로 옮긴 경우 등) 탑승 자리로 되돌립니다.
 --  · 관전자(유령): 천장 가까이 정해진 자리에 고정(Anchored)하고 반투명하게. 둘러보기만 합니다.
+--  · 둥둥 (Nick 11-29): 충격파에 잡히면(Seating.drift) 탄 사람 모두를 그 자리에 고정하고, 로켓이 터지는 시각(DriftAt)·
+--    떠나는 자리(DriftFrom)·번호(DriftOrder)를 캐릭터 속성으로 알립니다. 우주로 떠가는 길과 앉은 자세는 각자 화면
+--    (client/Drift.luau)이 이 값으로 똑같이 계산하므로 서버는 그 뒤로 캐릭터를 옮기지 않고, 자리 지키기도 멈춥니다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +31,9 @@ local placed: { [Player]: Placement } = {}
 
 -- 플레이어마다 지금 캐릭터와 그 캐릭터가 생긴(CharacterAdded) 시각(게임이 돈 시간, time()). 멈춘 불러오기를 알아보는 데 씀
 local addedAt: { [Player]: { character: Model, at: number } } = {}
+
+-- 둥둥 중인 판: 로켓이 터지는 서버 시각 (nil = 둥둥 아님). 판이 끝나면(releaseAll) 지움
+local driftAt: number? = nil
 
 local function isPlaced(player: Player, character: Model, key: string): boolean
 	local entry = placed[player]
@@ -139,7 +145,8 @@ local function guard(player: Player, entry: Placement, cframe: CFrame, ghost: bo
 			end
 			local rootPart = character:FindFirstChild("HumanoidRootPart")
 			local humanoid = character:FindFirstChildOfClass("Humanoid")
-			if rootPart and rootPart:IsA("BasePart") and humanoid then
+			-- 둥둥 중에는 자리를 지키지 않음 (각자 화면에서 우주로 떠가는 중. 서버는 고정해 둔 그대로)
+			if rootPart and rootPart:IsA("BasePart") and humanoid and driftAt == nil then
 				if ghost then
 					if not rootPart.Anchored or (rootPart.Position - cframe.Position).Magnitude > 2 then
 						hold(character, cframe)
@@ -154,6 +161,38 @@ local function guard(player: Player, entry: Placement, cframe: CFrame, ghost: bo
 			end
 		end
 	end)
+end
+
+-- 둥둥 번호: 승무원은 탑승 자리 번호(봇과 겹치지 않음), 관전자는 그 뒤. 각자 화면이 이 번호로 자세와 길을 정함
+local function driftOrder(player: Player): number
+	if player:GetAttribute("Role") == "Crew" then
+		local seat = player:GetAttribute("Seat")
+		if typeof(seat) == "number" and seat >= 1 then
+			return seat
+		end
+	end
+	local ghostIndex = player:GetAttribute("GhostIndex")
+	return 100 + (if typeof(ghostIndex) == "number" then ghostIndex else 1)
+end
+
+-- 캐릭터를 지금 자리에 고정하고 둥둥을 알림 (이미 알렸으면 그대로)
+local function startDrift(player: Player, character: Model)
+	local at = driftAt
+	if at == nil or character:GetAttribute("DriftAt") == at then
+		return
+	end
+	local rootPart, humanoid = getParts(character)
+	if not rootPart or not humanoid or driftAt ~= at or player.Character ~= character then
+		return
+	end
+	humanoid.PlatformStand = true
+	humanoid.AutoRotate = false
+	rootPart.Anchored = true
+	rootPart.AssemblyLinearVelocity = Vector3.zero
+	rootPart.AssemblyAngularVelocity = Vector3.zero
+	character:SetAttribute("DriftFrom", rootPart.CFrame)
+	character:SetAttribute("DriftOrder", driftOrder(player))
+	character:SetAttribute("DriftAt", at) -- 마지막에 (각자 화면은 이 속성을 보고 나머지를 읽음)
 end
 
 -- 플레이어의 역할(속성 Role)에 맞게 지금 캐릭터를 배치. 캐릭터가 새로 생길 때마다 불립니다.
@@ -171,9 +210,20 @@ function Seating.apply(player: Player)
 		end
 		local key = "Crew:" .. tostring(spotIndex)
 		if isPlaced(player, character, key) then
+			if driftAt ~= nil then
+				startDrift(player, character)
+			end
 			return -- 이미 이 캐릭터를 태웠으면 다시 옮기지 않음 (걸어다니는 중에 탑승 자리로 끌어오지 않게)
 		end
 		local target = World.spotCFrame(spotIndex) * CFrame.new(0, Config.World.SpotHeight, 0)
+		if driftAt ~= nil then
+			-- 둥둥 중에 새로 생긴 캐릭터: 탑승 자리에서 떠나는 것으로
+			if hold(character, target) then
+				placed[player] = { character = character, key = key }
+				startDrift(player, character)
+			end
+			return
+		end
 		local humanoid = free(character, target)
 		if humanoid then
 			local entry: Placement = { character = character, key = key }
@@ -190,8 +240,12 @@ function Seating.apply(player: Player)
 		end
 		local key = "Ghost:" .. tostring(ghostIndex)
 		local target = World.ghostCFrame(ghostIndex)
+		if character:GetAttribute("DriftAt") ~= nil and character:GetAttribute("DriftAt") == driftAt then
+			return -- 이미 떠가는 중 (관전자 자리로 다시 옮기지 않음)
+		end
 		if hold(character, target) then
 			makeGhostly(character)
+			startDrift(player, character) -- 둥둥 중에 들어온 관전자는 관전자 자리에서 떠나는 것으로 (둥둥이 아니면 아무것도 안 함)
 			if not isPlaced(player, character, key) then
 				local entry: Placement = { character = character, key = key }
 				placed[player] = entry
@@ -217,8 +271,22 @@ function Seating.ghost(player: Player, ghostIndex: number)
 	task.spawn(Seating.apply, player)
 end
 
+-- 둥둥 (충격파에 잡힘): 탄 사람(승무원·관전자) 모두를 지금 자리에 고정하고, at(로켓이 터지는 서버 시각)부터 떠간다고 알림.
+-- 그 뒤에 생기는 캐릭터(정산 중에 들어온 관전자 등)도 apply 에서 같이 떠감
+function Seating.drift(at: number)
+	driftAt = at
+	for _, player in ipairs(Players:GetPlayers()) do
+		local role = player:GetAttribute("Role")
+		local character = player.Character
+		if (role == "Crew" or role == "Ghost") and character and character:IsDescendantOf(Workspace) then
+			task.spawn(startDrift, player, character)
+		end
+	end
+end
+
 -- 판이 끝나면 모두 발사장으로 돌려보냄 (캐릭터를 새로 만들어 고정·투명 상태를 한 번에 지움)
 function Seating.releaseAll()
+	driftAt = nil
 	table.clear(placed)
 	for player in pairs(addedAt) do
 		if player.Parent ~= Players then

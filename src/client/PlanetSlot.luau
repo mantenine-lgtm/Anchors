@@ -24,7 +24,7 @@ local C = Ui.Colors
 local S = Config.PlanetSlot
 
 -- ------------------------------------------------------------ 배치 (기준 1280x720 단위)
-local PANEL_W = 760 -- 정산 판(700x496, 같은 가운데)을 다 덮는 크기
+local PANEL_W = 760 -- 정산 판(ResultsUi 756x516, 같은 가운데)을 다 덮는 크기
 local PANEL_H = 520
 local REEL_X = 30
 local REEL_Y = 80

@@ -638,10 +638,11 @@ function MissionUi.init()
 	local _, base = Ui.screen("RoflyMission", 12)
 	root = base
 
+	-- 미션 판(커맨드)은 아래 가운데 거리 판(Hud: 비행 거리·충격파와의 거리) 바로 위 (Ui.Bottom)
 	panel = Ui.panel(root, "MissionPanel", {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -22),
-		Size = UDim2.fromOffset(600, 162),
+		Position = UDim2.new(0.5, 0, 1, -Ui.Bottom.Mission),
+		Size = UDim2.fromOffset(Ui.Bottom.Width, Ui.Bottom.MissionHeight),
 		BackgroundTransparency = 0.2,
 		Visible = false,
 	})
@@ -740,7 +741,7 @@ function MissionUi.init()
 	end)
 
 	-- 연타 버튼 두 개: 양손 엄지 자리(이동 스틱 자리와 점프 버튼 자리). 위 끝이 502 라서 디버그 패널(아래 끝 501)·
-	-- 부스터 메뉴(왼쪽 가운데)와 겹치지 않고, 가운데 미션 판(340~940)과도 떨어져 있음
+	-- 부스터 메뉴(왼쪽 가운데)와 겹치지 않고, 가운데 미션 판·그 아래 거리 판(340~940)과도 떨어져 있음
 	tapPads[1] = buildTapPad("TapLeft", 1, "Left", UDim2.new(0, 160, 1, -118))
 	tapPads[2] = buildTapPad("TapRight", 2, "Right", UDim2.new(1, -150, 1, -118))
 
