@@ -1,5 +1,6 @@
--- 비행 화면(HUD): 위쪽 안내, 탑승 버튼, 거리·속도·연료·충격파, 위기 경고, 부스터 사용 알림, 감사 버튼,
--- 선장 발사 버튼, 정산 화면, 한 줄 안내. 부스터 버튼(왼쪽 메뉴)은 BoosterMenu 가 그립니다.
+-- 비행 화면(HUD): 위쪽 안내, 탑승 버튼, 아래 가운데 거리 판(비행 거리·충격파와의 거리), 속도·연료·콤보, 최고 기록,
+-- 위기 경고, 부스터 사용 알림, 감사 버튼, 선장 발사 버튼, 정산 화면, 한 줄 안내. 부스터 버튼(왼쪽 메뉴)은 BoosterMenu 가,
+-- 미션 판(커맨드, 거리 판 바로 위)은 MissionUi 가 그립니다. 아래 가운데에 쌓는 높이는 Ui.Bottom.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,11 +51,16 @@ local fuelFill: Frame
 local comboLabel: TextLabel
 local rateLabel: TextLabel
 local rightPanel: Frame
-local waveGapLabel: TextLabel
-local waveEtaLabel: TextLabel
 local recordLabel: TextLabel
 local recordSub: TextLabel
 local ghostNote: TextLabel
+
+-- 아래 가운데 거리 판 (Nick 11-29): 비행 거리와 충격파와의 거리를 같이. 미션 판(커맨드)은 그 바로 위
+local distanceBar: Frame
+local distanceStroke: UIStroke
+local flightKmLabel: TextLabel
+local waveTitle: TextLabel -- '충격파와의 거리' + 도달 예상 시간
+local waveKmLabel: TextLabel
 
 -- 위기
 local crisisBorder: Frame
@@ -83,7 +89,7 @@ local resultsShowAt = 0
 local resultsData: any = nil
 local resultsBuilt = false
 local endLabel: TextLabel
-local ENDING_LABEL_Y = 0.15 -- 엔딩(충격파에 잡혀 바깥에서 로켓이 터지는 장면)에서 '따라잡혔습니다' 글자 높이 (화면 높이 비율)
+local ENDING_LABEL_Y = 0.15 -- 엔딩(충격파에 잡혀 바깥에서 로켓이 터지는 장면)에서 '따라잡혔습니다' 글자 높이 (화면 높이 비율, 위쪽 제목 아래)
 local endUntil = 0
 
 -- 화면 번쩍임
@@ -92,10 +98,15 @@ local flashFrame: Frame
 -- 한 줄 안내·위기 경고·아이템 알림을 두는 높이 (화면 높이에 대한 비율). State.boardBottom(예전 고정 선실 카메라에서
 -- 전광판 아래 끝이 오던 자리) 바로 아래, 틈은 화면 높이의 2%.
 local UNDER_BOARD_GAP = 0.02
+-- 감사 버튼은 미션 판 바로 위(틈 12), '감사 N' 은 그 위(틈 6). 기준 단위, 화면 아래 끝에서 잰 아래 끝 높이 (Ui.Bottom)
+local THANKS_BUTTON_BOTTOM = Ui.Bottom.MissionTop + 12
+local THANKS_BUTTON_HEIGHT = 68
+local THANKS_COUNT_BOTTOM = THANKS_BUTTON_BOTTOM + THANKS_BUTTON_HEIGHT + 6
+local THANKS_COUNT_HEIGHT = 30
 -- 승무원이 많아 전광판이 화면 아래쪽까지 보이면, 아이템 알림(안내에서 +72, 높이 42)이 그 아래 '감사 N'
--- (아래 끝이 화면 아래에서 270, 높이 30)에 닿기 직전에서 멈춤. 한도는 화면 높이(기준 단위)로 계산합니다.
+-- (THANKS_COUNT_BOTTOM)에 닿기 직전에서 멈춤. 한도는 화면 높이(기준 단위)로 계산합니다.
 local BANNER_BOTTOM = 72 + 42
-local THANKS_TOP = 270 + 30
+local THANKS_TOP = THANKS_COUNT_BOTTOM + THANKS_COUNT_HEIGHT
 local underBoard = State.BoardBottomDefault + UNDER_BOARD_GAP
 
 -- 바탕(root)의 높이를 기준 단위로 (화면 전체를 줄이는 UIScale 을 되돌림)
@@ -257,22 +268,16 @@ local function buildFlightPanels()
 	comboLabel = statLine(leftPanel, "Combo", 116, "콤보")
 	rateLabel = statLine(leftPanel, "Rate", 170, "지난 미션 팀 성공률")
 
+	-- 오른쪽 판은 최고 기록만 (충격파와의 거리는 아래 가운데 거리 판으로 옮김, Nick 11-29)
 	rightPanel = Ui.panel(root, "FlightRight", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -16, 0.4, 0),
-		Size = UDim2.fromOffset(236, 178),
+		Size = UDim2.fromOffset(236, 92),
 		Visible = false,
 	})
-	waveGapLabel = statLine(rightPanel, "WaveGap", 8, "충격파와의 간격")
-	waveEtaLabel = Ui.label(rightPanel, "WaveEta", "", 18, {
-		Position = UDim2.fromOffset(14, 58),
-		Size = UDim2.new(1, -28, 0, 24),
-		TextColor3 = C.Dim,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	recordLabel = statLine(rightPanel, "Record", 92, "이 서버 최고 기록")
+	recordLabel = statLine(rightPanel, "Record", 8, "이 서버 최고 기록")
 	recordSub = Ui.label(rightPanel, "RecordSub", "", 18, {
-		Position = UDim2.fromOffset(14, 142),
+		Position = UDim2.fromOffset(14, 58),
 		Size = UDim2.new(1, -28, 0, 24),
 		TextColor3 = C.Dim,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -282,7 +287,7 @@ local function buildFlightPanels()
 	ghostNote = Ui.label(root, "GhostNote", "이번 비행은 관전 중입니다. 다음 판에 탑승하세요.", 22, {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 24, 1, -24),
-		-- 가운데 아래의 미션 판(왼쪽 끝 340)에 가리지 않게 좁게 두 줄로
+		-- 가운데 아래의 미션 판·거리 판(왼쪽 끝 340)에 가리지 않게 좁게 두 줄로
 		Size = UDim2.fromOffset(300, 60),
 		TextColor3 = C.Dim,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -291,6 +296,43 @@ local function buildFlightPanels()
 		TextStrokeTransparency = 0.4,
 		Visible = false,
 	})
+end
+
+-- 아래 가운데 거리 판: 왼쪽 비행 거리, 오른쪽 충격파와의 거리(제목 줄에 도달 예상 시간). 양옆 연타 버튼 사이 너비,
+-- 미션 판(커맨드)과 같은 너비로 그 바로 아래에 붙음 (Ui.Bottom)
+local function buildDistanceBar()
+	local B = Ui.Bottom
+	distanceBar = Ui.panel(root, "DistanceBar", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -B.DistanceGap),
+		Size = UDim2.fromOffset(B.Width, B.DistanceHeight),
+		Visible = false,
+	})
+	distanceStroke = Ui.stroke(distanceBar, C.Line, 2, 0)
+	Ui.frame(distanceBar, "Divider", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(0, 2, 1, -18),
+		BackgroundColor3 = C.Line,
+		BackgroundTransparency = 0,
+	})
+	-- 반쪽 하나: 위에 작은 제목, 아래 큰 숫자 (가운데 맞춤)
+	local function half(name: string, x: number, title: string): (TextLabel, TextLabel)
+		local titleLabel = Ui.label(distanceBar, name .. "Title", title, 16, {
+			Position = UDim2.new(x, 10, 0, 4),
+			Size = UDim2.new(0.5, -20, 0, 20),
+			TextColor3 = C.Dim,
+		})
+		local value = Ui.label(distanceBar, name, "", 30, {
+			Position = UDim2.new(x, 10, 0, 22),
+			Size = UDim2.new(0.5, -20, 0, 32),
+			TextStrokeTransparency = 0.4,
+		})
+		return titleLabel, value
+	end
+	local _, km = half("FlightKm", 0, "비행 거리")
+	flightKmLabel = km
+	waveTitle, waveKmLabel = half("WaveKm", 0.5, "충격파와의 거리")
 end
 
 local function buildCrisis()
@@ -328,15 +370,15 @@ local function buildItem()
 	-- 감사 버튼은 미션 판 바로 위에 뜸
 	thanksButton = Ui.button(root, "ThanksButton", "고마워요!", 30, C.Pink, {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -196),
-		Size = UDim2.fromOffset(320, 68),
+		Position = UDim2.new(0.5, 0, 1, -THANKS_BUTTON_BOTTOM),
+		Size = UDim2.fromOffset(320, THANKS_BUTTON_HEIGHT),
 		Visible = false,
 	})
 	Ui.stroke(thanksButton, C.White, 3, 0.3)
 	thanksCount = Ui.label(root, "ThanksCount", "", 24, {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -270),
-		Size = UDim2.fromOffset(400, 30),
+		Position = UDim2.new(0.5, 0, 1, -THANKS_COUNT_BOTTOM),
+		Size = UDim2.fromOffset(400, THANKS_COUNT_HEIGHT),
 		TextColor3 = C.Pink,
 		TextStrokeTransparency = 0.3,
 		Visible = false,
@@ -698,7 +740,7 @@ local function onFlightEnd(info: any)
 		flash(C.White, 0.8, 1.2)
 	elseif State.aboard() then
 		-- 엔딩: 바깥 시점으로 바뀌는 순간은 짧게만 번쩍임 (터지는 순간에 크게 번쩍임: EndingBlast).
-		-- 글자는 위쪽(거리 글자 아래)에 띄워 가운데에서 터지는 로켓을 가리지 않게
+		-- 글자는 위쪽(위쪽 제목 아래)에 띄워 가운데에서 터지는 로켓을 가리지 않게
 		endLabel.Text = "충격파에 따라잡혔습니다"
 		endLabel.TextColor3 = C.Red
 		endLabel.Position = UDim2.fromScale(0.5, ENDING_LABEL_Y)
@@ -773,11 +815,11 @@ local function updateBanner(phase: string)
 			bannerSub.TextColor3 = C.Dim
 		end
 	elseif phase == "Flight" then
-		local km = State.flight.km
-		bannerTitle.Text = Fmt.km(km)
+		-- 비행 거리는 아래 가운데 거리 판에 (Nick 11-29). 위쪽은 지금 스테이지와 다음 스테이지까지
+		local index, _, toNext = Route.progress(State.flight.km)
+		bannerTitle.Text = Route.stage(index).Name
 		bannerTitle.TextColor3 = C.Text
-		local index, _, toNext = Route.progress(km)
-		bannerSub.Text = string.format("%s · 다음 스테이지까지 %s", Route.stage(index).Name, Fmt.km(toNext))
+		bannerSub.Text = "다음 스테이지까지 " .. Fmt.km(toNext)
 		bannerSub.TextColor3 = C.Dim
 	else
 		bannerTitle.Text = "정산"
@@ -823,18 +865,21 @@ local function updateFlight()
 	rateLabel.Text = if rate >= 0 then Fmt.percent(rate) else "-"
 	rateLabel.TextColor3 = if rate >= Config.Mission.ComboRule then C.Green elseif rate >= 0 then C.Orange else C.Dim
 
+	-- 아래 가운데 거리 판: 비행 거리, 충격파와의 거리 (제목 줄에 도달 예상 시간. 다가오면 주황, 위기면 빨강)
+	flightKmLabel.Text = Fmt.km(f.km)
 	local gap = math.max(f.km - f.waveKm, 0)
-	waveGapLabel.Text = Fmt.km(gap)
+	waveKmLabel.Text = Fmt.km(gap)
 	local eta = State.number("Eta")
 	local crisis = State.flag("Crisis")
 	if eta >= Config.Crisis.EtaLimit then
-		waveEtaLabel.Text = "아직 멀리 있습니다"
-		waveEtaLabel.TextColor3 = C.Dim
+		waveTitle.Text = "충격파와의 거리 · 아직 멀리"
+		waveTitle.TextColor3 = C.Dim
 	else
-		waveEtaLabel.Text = string.format("약 %d초 뒤 도달", math.ceil(eta))
-		waveEtaLabel.TextColor3 = if crisis then C.Red else C.Orange
+		waveTitle.Text = string.format("충격파와의 거리 · 약 %d초 뒤 도달", math.ceil(eta))
+		waveTitle.TextColor3 = if crisis then C.Red else C.Orange
 	end
-	waveGapLabel.TextColor3 = if crisis then C.Red else C.Text
+	waveKmLabel.TextColor3 = if crisis then C.Red else C.Text
+	distanceStroke.Color = if crisis then C.Red else C.Line
 
 	local best = State.number("BestKm")
 	if best <= 0 then
@@ -920,6 +965,7 @@ function Hud.update(_dt: number)
 	local flying = State.flying()
 	leftPanel.Visible = flying
 	rightPanel.Visible = flying
+	distanceBar.Visible = flying
 	if flying then
 		updateFlight()
 	else
@@ -989,6 +1035,7 @@ function Hud.init()
 	buildWallet()
 	buildJoin()
 	buildFlightPanels()
+	buildDistanceBar()
 	buildCrisis()
 	buildItem()
 	buildLaunch()

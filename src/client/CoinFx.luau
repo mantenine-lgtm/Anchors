@@ -60,7 +60,7 @@ local POPUP_SECONDS = 1.4
 -- 내 캐릭터로 모으기 (기준 단위)
 local EDGE = 28 -- 화면 밖(전광판·쓴 사람)에서 오는 코인이 나타나는 좌우 가장자리 여백
 local EDGE_TOP = 64 -- 위쪽 가장자리 (위쪽 제목·칸 줄 아래)
-local BOTTOM_KEEP = 200 -- 아래쪽 미션 판(아래 끝에서 184까지) 자리: 코인이 그 위로 지나가지 않게 비워 둠
+local BOTTOM_KEEP = Ui.Bottom.MissionTop + 16 -- 아래쪽 미션 판·거리 판(아래 끝에서 Ui.Bottom.MissionTop 까지) 자리: 코인이 그 위로 지나가지 않게 비워 둠
 local HEAD_MAX_DEPTH = 45 -- 내 머리가 카메라에서 이보다 멀면 (바깥 시점처럼) 머리로 모으지 않음
 local ORBIT_RADIUS = 16 -- 머리 둘레를 도는 코인의 가로 반지름 (세로는 절반)
 local ORBIT_SPEED = 7 -- 머리 둘레를 도는 빠르기 (라디안/초)
