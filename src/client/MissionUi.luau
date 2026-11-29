@@ -1,4 +1,5 @@
--- 방향 미션: 화면에 뜬 순서대로 방향 버튼(+점프)을 누릅니다.
+-- 방향 미션: 화면에 뜬 순서대로 방향 버튼(+점프)을 누릅니다. 멀리 갈수록 입력이 많아지고(Config.Mission.ByStage, 3 → 8개),
+-- 입력 칸은 미션 판 너비에 맞춰 줄어듭니다. 연타 미션의 성공 기준(10 → 20번)도 서버가 미션마다 알려 줍니다.
 -- 입력: 화면 버튼(터치·마우스), 키보드(방향키·WASD·스페이스), 게임패드(십자키·A).
 -- 결과는 팀 전체 성공률만 보여 주고, 내 결과는 나에게만 보입니다.
 -- 승무원은 선실을 걸어다니다가, 미션이 뜨면 입력을 끝낼 때까지(또는 시간이 끝날 때까지) 그 자리에 멈춥니다
@@ -128,6 +129,7 @@ local sinkingKeys = false
 
 local mission: Mission? = nil
 local tap: Tap? = nil
+local lastTapNeed = Config.Mission.ByStage[1].Taps -- 마지막 연타 미션의 성공 기준 (결과 줄 '나: 실패 · N/기준회')
 local hideAt = 0 -- 이 시각(os.clock)이 지나면 판을 숨김
 local lastCombo = 0
 local usedTouch = false -- 화면을 한 번이라도 터치했는지
@@ -158,8 +160,9 @@ local function promptText(): string
 	return "순서대로 누르세요! (방향키 · 점프는 스페이스)"
 end
 
-local SLOT = 80
+local SLOT = 80 -- 입력 칸 크기 (기준 화면 픽셀)
 local GAP = 12
+local SLOT_MARGIN = 20 -- 입력이 많으면 칸 줄이 미션 판 양옆에서 이만큼 안쪽에 들어가게 칸을 줄임 (8개면 칸 62·틈 9)
 local TAP_BUTTON = 200 -- 양옆 연타 버튼 지름 (기준 화면 픽셀)
 local TAP_BASE = Color3.fromRGB(44, 36, 16) -- 연타 버튼 바탕 (어두운 금색)
 
@@ -181,22 +184,28 @@ local function resetSlots(m: Mission)
 	end
 end
 
+-- 입력 칸 줄: 멀리 가서 입력이 많아지면(Config.Mission.ByStage) 미션 판 안에 들어가게 칸과 틈을 같은 비율로 줄임.
+-- 칸 줄 높이는 그대로(SLOT)라 판의 다른 줄 자리는 안 바뀌고, 줄인 칸은 그 줄 가운데에 놓임
 local function buildSlots(sequence: { string }): { Frame }
 	slotRow:ClearAllChildren()
 	local count = #sequence
-	local width = count * SLOT + (count - 1) * GAP
+	local room = panel.Size.X.Offset - SLOT_MARGIN * 2
+	local fit = math.min(1, (room + GAP) / math.max(count * (SLOT + GAP), 1))
+	local size = math.floor(SLOT * fit)
+	local gap = math.floor(GAP * fit)
+	local width = count * size + (count - 1) * gap
 	slotRow.Size = UDim2.fromOffset(width, SLOT)
 	local slots: { Frame } = {}
 	for i, key in ipairs(sequence) do
 		local slot = Ui.frame(slotRow, "Slot" .. i, {
-			Position = UDim2.fromOffset((i - 1) * (SLOT + GAP), 0),
-			Size = UDim2.fromOffset(SLOT, SLOT),
+			Position = UDim2.fromOffset((i - 1) * (size + gap), math.floor((SLOT - size) / 2)),
+			Size = UDim2.fromOffset(size, size),
 			BackgroundColor3 = C.PanelLight,
 			BackgroundTransparency = 0,
 		})
-		Ui.corner(slot, 12)
+		Ui.corner(slot, math.floor(12 * fit))
 		if key == "Jump" then
-			Ui.label(slot, "Text", "점프", 26, {})
+			Ui.label(slot, "Text", "점프", math.floor(26 * fit), {})
 		else
 			Ui.arrow(slot, key, C.Text)
 		end
@@ -400,7 +409,7 @@ local function startTap(info: any)
 		id = info.id,
 		limit = info.limit,
 		closeAt = info.closeAt,
-		minTaps = if type(info.minTaps) == "number" then info.minTaps else Config.Tap.MinTaps,
+		minTaps = if type(info.minTaps) == "number" then info.minTaps else Config.Mission.ByStage[1].Taps,
 		count = 0,
 		sent = 0,
 		sentAt = os.clock(),
@@ -411,6 +420,7 @@ local function startTap(info: any)
 		lastSide = 0,
 	}
 	tap = t
+	lastTapNeed = t.minTaps
 	otherQueue = 0
 	otherFrac = 0
 	appear = 0
@@ -524,8 +534,8 @@ local function onMissionResult(info: any)
 		ownLabel.Text = "나: 성공" .. (if taps then string.format(" · %d회", taps) else "")
 		ownLabel.TextColor3 = C.Green
 	elseif own == "fail" then
-		-- 연타 미션은 몇 번 모자랐는지 (성공 기준 MinTaps)
-		ownLabel.Text = "나: 실패" .. (if taps then string.format(" · %d/%d회", taps, Config.Tap.MinTaps) else "")
+		-- 연타 미션은 몇 번 모자랐는지 (성공 기준 = 그 연타 미션이 뜰 때 서버가 알린 횟수, 멀리 갈수록 많음)
+		ownLabel.Text = "나: 실패" .. (if taps then string.format(" · %d/%d회", taps, lastTapNeed) else "")
 		ownLabel.TextColor3 = C.Red
 	elseif own == "excluded" then
 		ownLabel.Text = "입력이 없어 판정에서 빠졌습니다 (코인 절반)"

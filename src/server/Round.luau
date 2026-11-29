@@ -547,23 +547,27 @@ local function updateCrisis(round: any)
 	end
 end
 
--- index 번째 미션의 입력 시간(초): 연타 미션이면 Config.Tap.Seconds, 아니면 그 챕터의 방향 미션 시간
-local function missionLimit(index: number, chapter: number): number
+-- index 번째 미션의 입력 시간(초): 연타 미션이면 Config.Tap.Seconds, 아니면 지금 거리(km)의 방향 미션 시간
+-- (멀리 갈수록 입력이 많아 시간도 조금 김, Config.Mission.ByStage)
+local function missionLimit(index: number, km: number): number
 	if TapMission.isTap(index, options.tap) then
 		return Config.Tap.Seconds
 	end
-	return Missions.params(chapter).Limit
+	return Missions.params(km).Limit
 end
 
--- 연타 미션을 띄움. 봇은 방향 미션과 같은 확률로 성공하고, 성공하는 봇은 1초에 BotRateMin~Max 번,
--- 실패하는 봇은 천천히 눌러 MinTaps 에 못 미침 (updateTap 이 시간에 맞춰 늘림)
+-- 연타 미션을 띄움. 한 사람 성공 기준(need)은 지금 거리의 Config.Mission.ByStage Taps (멀리 갈수록 많음).
+-- 봇은 방향 미션과 같은 확률로 성공하고, 성공하는 봇은 1초에 BotRateMin~Max 번(기준을 시간 안에 넘길 만큼은 빠르게),
+-- 실패하는 봇은 천천히 눌러 기준에 못 미침 (updateTap 이 시간에 맞춰 늘림)
 local function startTapMission(round: any, index: number, secondsLeft: number, chapter: number)
 	local T = Config.Tap
 	local t = now()
+	local need = Missions.params(round.sim.x).Taps
 	local mission = {
 		id = index,
 		kind = "tap",
 		limit = T.Seconds,
+		need = need,
 		chapter = chapter,
 		startedAt = t,
 		closeAt = t + secondsLeft - Config.Mission.InputGrace,
@@ -581,9 +585,10 @@ local function startTapMission(round: any, index: number, secondsLeft: number, c
 			mission.done[member.id] = ok
 			if ok then
 				local rate = T.BotRateMin + tapRng:NextNumber() * (T.BotRateMax - T.BotRateMin)
-				mission.bots[member.id] = { rate = rate, cap = math.max(T.MinTaps, math.floor(rate * T.Seconds)) }
+				rate = math.max(rate, (need + 1) / T.Seconds)
+				mission.bots[member.id] = { rate = rate, cap = math.max(need, math.floor(rate * T.Seconds)) }
 			else
-				mission.bots[member.id] = { rate = (T.MinTaps - 1) / T.Seconds * tapRng:NextNumber(), cap = T.MinTaps - 1 }
+				mission.bots[member.id] = { rate = (need - 1) / T.Seconds * tapRng:NextNumber(), cap = need - 1 }
 			end
 		end
 	end
@@ -595,18 +600,26 @@ local function startTapMission(round: any, index: number, secondsLeft: number, c
 		kind = "tap",
 		limit = T.Seconds,
 		closeAt = mission.closeAt,
-		minTaps = T.MinTaps,
+		minTaps = need,
 	})
 end
 
--- 미션을 띄움. secondsLeft = 판정까지 남은 시간
+-- 미션을 띄움. secondsLeft = 판정까지 남은 시간.
+-- 방향 미션의 입력 수·제한 시간은 지금 거리(스테이지)의 Config.Mission.ByStage 줄 (멀리 갈수록 입력이 많음, Nick 11-29).
+-- 뜨기 직전에 스테이지가 바뀌어 새 줄의 제한 시간이 남은 시간보다 길면, 시간이 들어가는 앞 스테이지 줄을 씀
+-- (입력 수와 제한 시간이 늘 표의 한 줄로 짝이 맞게. 그 미션 바로 다음 미션부터 새 줄)
 local function startMission(round: any, index: number, secondsLeft: number)
 	local chapter = Route.chapterIndex(round.sim.x)
 	if TapMission.isTap(index, options.tap) then
 		startTapMission(round, index, secondsLeft, chapter)
 		return
 	end
-	local params = Missions.params(chapter)
+	local stage = Route.stageIndex(round.sim.x)
+	local params = Missions.row(stage)
+	while stage > 1 and params.Limit > secondsLeft - Config.Mission.InputGrace + Config.Flight.Dt do
+		stage -= 1
+		params = Missions.row(stage)
+	end
 	local mission = {
 		id = index,
 		kind = "direction",
@@ -657,7 +670,7 @@ local function updateTap(round: any, final: boolean)
 end
 
 -- 미션 판정. 팀 성공률(0~1)과 그 미션의 가속 배율(연타 미션이면 연타 합계로, 아니면 1)을 돌려줌.
--- 연타 미션은 사람마다 누른 횟수가 MinTaps 이상이면 성공 (봇은 띄울 때 정함)
+-- 연타 미션은 사람마다 누른 횟수가 그 미션의 기준(need, 뜰 때 거리로 정함) 이상이면 성공 (봇은 띄울 때 정함)
 local function resolveMission(round: any, mission: any): (number, number)
 	local tap = mission.kind == "tap"
 	if tap then
@@ -672,7 +685,7 @@ local function resolveMission(round: any, mission: any): (number, number)
 		end
 		local ok = mission.done[member.id] == true
 		if tap and not member.isBot then
-			ok = TapMission.success(mission.taps[member.id] or 0)
+			ok = TapMission.success(mission.taps[member.id] or 0, mission.need)
 		end
 		if not member.isBot then
 			if ok or mission.touched[member.id] then
@@ -897,7 +910,7 @@ local function runFlight(round: any)
 				steps += 1
 			end
 			-- 다음 미션은 제한 시간을 온전히 주고 시작
-			local nextLimit = missionLimit(missionIndex, Route.chapterIndex(sim.x))
+			local nextLimit = missionLimit(missionIndex, sim.x)
 			resolveAt = math.max(resolveAt, sim.t + nextLimit + Config.Mission.InputGrace)
 			accumulator = 0
 			lastSync = -1
@@ -908,7 +921,7 @@ local function runFlight(round: any)
 			accumulator -= dt
 			-- 미션은 판정 시각보다 (제한 시간 + 여유)만큼 먼저 띄움
 			if round.mission == nil then
-				local limit = missionLimit(missionIndex, Route.chapterIndex(sim.x))
+				local limit = missionLimit(missionIndex, sim.x)
 				if sim.t >= resolveAt - limit - Config.Mission.InputGrace then
 					startMission(round, missionIndex, resolveAt - sim.t)
 				end
