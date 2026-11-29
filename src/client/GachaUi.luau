@@ -1176,21 +1176,21 @@ local function titleBar(parent: Frame, title: string, color: Color3, closeName: 
 	close.Activated:Connect(onClose)
 end
 
--- 부품 종류 탭 6개 (두 창이 고른 종류를 같이 씀). 탭 아래 줄은 그 종류 지금 부품의 레어도·★
+-- 부품 종류 탭 6개 (두 창이 고른 종류를 같이 씀). 탭 아래 줄은 그 종류 지금 부품의 레어도(레어도 색)·★.
+-- 종류 이름·테두리는 종류와 상관없이 같은 흰빛 (Nick 11-29: 부품 색은 종류별이 아니라 희귀도별. 고른 탭은 테두리가 진함)
 local function buildTabs(parent: Frame, prefix: string, store: { [string]: Tab })
 	local types = Config.Parts.Types
 	local tabWidth = (PANEL_WIDTH - 2 * PAD - (#types - 1) * 8) / #types
 	for index, info in ipairs(types) do
-		local style = BuildUi.TypeStyle[info.Id] or { Color = C.Cyan }
 		local button = Ui.button(parent, prefix .. info.Id, "", 18, C.Panel, {
 			Position = UDim2.fromOffset(PAD + (index - 1) * (tabWidth + 8), TAB_TOP),
 			Size = UDim2.fromOffset(tabWidth, TAB_HEIGHT),
 		})
-		local stroke = Ui.stroke(button, style.Color, 2, 0.7)
+		local stroke = Ui.stroke(button, C.Text, 2, 0.7)
 		Ui.label(button, "TypeName", info.Name, 19, {
 			Position = UDim2.fromOffset(0, 6),
 			Size = UDim2.new(1, 0, 0, 24),
-			TextColor3 = style.Color,
+			TextColor3 = C.Text,
 		})
 		local sub = Ui.label(button, "Part", "", 15, {
 			Position = UDim2.fromOffset(0, 32),

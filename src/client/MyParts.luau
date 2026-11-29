@@ -3,6 +3,7 @@
 -- 막대가 쭉쭉 차고, 레벨이 오를 때마다 그 부품 자리에서 폭죽이 터지며 '+N Lv' 가 뜹니다 (그사이 여러 레벨이 오르면 한 번으로 묶음).
 -- 값은 서버 PartProgress 가 이 사람에게만 'PartProgress' 신호로 보냅니다. 시작할 때 한 번 달라고 요청합니다.
 -- 패널과 폭죽은 내 화면에만 있어서, 같은 벽을 봐도 사람마다 자기 부품이 보입니다.
+-- 칸 테두리·경험치 막대·폭죽 색은 그 부품의 희귀도 색 (Nick 11-29: 부품은 종류별이 아니라 희귀도별 색. BuildUi.rarityColor), 종류 이름은 흰 글자.
 -- 부품 피버 (Nick 11-28): 비행 중 내 부품이 피버에 들어가면 그 칸에 금빛 테두리·별빛(FeverFx)과 '피버!' 딱지가 뜨고,
 -- 패널 앞에서 금빛 반짝이가 피어남 (다음 미션 판정까지).
 
@@ -46,6 +47,7 @@ local FEVER_POP = 14 -- 피버에 들어가는 순간 한 번에 터지는 반�
 type Column = {
 	typeId: string,
 	frame: Frame,
+	stroke: UIStroke,
 	title: TextLabel,
 	variant: TextLabel,
 	level: TextLabel,
@@ -61,6 +63,7 @@ type Column = {
 	feverOn: boolean,
 	lv: number,
 	rarity: number,
+	tinted: number, -- 테두리·막대·폭죽을 칠한 희귀도 (바뀌면 다시 칠함)
 	star: number,
 	cap: number,
 	look: string,
@@ -91,7 +94,7 @@ local function makeFx(board: BasePart, column: Column, index: number, count: num
 	local attachment = Instance.new("Attachment")
 	attachment.Name = "MyPartFx_" .. column.typeId
 	attachment.Position = Vector3.new((0.5 - u) * board.Size.X, (0.5 - FX_HEIGHT) * board.Size.Y, -(board.Size.Z / 2 + FX_MARGIN))
-	local color = column.frame:FindFirstChildOfClass("UIStroke") and (column.frame:FindFirstChildOfClass("UIStroke") :: UIStroke).Color or C.White
+	local color = column.stroke.Color -- 그 부품의 희귀도 색 (tint)
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Name = "Sparks"
 	sparks.Enabled = true
@@ -203,6 +206,29 @@ local function number(map: any, key: string, default: number): number
 	return if type(value) == "number" and value == value then value else default
 end
 
+-- 칸 테두리·경험치 막대·폭죽을 그 부품의 희귀도 색으로. 희귀도가 바뀔 때만 다시 칠함
+local function tint(column: Column)
+	local rarity = math.clamp(math.floor(column.rarity), 1, #Config.Parts.RarityNames)
+	if column.tinted == rarity then
+		return
+	end
+	column.tinted = rarity
+	local color = BuildUi.rarityColor(rarity)
+	column.stroke.Color = color
+	column.fill.BackgroundColor3 = color
+	local sparks, glow = column.sparks, column.glow
+	if sparks then
+		sparks.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, C.White),
+			ColorSequenceKeypoint.new(0.3, color),
+			ColorSequenceKeypoint.new(1, MINE),
+		})
+	end
+	if glow then
+		glow.Color = ColorSequence.new(color)
+	end
+end
+
 local function showText(column: Column)
 	local max = column.lv >= Leveling.MaxLevel
 	local capped = not max and column.lv >= column.cap -- 돌파 한도: 경험치는 쌓아 두고 레벨은 멈춤
@@ -229,6 +255,7 @@ local function showText(column: Column)
 	-- 부품 이름만 (레어도는 글자 색으로): 칸이 좁아서 레어도 글자까지 넣으면 잘림
 	column.variant.Text = if variant then variant.Name else Config.Parts.RarityNames[rarity]
 	column.variant.TextColor3 = Catalog.rarityText(rarity)
+	tint(column)
 end
 
 -- 서버 값 반영. 첫 값은 바로 맞추고, 그 뒤로는 레벨이 오른 부품마다 폭죽
@@ -317,7 +344,7 @@ local function build(board: BasePart)
 	})
 	local count = #Config.Parts.Types
 	for index, info in ipairs(Config.Parts.Types) do
-		local style = BuildUi.TypeStyle[info.Id] or { Color = C.Cyan }
+		local color = BuildUi.rarityColor(1) -- 처음엔 일반. 서버 값이 오면 tint 가 그 부품 희귀도 색으로 바꿈
 		local frame = Ui.frame(list, "MyPart_" .. info.Id, {
 			Position = UDim2.new((index - 1) / count, 6, 0, 0),
 			Size = UDim2.new(1 / count, -12, 1, 0),
@@ -325,11 +352,11 @@ local function build(board: BasePart)
 			BackgroundTransparency = 0.3,
 		})
 		Ui.corner(frame, 12)
-		Ui.stroke(frame, style.Color, 2, 0.3)
+		local stroke = Ui.stroke(frame, color, 2, 0.3)
 		local title = Ui.label(frame, "PartName", info.Name, 26, {
 			Position = UDim2.fromScale(0, 0.02),
 			Size = UDim2.fromScale(1, 0.16),
-			TextColor3 = style.Color,
+			TextColor3 = C.Text,
 		})
 		local variant = Ui.label(frame, "Variant", "", 20, {
 			Position = UDim2.new(0, 6, 0.18, 0),
@@ -351,7 +378,7 @@ local function build(board: BasePart)
 		Ui.corner(bar, 8)
 		local fill = Ui.frame(bar, "ExpFill", {
 			Size = UDim2.fromScale(0, 1),
-			BackgroundColor3 = style.Color,
+			BackgroundColor3 = color,
 			BackgroundTransparency = 0,
 		})
 		Ui.corner(fill, 8)
@@ -384,6 +411,7 @@ local function build(board: BasePart)
 		local column: Column = {
 			typeId = info.Id,
 			frame = frame,
+			stroke = stroke,
 			title = title,
 			variant = variant,
 			level = level,
@@ -399,6 +427,7 @@ local function build(board: BasePart)
 			feverOn = false,
 			lv = 1,
 			rarity = 1,
+			tinted = 1,
 			star = 1,
 			cap = Leveling.cap(1),
 			look = Catalog.starter(info.Id).Id,
