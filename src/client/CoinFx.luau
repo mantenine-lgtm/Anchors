@@ -11,8 +11,10 @@
 --   아래에 뜹니다. 바깥 시점에서는 로켓 안 내 자리에서, 내 캐릭터가 화면에 없으면 화면 가운데에서 튀어오릅니다.
 -- - 한 번에 들어오는 코인이 많을수록 코인 수·크기·튀어오르는 높이와 폭·글자·고리·반짝임·소리가 커지고, 적으면 작게 들어옵니다.
 --   크기는 이번 판 예상 코인(조립 때 예상 거리 × CoinsPerKm)에 대한 비율이라 장비가 좋아져도 같은 비율이면 같은 느낌입니다.
--- - 숫자는 정산과 같은 계산(Scoring.liveCoins, 자리 비움이면 절반)이라 비행이 끝나면 이번 비행 칸은 정산 화면의
---   '코인 +N'과, 보유 코인은 서버의 보유 코인과 같아집니다 (정산 코인을 두 번 세지 않음).
+-- - 숫자는 정산과 같은 계산(Scoring.liveCoins, 자리 비움이면 절반, 이번 판 행성 규칙의 코인 배율 State.rules().Coins)이라
+--   비행이 끝나면 이번 비행 칸은 정산 화면의 '코인 +N'과, 보유 코인은 서버의 보유 코인과 같아집니다 (정산 코인을 두 번 세지 않음).
+--   효과 크기의 기준(예상 코인)에는 행성 코인 배율을 넣지 않아서, 코인이 많은 행성에서는 같은 거리에도 코인이 더 크게 튀어오름
+--   (행성마다 다른 규칙은 숫자로 보여 주지 않고 이렇게 느껴지게, Nick 11-29).
 -- 수치는 Config.CoinFx. 보유 코인 칸은 모두에게 보이고, 이번 비행 칸과 날아오는 코인은 탄 사람에게만 (관전자는 코인을 받지 않음).
 -- 코인 그림은 3D 화면 위의 평면 그림이라 가볍고(폰), 내 머리 자리는 매 프레임 카메라로 화면 자리로 바꿔 씀.
 
@@ -287,7 +289,7 @@ local function walletCoins(): number
 	return State.myNumber("Coins")
 end
 
--- 이번 판 예상 코인: 효과 크기의 기준
+-- 이번 판 예상 코인: 효과 크기의 기준. 행성 코인 배율은 일부러 빼서 코인이 많은 행성에서는 효과가 더 큼
 local function expectedCoins(): number
 	return math.max(State.number("ExpectedKm") * Config.Rewards.CoinsPerKm, FX.MinExpected)
 end
@@ -320,8 +322,9 @@ local function liveCoins(km: number): (number, { [string]: number }, number)
 		end
 	end
 	local golden = Boosters.get("Golden")
-	local total, shares = Scoring.liveCoins(km, goldenFrom, if golden then golden.Value else 1, extras)
-	return total, shares, Scoring.coins(km, false)
+	local coinScale = State.rules().Coins -- 이번 판 행성 규칙의 코인 배율 (정산과 같은 값)
+	local total, shares = Scoring.liveCoins(km, goldenFrom, if golden then golden.Value else 1, extras, coinScale)
+	return total, shares, Scoring.coins(km, false, nil, nil, nil, coinScale)
 end
 
 -- ------------------------------------------------------------ 그림

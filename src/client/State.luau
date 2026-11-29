@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
+local PlanetRules = require(Shared:WaitForChild("PlanetRules"))
 local Route = require(Shared:WaitForChild("Route"))
 
 local State = {}
@@ -59,6 +60,19 @@ end
 function State.caught(): boolean
 	local phase = State.phase()
 	return (phase == "Flight" or phase == "Results") and State.number("CaughtAt") > 0
+end
+
+-- 이번 판 행성 규칙 (Config.PlanetRules): 서버가 조립을 시작할 때 RoundState 의 RulesPlanet 에 적은 행성의 규칙.
+-- 판이 없거나 규칙 '끄기'면 기본 규칙. 화면은 이 값으로 서버와 같은 계산을 함 (이번 비행 코인, 전광판 결승선, '다음 스테이지까지')
+local rulesId: string? = nil
+local rulesNow: PlanetRules.Rules = PlanetRules.default()
+function State.rules(): PlanetRules.Rules
+	local id = State.text("RulesPlanet")
+	if id ~= rulesId then
+		rulesId = id
+		rulesNow = PlanetRules.get(id)
+	end
+	return rulesNow
 end
 
 -- 비행이 진행 중인지 (비행 페이즈이고 아직 잡히지 않음. 엔딩 동안은 false)
