@@ -1,5 +1,6 @@
 -- 봇 승무원 (데모 전용): 모자란 인원을 채우는 회색 블록 인형. 선실 바닥의 탑승 자리에 서서 가까운 외창을 바라봅니다.
 -- 봇은 기본 부품을 꽂고 미션을 정해진 확률로 성공합니다. 시상·지표에서는 빠집니다.
+-- 로켓이 터지면 탄 사람처럼 앉은 자세로 우주에 떠감 (Bots.drift, client/Drift.luau)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -88,6 +89,22 @@ function Bots.place(index: number, spotIndex: number)
 	tag.Parent = head
 
 	model.Parent = folder
+end
+
+-- 둥둥 (Nick 11-29): 로켓이 터지면 봇도 탄 사람처럼 우주로 떠감. 서버는 봇을 옮기지 않고 언제(DriftAt = 터지는 서버 시각)·
+-- 어디서(DriftFrom = 몸통 자리)·몇 번째(DriftOrder = 탑승 자리 번호)인지만 알림. 길과 앉은 자세는 각자 화면(client/Drift.luau)
+function Bots.drift(at: number)
+	if not folder then
+		return
+	end
+	for _, model in ipairs(folder:GetChildren()) do
+		local torso = model:FindFirstChild("Torso")
+		if model:IsA("Model") and torso and torso:IsA("BasePart") then
+			model:SetAttribute("DriftFrom", torso.CFrame)
+			model:SetAttribute("DriftOrder", model:GetAttribute("Seat"))
+			model:SetAttribute("DriftAt", at) -- 마지막에 (각자 화면은 이 속성을 보고 나머지를 읽음)
+		end
+	end
 end
 
 function Bots.clear()
