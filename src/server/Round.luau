@@ -959,7 +959,14 @@ local function runFlight(round: any)
 	state:SetAttribute("Crisis", false)
 	state:SetAttribute("Escaped", sim.escaped)
 	-- 탈출이 아니면 충격파에 잡힘 (디버그 건너뛰기·시간 한도도 같음): 엔딩이 시작된 시각
-	state:SetAttribute("CaughtAt", if sim.escaped then 0 else now())
+	local caughtAt = if sim.escaped then 0 else now()
+	state:SetAttribute("CaughtAt", caughtAt)
+	if caughtAt > 0 then
+		-- 둥둥: 로켓이 터지는 순간부터 탄 사람과 봇이 우주로 떠서 퍼져 나감 (서버는 그 자리에 고정만, 움직임은 client/Drift.luau)
+		local driftAt = caughtAt + Config.Ending.BlastAt
+		Seating.drift(driftAt)
+		Bots.drift(driftAt)
+	end
 	Net.event("FlightEnd"):FireAllClients({
 		escaped = sim.escaped,
 		km = sim.x,

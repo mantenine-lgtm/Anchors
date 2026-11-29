@@ -3,9 +3,10 @@
 --  · 카메라: CameraRig 가 엔딩·정산 동안 바깥 엔딩 카메라로 강제로 옮김 (시점 버튼 숨김)
 --  · 충격파 면: Backdrop 이 로켓 꼬리 바로 아래(Config.Ending.WaveY)에 둠. 면이 꼬리에 닿으면 터짐 (전광판 추격 화면과 같음)
 --  · 0 ~ BlastAt 초: 엔진음이 끊긴 채 조용하고, 꼬리부터 불이 붙음
---  · BlastAt 초: 번쩍임·흔들림·폭발음(EndingBlast 알림을 Hud·CameraRig·Sfx 가 받음) + 로켓과 탄 사람을 내 화면에서 숨기고,
+--  · BlastAt 초: 번쩍임·흔들림·폭발음(EndingBlast 알림을 Hud·CameraRig·Sfx 가 받음) + 로켓을 내 화면에서 숨기고,
 --    아래에서 위로 번지는 불덩이 기둥, 가운데 섬광, 파편(달아올랐다 식으며 충격파 면으로 떨어짐), 불티, 연기, 충격파 면 위로 퍼지는 고리
---  · 정산 동안: 연기가 걷히고 빈자리만 남음. 엔딩이 끝나면(다음 판·내림) 숨긴 것을 모두 되돌림
+--  · 탄 사람(승무원·관전자)과 봇은 숨기지 않음: 터지는 순간부터 우주로 둥둥 떠서 퍼져 나감 (Drift.luau, Nick 11-29)
+--  · 정산 동안: 연기가 걷히고 로켓 자리는 비어 있음. 엔딩이 끝나면(다음 판·내림) 숨긴 것을 모두 되돌림
 -- 파편이 튀는 모양은 잡힌 시각으로 정해서 모든 사람에게 같게 보입니다.
 -- 전부 내 화면에서만 만들고 숨기는 것이라 서버·다른 사람에게 영향이 없습니다.
 -- 폰 사양(프로젝트 규칙): 파트 37개를 미리 만들어 두고 판마다 다시 씀(파티클·빛 없음). 연출이 끝나면(약 5초) 매 프레임 일을 하지 않고,
@@ -38,8 +39,11 @@ local GRAVITY = 62 -- 파편이 떨어지는 가속(스터드/초²)
 local EMBER_GRAVITY = 40
 local LATE = 1.5 -- 터질 시각보다 이만큼 넘게 늦게 처음 보면(정산 중에 들어옴 등) 터지는 장면 없이 빈자리만
 local RESCAN = 1 -- 숨긴 것을 다시 확인하는 간격(초)
+local BOTS = "Bots" -- 로켓 모델 안의 봇 폴더 (봇은 숨기지 않고 Drift 가 우주로 띄워 보냄)
 local END_AFTER = E.BlastAt + 4.8 -- 잡힌 뒤 이 시각이 지나면 연출 파트를 모두 숨기고 멈춤 (가장 늦은 파편까지)
 local CAMERA_CLEAR = math.rad(25) -- 엔딩 카메라 쪽으로 곧장 날아오는 파편은 옆으로 돌림 (화면을 덮지 않게)
+-- 카메라에서 이만큼(스터드) 안으로 온 파편·불티는 숨김 (터진 뒤 카메라가 내 캐릭터에게 다가가며 파편 사이를 지나갈 때 화면을 덮지 않게)
+local CAMERA_NEAR = 30
 
 local FIRE_HOT = Color3.fromRGB(255, 244, 196)
 local FIRE_MID = Color3.fromRGB(255, 142, 46)
@@ -301,10 +305,10 @@ local function stepSmoke(piece: Piece, tau: number)
 	showBall(piece, piece.origin + piece.velocity * tau, piece.size * (0.3 + 0.7 * k), 0.3 + 0.7 * age ^ 1.6, SMOKE_DARK:Lerp(SMOKE_LIGHT, age))
 end
 
--- 파편·불티: 던진 물체처럼 날아가며 돎. 충격파 면 아래로 잠기면 사라짐
-local function stepThrown(piece: Piece, tau: number, color: Color3, transparency: number): boolean
+-- 파편·불티: 던진 물체처럼 날아가며 돎. 충격파 면 아래로 잠기거나 카메라 가까이 오면 사라짐
+local function stepThrown(piece: Piece, tau: number, color: Color3, transparency: number, eye: Vector3?): boolean
 	local position = piece.origin + piece.velocity * tau - Vector3.new(0, 0.5 * piece.gravity * tau * tau, 0)
-	if position.Y < E.WaveY - 4 then
+	if position.Y < E.WaveY - 4 or (eye and (position - eye).Magnitude < CAMERA_NEAR) then
 		return false
 	end
 	local part = piece.part
@@ -316,6 +320,8 @@ local function stepThrown(piece: Piece, tau: number, color: Color3, transparency
 end
 
 local function step(t: number)
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else nil
 	for _, piece in ipairs(all) do
 		local tau = t - piece.start
 		if tau < 0 or tau >= piece.life then
@@ -342,13 +348,13 @@ local function step(t: number)
 		elseif kind == "debris" then
 			local heat = math.clamp((tau - 0.15) / 0.9, 0, 1)
 			local fade = math.clamp((tau - (piece.life - 0.4)) / 0.4, 0, 1)
-			if not stepThrown(piece, tau, HOT_METAL:Lerp(piece.color, heat), fade) then
+			if not stepThrown(piece, tau, HOT_METAL:Lerp(piece.color, heat), fade, eye) then
 				hidePiece(piece)
 			end
 		else
 			local age = tau / piece.life
 			local fade = math.clamp((age - 0.55) / 0.45, 0, 1)
-			if not stepThrown(piece, tau, EMBER_HOT:Lerp(EMBER_COOL, age), fade) then
+			if not stepThrown(piece, tau, EMBER_HOT:Lerp(EMBER_COOL, age), fade, eye) then
 				hidePiece(piece)
 			end
 		end
@@ -379,29 +385,24 @@ local function hideInstance(item: Instance)
 	end
 end
 
--- 숨길 것: 로켓 모델 전체(선체·선실·전광판·조명·봇)와 로켓에 탄 사람(승무원·관전자) 캐릭터
-local function targets(): { Instance }
-	local out: { Instance } = {}
+-- 숨길 것: 로켓 모델 전체(선체·선실·전광판·조명). 봇 폴더와 탄 사람 캐릭터는 빼고 (우주로 떠감: Drift)
+local function rocketModel(): Instance?
 	local rofly = Workspace:FindFirstChild("Rofly")
-	local rocket = rofly and rofly:FindFirstChild("Rocket")
-	if rocket then
-		table.insert(out, rocket)
-	end
-	for _, other in ipairs(Players:GetPlayers()) do
-		local role = other:GetAttribute("Role")
-		local character = other.Character
-		if character and (role == "Crew" or role == "Ghost") then
-			table.insert(out, character)
-		end
-	end
-	return out
+	return rofly and rofly:FindFirstChild("Rocket")
 end
 
 local function hideTargets()
-	local roots = targets()
-	for _, root in ipairs(roots) do
-		for _, item in ipairs(root:GetDescendants()) do
-			hideInstance(item)
+	local rocket = rocketModel()
+	if not rocket then
+		return
+	end
+	local bots = rocket:FindFirstChild(BOTS)
+	for _, child in ipairs(rocket:GetChildren()) do
+		if child ~= bots then
+			hideInstance(child)
+			for _, item in ipairs(child:GetDescendants()) do
+				hideInstance(item)
+			end
 		end
 	end
 	-- 전광판 화면처럼 PlayerGui 에 두고 로켓 파트에 붙인 화면(SurfaceGui·BillboardGui)
@@ -410,13 +411,8 @@ local function hideTargets()
 		for _, gui in ipairs(playerGui:GetChildren()) do
 			if gui:IsA("SurfaceGui") or gui:IsA("BillboardGui") then
 				local adornee = gui.Adornee
-				if adornee then
-					for _, root in ipairs(roots) do
-						if adornee:IsDescendantOf(root) then
-							hideInstance(gui)
-							break
-						end
-					end
+				if adornee and adornee:IsDescendantOf(rocket) and not (bots and adornee:IsDescendantOf(bots)) then
+					hideInstance(gui)
 				end
 			end
 		end
