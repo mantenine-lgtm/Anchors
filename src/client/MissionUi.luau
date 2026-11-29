@@ -6,7 +6,9 @@
 --
 -- 연타 미션(Config.Tap, Nick 11-28): 화면 양옆에 ← · → 화살표가 그려진 큰 '연타!' 버튼 두 개가 뜨고(양손 엄지용), 정해진
 -- 시간 동안 그 버튼이나 키보드 ← → 키(A·D, 게임패드 십자키 좌우도 됨. 스페이스는 안 셈)를 빠르게 누릅니다. ← 는 왼쪽 버튼,
--- → 는 오른쪽 버튼을 누른 것과 같습니다. 내가 누르면 그 버튼이 눌려 들어가며 금빛 고리가 퍼지고, 다른 사람이 누른 만큼
+-- → 는 오른쪽 버튼을 누른 것과 같습니다. 왼쪽·오른쪽을 번갈아 눌러야 셉니다(Config.Tap.AlternateSides, Nick 11-29): 같은 쪽을
+-- 연달아 누르면 안 세고 그 버튼이 빨갛게 번쩍이며, 다음에 누를 쪽 버튼이 밝게(방금 누른 쪽은 흐리게) 보입니다.
+-- 내가 누르면 그 버튼이 눌려 들어가며 금빛 고리가 퍼지고, 다른 사람이 누른 만큼
 -- (서버가 알리는 합계가 오른 만큼)은 두 버튼 위에 하늘색 작은 고리가 톡톡 터지며 버튼이 들썩입니다.
 -- 미션 입력 중에는 ← → 키가 기본 카메라를 돌리지 않게 막습니다(연타로 마구 누르면 화면이 흔들리므로).
 -- 누른 횟수는 바로 화면에 올리고, 서버에는 모아서 SendInterval 초마다 누적 횟수만 보냅니다(원격 호출이 몰리지 않게).
@@ -72,6 +74,7 @@ type Tap = {
 	shown: number, -- 화면에 보이는 로켓 전체 합계 (줄어들지 않음)
 	level: number, -- 화면에 보이는 단계 (정수)
 	others: number, -- 지금까지 본 다른 사람들의 횟수 (서버 합계 − 내가 보낸 횟수, 줄어들지 않음)
+	lastSide: number, -- 마지막으로 센 버튼 (0 아직 없음, 1 왼쪽, 2 오른쪽). AlternateSides 면 다음에는 반대쪽만 셈
 }
 
 -- 연타 버튼 위에 퍼지는 고리 하나 (돌려 씀)
@@ -105,6 +108,7 @@ type TapPad = {
 	button: TextButton,
 	scale: UIScale,
 	stroke: UIStroke,
+	arrow: Frame,
 	word: TextLabel,
 	count: TextLabel,
 	hint: TextLabel,
@@ -113,6 +117,8 @@ type TapPad = {
 	myDepth: number, -- 내가 누르면 1, 곧 0 으로 (버튼이 눌려 들어가고 금빛으로 번쩍)
 	otherDepth: number, -- 다른 사람이 누르면 OTHER_DEPTH, 곧 0 으로 (버튼이 살짝 들썩)
 	lastMyRing: number,
+	wrong: number, -- 같은 쪽을 연달아 누르면 1, 곧 0 으로 (안 세고 테두리·화살표가 빨갛게 번쩍)
+	look: string, -- 지금 칠한 화살표 색: "next" 다음에 누를 쪽(노랑), "wait" 방금 누른 쪽(흐림), "wrong" (빨강)
 }
 local tapPads: { TapPad } = {} -- 1 = 왼쪽(TapLeft), 2 = 오른쪽(TapRight)
 local TAP_KEY_SIDE: { [string]: number } = { Left = 1, Right = 2 } -- 연타 미션에서 세는 키(KEY_MAP 의 이름) -> 누른 버튼
@@ -138,6 +144,7 @@ local RING_COUNT = 7 -- 버튼마다 돌려 쓰는 고리 수
 local MY_RING_GAP = 0.03 -- 내 고리는 이 간격보다 자주 만들지 않음
 local OTHER_RING_GAP = 0.05 -- 다른 사람 고리는 1초에 20개까지 (나머지는 버튼 들썩임으로만)
 local OTHER_DEPTH = 0.55
+local WRONG_SECONDS = 0.25 -- 같은 쪽을 연달아 눌렀을 때 빨갛게 번쩍이는 시간
 
 -- 화면 버튼(방향·점프)은 터치 기기에서만 보여 줌. 키보드가 있으면 화면을 가리지 않게 숨김.
 local function wantsPad(): boolean
@@ -205,10 +212,11 @@ end
 
 -- ------------------------------------------------------------ 연타 미션
 local function tapPrompt(): string
+	local alternate = Config.Tap.AlternateSides
 	if wantsPad() then
-		return "연타! 양옆 버튼을 다 같이 빠르게!"
+		return if alternate then "연타! 양옆 버튼을 번갈아 빠르게!" else "연타! 양옆 버튼을 다 같이 빠르게!"
 	end
-	return "연타! ← → 키나 양옆 버튼을 빠르게!"
+	return if alternate then "연타! ← → 키나 양옆 버튼을 번갈아 빠르게!" else "연타! ← → 키나 양옆 버튼을 빠르게!"
 end
 
 -- 고리 하나를 띄움. mine 이면 버튼 둘레에서 크게 퍼지는 금빛 고리, 아니면 버튼 위 아무 데서나 톡 터지는 하늘색 작은 고리
@@ -307,7 +315,8 @@ local function refreshTap(t: Tap)
 	end
 end
 
--- side = 누른 버튼 (1 왼쪽, 2 오른쪽. 키보드 ← 는 왼쪽, → 는 오른쪽)
+-- side = 누른 버튼 (1 왼쪽, 2 오른쪽. 키보드 ← 는 왼쪽, → 는 오른쪽).
+-- Config.Tap.AlternateSides 면 왼쪽·오른쪽을 번갈아 눌러야 셈: 같은 쪽을 연달아 누르면 안 세고 그 버튼만 빨갛게 번쩍
 local function pressTap(side: number)
 	local t = tap
 	if not t or t.finished or State.role() ~= "Crew" then
@@ -316,8 +325,15 @@ local function pressTap(side: number)
 	if State.now() > t.closeAt then
 		return
 	end
-	t.count += 1
 	local pad = tapPads[side]
+	if Config.Tap.AlternateSides and t.lastSide == side then
+		if pad then
+			pad.wrong = 1
+		end
+		return
+	end
+	t.lastSide = side
+	t.count += 1
 	local clock = os.clock()
 	if pad then
 		pad.myDepth = 1
@@ -392,6 +408,7 @@ local function startTap(info: any)
 		shown = 0,
 		level = 0,
 		others = 0,
+		lastSide = 0,
 	}
 	tap = t
 	otherQueue = 0
@@ -400,6 +417,8 @@ local function startTap(info: any)
 	for side, pad in ipairs(tapPads) do
 		pad.myDepth = 0
 		pad.otherDepth = 0
+		pad.wrong = 0
+		pad.look = "" -- 다음 프레임에 화살표 색을 다시 칠함
 		pad.hint.Text = if wantsPad() then "" else TAP_KEY_HINT[side]
 	end
 	State.missionInput = true
@@ -565,6 +584,7 @@ local function buildTapPad(name: string, side: number, direction: string, positi
 		button = button,
 		scale = scale,
 		stroke = stroke,
+		arrow = arrow,
 		word = word,
 		count = count,
 		hint = hint,
@@ -573,6 +593,8 @@ local function buildTapPad(name: string, side: number, direction: string, positi
 		myDepth = 0,
 		otherDepth = 0,
 		lastMyRing = 0,
+		wrong = 0,
+		look = "next",
 	}
 	for i = 1, RING_COUNT do
 		local frame = Ui.frame(button, "Ring" .. i, {
@@ -793,19 +815,29 @@ local function updateTap(dt: number)
 	for _, pad in ipairs(tapPads) do
 		pad.myDepth *= fade
 		pad.otherDepth *= fade
+		pad.wrong = math.max(0, pad.wrong - dt / WRONG_SECONDS)
 	end
 	if not t then
 		return
 	end
 	updateOthers(dt)
 	local pop = 1 - (1 - appear) ^ 3
-	for _, pad in ipairs(tapPads) do
+	for side, pad in ipairs(tapPads) do
 		local depth = math.max(pad.myDepth, pad.otherDepth)
 		pad.scale.Scale = (0.6 + 0.4 * pop) * (1 - 0.08 * depth)
 		local glow = TAP_BASE:Lerp(C.Cyan, 0.3 * pad.otherDepth)
 		pad.button.BackgroundColor3 = glow:Lerp(C.Yellow, 0.55 * pad.myDepth)
-		pad.word.TextColor3 = C.Yellow:Lerp(C.White, pad.myDepth)
-		pad.stroke.Thickness = 4 + 4 * math.max(pad.myDepth, pad.otherDepth * 0.6)
+		-- 번갈아 누르기: 다음에 누를 쪽은 밝게(노란 화살표·글자·테두리), 방금 누른 쪽은 흐리게. 처음에는 둘 다 밝음
+		local isNext = not Config.Tap.AlternateSides or t.lastSide ~= side
+		local tint = if isNext then C.Yellow else C.Dim
+		local look = if pad.wrong > 0.3 then "wrong" elseif isNext then "next" else "wait"
+		if pad.look ~= look then
+			pad.look = look
+			Ui.tint(pad.arrow, if look == "wrong" then C.Red elseif isNext then C.Yellow else C.Dim)
+		end
+		pad.word.TextColor3 = tint:Lerp(C.White, pad.myDepth)
+		pad.stroke.Color = tint:Lerp(C.Red, pad.wrong)
+		pad.stroke.Thickness = 4 + 4 * math.max(pad.myDepth, pad.otherDepth * 0.6, pad.wrong)
 	end
 	if not t.finished and State.now() > t.closeAt then
 		t.finished = true
