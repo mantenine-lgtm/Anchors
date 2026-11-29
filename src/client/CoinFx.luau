@@ -208,6 +208,7 @@ local headDepth = 1 -- 카메라에서 머리까지 거리 (스터드)
 local headFresh = false -- 이번 프레임에 머리가 다시 보이기 시작함 (카메라가 바뀜)
 local labelBase = 0 -- 머리 위 '+N' 글자 묶음의 아래 끝 (안내 글자와 겹치면 그 위로)
 local labelDodge = 0 -- 안내 글자를 피해 글자 묶음을 머리 위에서 더 올린 만큼
+local labelHold = false -- 안내 글자 위로 비킨 적이 있음: 내려오는 길에 그 글자가 있으면 사라질 때까지 위에 머묾
 local closeupSeen = -math.huge -- 클로즈업을 마지막으로 본 때 (os.clock)
 local hudTexts: { GuiObject } = {}
 local missionPanel: GuiObject? = nil -- 화면 아래 가운데 미션 판 (MissionUi 가 만든 것. 미션 보너스 코인이 나오는 곳)
@@ -554,6 +555,28 @@ local function clearOfHud(x: number, bottom: number, height: number): number
 	return bottom
 end
 
+-- 글자 묶음이 지금 아래 끝(current)에서 target 까지 내려가는 길에 보이는 안내 글자가 있으면 그 글자 바로 위의 아래 끝
+-- (없으면 target). 천천히 내려오며 글자 위를 오래 지나가지 않게, 그 글자가 사라질 때까지 위에 머물게 함
+local function stopAboveHud(x: number, current: number, target: number): number
+	findHudTexts()
+	local origin = flyRoot.AbsolutePosition
+	local scale = flyRoot:FindFirstChildOfClass("UIScale")
+	local s = if scale and scale.Scale > 0 then scale.Scale else 1
+	local stop = target
+	for _, item in ipairs(hudTexts) do
+		if item.Visible and item.Parent ~= nil then
+			local position, size = item.AbsolutePosition, item.AbsoluteSize
+			local top = (position.Y - origin.Y) / s
+			local left = (position.X - origin.X) / s
+			local right = (position.X + size.X - origin.X) / s
+			if top >= current and top - 4 < stop and x + HEAD_LABEL_WIDTH / 2 > left and x - HEAD_LABEL_WIDTH / 2 < right then
+				stop = top - 4
+			end
+		end
+	end
+	return stop
+end
+
 -- ------------------------------------------------------------ 소리
 local function playSound(speed: number, volume: number, force: boolean?)
 	if #sounds == 0 then
@@ -748,6 +771,15 @@ local function launch(id: string?, amount: number)
 			fromY = sy + (rng:NextNumber() - 0.5) * 20
 			midX = sx + math.cos(angle) * reach
 			midY = sy + math.sin(angle) * reach * 0.75
+		end
+		if source == "Edge" then
+			-- 화면 밖에서 오는 코인은 가장자리 선 위에서 나옴 (선을 따라서만 흩어짐: 큰 무더기도 처음부터 가장자리에 붙어 보이게)
+			if math.abs(sx - left) < 1 or math.abs(sx - right) < 1 then
+				fromX = sx
+			end
+			if math.abs(sy - top) < 1 or math.abs(sy - bottom) < 1 then
+				fromY = sy
+			end
 		end
 		if source ~= "Title" then
 			fromX, fromY = math.clamp(fromX, left, right), math.clamp(fromY, top, bottom)
@@ -1253,10 +1285,12 @@ local function updateHeadLabels(dt: number)
 	end
 	-- 거리 '+N'이 머리에 가장 가깝게, 그 위로 부스터 '+N'(먼저 생긴 것부터)
 	local stack = 0
+	local reach = 0 -- 코인이 닿을 때 커졌다 돌아오는 글자(최대 1.25배)까지 든 높이
 	for pass = 1, 2 do
 		for _, h in ipairs(headLabels) do
 			if h.released == nil and ((pass == 1) == (h.id == nil)) then
 				h.lift += (stack - h.lift) * math.min(1, dt * 12)
+				reach = math.max(reach, stack + h.size * 1.25)
 				stack += h.size + 4
 			end
 		end
@@ -1264,7 +1298,7 @@ local function updateHeadLabels(dt: number)
 	if headOn then
 		-- 머리 바로 위 (걸어도 바로 따라감). 안내 글자와 겹치면 그 위로: 떠오르며 사라지는 글자까지 비키게 높이를 잼.
 		-- 새 안내 글자가 뜨면 빠르게 올리고, 내려올 때는 천천히. 카메라가 바뀌었거나 많이 옮기면 바로
-		local extent = math.max(stack, 24)
+		local extent = math.max(stack, reach, 24)
 		for _, h in ipairs(headLabels) do
 			local released = h.released
 			if released ~= nil then
@@ -1273,6 +1307,16 @@ local function updateHeadLabels(dt: number)
 		end
 		local base = headTopY - HEAD_LABEL_GAP
 		local dodge = base - clearOfHud(headX, base, extent)
+		-- 비킨 뒤 글자 묶음이 줄어 내려올 때: 길에 안내 글자가 있으면 그 글자가 사라질 때까지 위에 머묾
+		-- (예전에는 천천히 내려오며 글자 위를 지나가 큰 글자는 오래 겹쳐 보이고, 묶음이 늘었다 줄었다 하면 오르내렸음)
+		if dodge > 0 then
+			labelHold = true
+		end
+		if headFresh or labelDodge < 0.5 then
+			labelHold = false
+		elseif labelHold and dodge < labelDodge then
+			dodge = math.max(dodge, base - stopAboveHud(headX, base - labelDodge, base - dodge))
+		end
 		local rate = if dodge > labelDodge then 30 else 10
 		labelDodge = if headFresh or math.abs(dodge - labelDodge) > 200 then dodge else labelDodge + (dodge - labelDodge) * math.min(1, dt * rate)
 		labelBase = base - labelDodge
