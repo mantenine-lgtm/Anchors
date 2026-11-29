@@ -59,9 +59,9 @@ function TapMission.factor(total: number): number
 	return 1 + T.PerLevel * TapMission.level(total)
 end
 
--- 한 사람이 성공했는지
-function TapMission.success(taps: number): boolean
-	return taps >= T.MinTaps
+-- 한 사람이 성공했는지. need = 그 미션의 성공 기준 (뜰 때 거리의 Config.Mission.ByStage Taps. 멀리 갈수록 많음)
+function TapMission.success(taps: number, need: number): boolean
+	return taps >= need
 end
 
 -- 클라이언트가 보낸 누적 횟수를 받아 줄 값 (서버). previous = 지금까지 받은 값, elapsed = 미션을 띄운 뒤 흐른 초.

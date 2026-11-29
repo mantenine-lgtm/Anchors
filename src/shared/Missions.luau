@@ -2,15 +2,23 @@
 -- 방향 미션 규칙 (순수 계산)
 
 local Config = require(script.Parent.Config)
+local Route = require(script.Parent.Route)
 
 local Missions = {}
 
-export type Params = { Inputs: number, Limit: number }
+-- Inputs = 방향 미션 입력 수, Limit = 그 제한 시간(초), Taps = 연타 미션 한 사람 성공 기준(누를 횟수)
+export type Params = { Inputs: number, Limit: number, Taps: number }
 
--- 챕터별 입력 수와 제한 시간
-function Missions.params(chapterIndex: number): Params
-	local list = Config.Mission.ByChapter
-	return list[math.clamp(chapterIndex, 1, #list)]
+-- stage 번째 스테이지(1부터)에서 뜨는 미션의 입력 수·제한 시간·연타 성공 기준 (Config.Mission.ByStage 의 줄).
+-- 멀리 갈수록 많아지고, 표보다 먼 스테이지는 마지막 줄 (Nick 11-29)
+function Missions.row(stage: number): Params
+	local list = Config.Mission.ByStage
+	return list[math.clamp(stage, 1, #list)]
+end
+
+-- km 에서 뜨는 미션의 줄 (그 거리의 스테이지)
+function Missions.params(km: number): Params
+	return Missions.row(Route.stageIndex(km))
 end
 
 -- k번째(1부터) 미션이 판정되는 시각(비행 시작 후 초)
