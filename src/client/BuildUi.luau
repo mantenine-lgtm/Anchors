@@ -1,7 +1,8 @@
 -- 부품 조립 화면: 조립(빌드) 단계에 승무원에게 따로 뜨는 화면.
--- 부품 종류마다 그리드가 있고(기획서 '부품 그리드' 그림처럼 발사·비행·버튼 입력 3열 × 2줄), 같은 색 그리드의
+-- 부품 종류마다 그리드가 있고(기획서 '부품 그리드' 그림처럼 발사·비행·버튼 입력 3열 × 2줄), 테두리가 빛나는 그리드의
 -- 열린 빈 칸(+)을 눌러 내 부품을 종류마다 1개씩 꽂습니다. 다른 승무원(봇 포함)이 꽂는 것도 바로 보이고,
 -- 부품이 꽂힐수록 예상 거리가 오릅니다. 이미 꽂은 종류는 다른 빈 칸을 누르면 그 칸으로 옮깁니다.
+-- 꽂힌 칸 색은 부품 종류가 아니라 그 부품의 희귀도 색입니다 (Nick 11-29, 아래 rarityColor).
 -- 화면은 '닫기' / '부품 조립 열기' 버튼이나 B 키(게임패드 Y)로 껐다 켤 수 있고, 조립이 시작될 때마다 다시 열립니다.
 -- 그리드는 서버가 RoundState.Grid 폴더의 속성으로 알려 줍니다 (서버 Assembly.luau 참고).
 
@@ -9,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Catalog = require(Shared:WaitForChild("Catalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
 local Net = require(Shared:WaitForChild("Net"))
@@ -21,27 +23,38 @@ local BuildUi = {}
 local C = Ui.Colors
 local stateFolder: Instance = ReplicatedStorage:WaitForChild(Net.StateName)
 
--- 부품 종류별 색과 짧은 설명 (기획서 부품 그리드 그림과 같은 색)
-local TYPE_STYLE: { [string]: { Color: Color3, Desc: string } } = {
-	engine = { Color = Color3.fromRGB(255, 128, 72), Desc = "발사 속도" },
-	heat = { Color = Color3.fromRGB(172, 224, 90), Desc = "최대 출력 시간" },
-	fuel = { Color = Color3.fromRGB(70, 160, 255), Desc = "추진 시간" },
-	sail = { Color = Color3.fromRGB(48, 214, 180), Desc = "연료 뒤 추진" },
-	nav = { Color = Color3.fromRGB(226, 230, 242), Desc = "미션 성공 가속" },
-	core = { Color = Color3.fromRGB(255, 206, 84), Desc = "콤보 배율" },
+-- 부품 종류별 짧은 설명 (카드 제목 옆)
+local TYPE_DESC: { [string]: string } = {
+	engine = "발사 속도",
+	heat = "최대 출력 시간",
+	fuel = "추진 시간",
+	sail = "연료 뒤 추진",
+	nav = "미션 성공 가속",
+	core = "콤보 배율",
 }
-BuildUi.TypeStyle = TYPE_STYLE -- 선실 부품 장착판(PartsBoard)도 같은 색을 씀
+-- 부품 색 = 희귀도 색 (Nick 11-29 "부품은 종류별로 색을 주지 말고 희귀도 별로 색을 띄울것"):
+-- 꽂힌 칸은 그 사람 부품의 희귀도 색 (일반 회색·희귀 파랑·영웅 보라·전설 주황금. Config.Parts.RarityColors 를 그대로,
+-- 머리 뒤 희귀도 구·뽑기와 같은 표). 부품 종류마다 색을 따로 두지 않고(종류 색이 희귀도 색과 헷갈리지 않게) 종류는 카드 제목·자리로 구별.
+-- 카드 테두리·빈 칸(+)은 종류와 상관없이 같은 흰빛. 선실 장착판(PartsBoard)·'내 부품' 판(MyParts)·뽑기/내 장비 탭(GachaUi)도 같은 규칙
+local SLOT_COLOR = Color3.fromRGB(220, 228, 245) -- 빈 칸(+)의 테두리와 + 글자
+local TODO_COLOR = Color3.fromRGB(240, 244, 255) -- 내 부품을 아직 안 꽂은 종류의 카드 테두리 (어디에 꽂을지 보이게)
 local STARS = { "★", "★★", "★★★", "★★★★" } -- 예전 레어도 표시. 뽑기 PR 부터 ★ 는 돌파 단계라 칸에는 레어도 이름을 씀
--- 내 부품 표시 색 (Nick 11-27: 현황판에서 내 부품은 구별되게). 부품 종류 색 6개 어디에도 없는 분홍으로,
+-- 내 부품 표시 색 (Nick 11-27: 현황판에서 내 부품은 구별되게). 희귀도 색 4개 어디에도 없는 분홍으로,
 -- 조립 화면·장착판·'내 부품' 패널이 같이 씀
 local MINE_COLOR = Color3.fromRGB(255, 72, 196)
 local TAKEN_FADE = 0.4 -- 남이 꽂은 칸은 이만큼 흐리게 (내 칸이 더 눈에 띄게)
+local PENDING_FADE = 0.55 -- 누르고 서버를 기다리는 칸은 내 부품 희귀도 색을 이만큼 옅게
 BuildUi.Stars = STARS
 BuildUi.MineColor = MINE_COLOR
 BuildUi.TakenFade = TAKEN_FADE
 local CELL_CLOSED = Color3.fromRGB(20, 24, 36)
 local CELL_OPEN = Color3.fromRGB(32, 38, 56)
-local INK = Color3.fromRGB(18, 22, 32) -- 꽂힌 칸(밝은 색) 위의 글자
+local INK = Color3.fromRGB(18, 22, 32) -- 밝은 칸 위의 글자
+-- 칸 글자 색: 화면에 보이는 칸 색이 밝으면 어두운 글자(INK), 어두우면 흰 글자.
+-- 영웅 보라와 흐린 남의 칸(뒤 카드 색 BACKDROP 과 섞여 어두워짐)은 흰 글자가 잘 읽힘. 밝기는 sRGB 상대 휘도,
+-- 두 글자 색의 대비가 같아지는 곳이 약 0.2 (일반 회색 0.25·희귀 파랑 0.24·전설 주황 0.37 은 어두운 글자, 영웅 보라 0.16 은 흰 글자)
+local BACKDROP = Color3.fromRGB(26, 31, 46)
+local INK_SWITCH = 0.2
 local TOGGLE_KEYS: { [Enum.KeyCode]: boolean } = { [Enum.KeyCode.B] = true, [Enum.KeyCode.ButtonY] = true }
 local PENDING_TIMEOUT = 2 -- 누른 칸이 이 시간(초) 안에 서버에서 내 칸이 되지 않으면 다시 누르게 안내
 
@@ -67,6 +80,8 @@ type Cell = {
 	who: TextLabel?,
 	look: string, -- "closed" | "open" | "pending" | "mine" | "taken"
 	value: number,
+	rarity: number, -- 칸 색을 정한 부품 희귀도 (꽂힌 칸은 꽂은 사람, 누른 칸은 내 부품)
+	level: number,
 }
 type Card = {
 	frame: Frame,
@@ -120,14 +135,30 @@ local function gridNumber(name: string, default: number): number
 	return if type(value) == "number" then value else default
 end
 
--- 그 좌석 승무원의 그 종류 부품 레어도·레벨 ('각자 부품'이면 사람마다 다름. 없으면 이번 판 장비)
-local function partOf(typeId: string, seat: number): (number, number)
-	local folder = bound
-	local typeFolder = folder and folder:FindFirstChild(typeId)
-	local rarity = typeFolder and typeFolder:GetAttribute("Ra" .. tostring(seat))
-	local level = typeFolder and typeFolder:GetAttribute("Lv" .. tostring(seat))
-	return if type(rarity) == "number" then rarity else gridNumber("Rarity", 1),
-		if type(level) == "number" then level else gridNumber("Level", 1)
+-- 그 좌석 승무원의 그 종류 부품 레어도·레벨: 종류 폴더 속성(attrs) Ra<좌석>·Lv<좌석> ('각자 부품'이면 사람마다 다름).
+-- 없으면 이번 판 장비 (gearRarity·gearLevel = Grid 의 Rarity·Level)
+local function partFrom(attrs: { [string]: any }, seat: number, gearRarity: number, gearLevel: number): (number, number)
+	local rarity = attrs["Ra" .. tostring(seat)]
+	local level = attrs["Lv" .. tostring(seat)]
+	return if type(rarity) == "number" then rarity else gearRarity, if type(level) == "number" then level else gearLevel
+end
+
+-- 희귀도 색 (1 일반 · 2 희귀 · 3 영웅 · 4 전설). 표는 Config.Parts.RarityColors (Catalog.RarityColors 가 Color3 로 바꿔 둠)
+local function rarityColor(rarity: number): Color3
+	local colors = Catalog.RarityColors
+	return colors[math.clamp(math.floor(rarity), 1, #colors)]
+end
+BuildUi.rarityColor = rarityColor
+
+local function linear(c: number): number
+	return if c <= 0.04045 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+end
+
+-- 칸 색 color 를 fade 만큼 흐리게 칠했을 때 그 위에 쓸 글자 색 (INK 또는 흰색)
+local function inkOn(color: Color3, fade: number): Color3
+	local seen = color:Lerp(BACKDROP, fade)
+	local luminance = 0.2126 * linear(seen.R) + 0.7152 * linear(seen.G) + 0.0722 * linear(seen.B)
+	return if luminance > INK_SWITCH then INK else C.White
 end
 
 -- 칸에 쓰는 레벨 (만렙은 MAX)
@@ -147,14 +178,18 @@ local function setOpen(value: boolean)
 end
 
 -- ------------------------------------------------------------ 칸 그리기
-local function paint(cell: Cell, look: string, value: number, typeId: string)
-	if cell.look == look and cell.value == value then
+-- rarity·level: 칸에 든 부품 (꽂힌 칸은 꽂은 사람 것, 누른 칸은 내 것. 빈 칸·닫힌 칸은 쓰지 않음)
+local function paint(cell: Cell, look: string, value: number, rarity: number, level: number)
+	if cell.look == look and cell.value == value and cell.rarity == rarity and cell.level == level then
 		return
 	end
 	local before = cell.look
 	cell.look = look
 	cell.value = value
-	local color = (TYPE_STYLE[typeId] or { Color = C.Cyan }).Color
+	cell.rarity = rarity
+	cell.level = level
+	local color = rarityColor(rarity)
+	local ink = INK
 	local button = cell.button
 	local stroke = cell.stroke
 	local main, sub, who = cell.main, cell.sub, cell.who
@@ -165,37 +200,41 @@ local function paint(cell: Cell, look: string, value: number, typeId: string)
 		button.BackgroundTransparency = 0.3
 		stroke.Enabled = false
 	elseif look == "open" then
+		-- 빈 칸: 종류와 상관없이 같은 흰빛 테두리와 +
 		button.BackgroundColor3 = CELL_OPEN
 		button.BackgroundTransparency = 0
 		stroke.Enabled = true
-		stroke.Color = color
+		stroke.Color = SLOT_COLOR
 		stroke.Thickness = 1.5
 		stroke.Transparency = 0.25
+		ink = SLOT_COLOR
 		if main then
 			mainText = "+"
 		else
 			button.Text = "+"
-			button.TextColor3 = color
+			button.TextColor3 = SLOT_COLOR
 		end
 	elseif look == "pending" then
+		-- 누르고 서버를 기다리는 칸: 내 부품 희귀도 색으로 옅게
 		button.BackgroundColor3 = color
-		button.BackgroundTransparency = 0.55
+		button.BackgroundTransparency = PENDING_FADE
 		stroke.Enabled = true
 		stroke.Color = C.White
 		stroke.Thickness = 2
 		stroke.Transparency = 0
+		ink = inkOn(color, PENDING_FADE)
 		mainText = "…"
 	else
-		-- 꽂힌 칸: 종류 색, 그 사람 부품의 레벨과 레어도(별), 꽂은 사람.
+		-- 꽂힌 칸: 그 사람 부품의 희귀도 색, 레벨과 희귀도 이름, 꽂은 사람.
 		-- 내 칸은 분홍 굵은 테두리와 분홍 '나' 딱지, 남의 칸은 조금 흐리게
 		local mine = look == "mine"
-		local rarity, level = partOf(typeId, value)
 		button.BackgroundColor3 = color
 		button.BackgroundTransparency = if mine then 0 else TAKEN_FADE
 		stroke.Enabled = mine
 		stroke.Color = MINE_COLOR
 		stroke.Thickness = 4
 		stroke.Transparency = 0
+		ink = inkOn(color, if mine then 0 else TAKEN_FADE)
 		mainText = levelText(level)
 		subText = Config.Parts.RarityNames[math.clamp(math.floor(rarity), 1, #Config.Parts.RarityNames)]
 		whoText = if mine then "나" else nameOf(value)
@@ -207,15 +246,16 @@ local function paint(cell: Cell, look: string, value: number, typeId: string)
 	end
 	if main then
 		main.Text = mainText
-		main.TextColor3 = if look == "open" then color else INK
+		main.TextColor3 = ink
 	end
 	if sub then
 		sub.Text = subText
+		sub.TextColor3 = ink
 	end
 	if who then
 		local badge = look == "mine"
 		who.Text = whoText
-		who.TextColor3 = if badge then C.White else INK
+		who.TextColor3 = if badge then C.White else ink
 		who.BackgroundColor3 = MINE_COLOR
 		who.BackgroundTransparency = if badge then 0 else 1
 	end
@@ -241,7 +281,7 @@ local function makeCell(parent: Instance, typeId: string, index: number, size: n
 	Ui.corner(button, if mode == "small" then 3 else 6)
 	local stroke = Ui.stroke(button, C.White, 2, 0)
 	stroke.Enabled = false
-	local cell: Cell = { button = button, stroke = stroke, main = nil, sub = nil, who = nil, look = "", value = -1 }
+	local cell: Cell = { button = button, stroke = stroke, main = nil, sub = nil, who = nil, look = "", value = -1, rarity = 0, level = 0 }
 	if mode ~= "small" then
 		local big = mode == "big"
 		local mainSize = if big then (if size <= 3 then 24 else 19) else 15
@@ -282,7 +322,6 @@ local function makeCards(size: number)
 	table.clear(cards)
 	local mode = if size <= 4 then "big" elseif size <= 5 then "mid" else "small"
 	for index, info in ipairs(Config.Parts.Types) do
-		local style = TYPE_STYLE[info.Id] or { Color = C.Cyan, Desc = "" }
 		local col = math.ceil(index / 2)
 		local row = (index - 1) % 2 + 1
 		local frame = Ui.frame(cardsFrame, "Card_" .. info.Id, {
@@ -292,18 +331,11 @@ local function makeCards(size: number)
 			BackgroundTransparency = 0.35,
 		})
 		Ui.corner(frame, 10)
-		-- 내 부품을 아직 안 꽂은 종류는 카드 테두리를 종류 색으로 (어디에 꽂을지 보이게)
-		local stroke = Ui.stroke(frame, style.Color, 2, 0)
-		local dot = Ui.frame(frame, "Dot", {
-			Position = UDim2.fromOffset(CARD_PAD + 2, 8),
-			Size = UDim2.fromOffset(12, 12),
-			BackgroundColor3 = style.Color,
-			BackgroundTransparency = 0,
-		})
-		Ui.corner(dot, 3)
-		Ui.label(frame, "Title", string.format('%s  <font size="13" color="#A8B0C4">%s</font>', info.Name, style.Desc), 17, {
-			Position = UDim2.fromOffset(CARD_PAD + 20, 1),
-			Size = UDim2.new(1, -(CARD_PAD + 20 + 74), 0, CARD_TITLE - 2),
+		-- 내 부품을 아직 안 꽂은 종류는 카드 테두리를 밝게 (어디에 꽂을지 보이게. 종류와 상관없이 같은 색)
+		local stroke = Ui.stroke(frame, TODO_COLOR, 2, 0)
+		Ui.label(frame, "Title", string.format('%s  <font size="13" color="#A8B0C4">%s</font>', info.Name, TYPE_DESC[info.Id] or ""), 17, {
+			Position = UDim2.fromOffset(CARD_PAD + 4, 1),
+			Size = UDim2.new(1, -(CARD_PAD + 4 + 74), 0, CARD_TITLE - 2),
 			RichText = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -348,6 +380,7 @@ local function refresh()
 		return
 	end
 	local mySeat = State.myNumber("Seat")
+	local gearRarity, gearLevel = gridNumber("Rarity", 1), gridNumber("Level", 1)
 	local placedAll, openAll = 0, 0
 	local placedNow = false -- 이번에 누른 칸이 내 칸이 됨 (꽂는 소리를 냄)
 	myCount = 0
@@ -363,13 +396,16 @@ local function refresh()
 				local value = attrs["C" .. tostring(index)]
 				local look = "closed"
 				local seat = 0
+				local owner = 0 -- 칸 색·레벨을 정하는 부품의 좌석 (꽂은 사람, 누르고 기다리는 칸이면 나)
 				if type(value) == "number" then
 					opened += 1
 					seat = value
 					if value == 0 then
 						look = if waiting and waiting.cell == index then "pending" else "open"
+						owner = if look == "pending" then mySeat else 0
 					else
 						placed += 1
+						owner = value
 						if value == mySeat and mySeat > 0 then
 							look = "mine"
 							myCell = index
@@ -378,7 +414,11 @@ local function refresh()
 						end
 					end
 				end
-				paint(cell, look, seat, info.Id)
+				local rarity, level = 1, 1
+				if owner > 0 then
+					rarity, level = partFrom(attrs, owner, gearRarity, gearLevel)
+				end
+				paint(cell, look, seat, rarity, level)
 			end
 			-- 누르고 기다리던 칸: 내 칸이 됐으면 끝, 다른 사람이 먼저 꽂았거나 오래 걸리면 다시 누르게 안내
 			if waiting then

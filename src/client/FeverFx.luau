@@ -23,7 +23,7 @@ local FeverFx = {}
 
 local W = Config.World
 
-FeverFx.Gold = Color3.fromRGB(255, 208, 72) -- 피버 테두리·글자 색 (부품 종류 색·내 부품 분홍과 다른 금색)
+FeverFx.Gold = Color3.fromRGB(255, 208, 72) -- 피버 테두리·글자 색 (부품 희귀도 색·내 부품 분홍과 다른 금색)
 local SPARK = Color3.fromRGB(255, 248, 220) -- 별빛 가운데 색
 local MAX_TWEENS = 160 -- 장착판에서 한꺼번에 움직이는 별빛·테두리 수 한도. 넘으면 나머지는 멈춘 채로 보임 (50명 판도 가볍게)
 local HULL_RATE = 60 -- 로켓의 모든 부품이 피버일 때 선체 반짝이 수(초당). 보통 판(평균 28% 피버)은 초당 약 17개

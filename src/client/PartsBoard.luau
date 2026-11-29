@@ -1,5 +1,6 @@
 -- 선실 부품 장착판: -X 벽의 큰 화면. 이번 판 부품 그리드 6개(종류마다 하나)에 누가 어디에 꽂았는지 보여 줍니다.
 -- 조립 중에는 꽂히는 대로 바로 채워지고, 비행·정산 동안에는 장착한 그대로 남습니다.
+-- 꽂힌 칸 색은 그 사람 부품의 희귀도 색 (Nick 11-29: 부품은 종류별이 아니라 희귀도별 색. BuildUi.rarityColor), 카드 테두리·제목은 종류와 상관없이 같은 색.
 -- 내 부품 칸은 분홍(BuildUi.MineColor) 굵은 테두리와 분홍 '나' 딱지, 남의 칸은 조금 흐리게 (Nick 11-27: 내 부품은 구별되게).
 -- 비행 중 피버에 들어간 부품 칸은 금빛 테두리와 별빛이 반짝이고(FeverFx), 제목 줄에 피버 부품 수가 뜸 (Nick 11-28).
 -- 그리드는 조립 화면(BuildUi)과 같은 서버 자료(RoundState.Grid 폴더의 속성, 서버 Assembly.luau)를 읽어 그립니다.
@@ -35,10 +36,11 @@ local CELL_CLOSED = Color3.fromRGB(16, 19, 30)
 local CELL_OPEN = Color3.fromRGB(30, 36, 54)
 local MINE = BuildUi.MineColor or Color3.fromRGB(255, 72, 196)
 local TAKEN_FADE = BuildUi.TakenFade or 0.4
+local CARD_LINE = C.Line -- 카드 테두리 (종류와 상관없이 같은 색)
 
 local stateFolder: Instance = ReplicatedStorage:WaitForChild(Net.StateName)
 
-type Cell = { frame: Frame, stroke: UIStroke, mark: TextLabel?, look: string, fever: FeverFx.Glints? }
+type Cell = { frame: Frame, stroke: UIStroke, mark: TextLabel?, look: string, color: Color3?, fever: FeverFx.Glints? }
 type Card = { count: TextLabel, cells: { [number]: Cell } }
 
 local gui: SurfaceGui? = nil
@@ -49,11 +51,6 @@ local cards: { [string]: Card } = {}
 local builtFolder: Instance? = nil
 local builtSize = 0
 local lastRefresh = 0
-
-local function styleOf(typeId: string): Color3
-	local style = BuildUi.TypeStyle and BuildUi.TypeStyle[typeId]
-	return if style then style.Color else C.Cyan
-end
 
 local function gridFolder(): Instance?
 	return stateFolder:FindFirstChild("Grid")
@@ -72,7 +69,6 @@ local function makeCards(size: number)
 	table.clear(cards)
 	local marks = size <= 6 -- 칸이 크면 내 칸에 '나'를 씀
 	for index, info in ipairs(Config.Parts.Types) do
-		local color = styleOf(info.Id)
 		local col = math.ceil(index / 2)
 		local row = (index - 1) % 2 + 1
 		local frame = Ui.frame(cardsFrame, "Card_" .. info.Id, {
@@ -82,12 +78,12 @@ local function makeCards(size: number)
 			BackgroundTransparency = 0.3,
 		})
 		Ui.corner(frame, 14)
-		Ui.stroke(frame, color, 3, 0)
+		Ui.stroke(frame, CARD_LINE, 3, 0)
 		Ui.label(frame, "Title", info.Name, 36, {
 			Position = UDim2.fromOffset(16, 4),
 			Size = UDim2.new(1, -150, 0, CARD_TITLE - 6),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = color,
+			TextColor3 = C.Text,
 		})
 		local count = Ui.label(frame, "Count", "", 30, {
 			AnchorPoint = Vector2.new(1, 0),
@@ -129,18 +125,20 @@ local function makeCards(size: number)
 				})
 				Ui.corner(mark :: TextLabel, 6)
 			end
-			card.cells[cellIndex] = { frame = cellFrame, stroke = stroke, mark = mark, look = "", fever = nil }
+			card.cells[cellIndex] = { frame = cellFrame, stroke = stroke, mark = mark, look = "", color = nil, fever = nil }
 		end
 		cards[info.Id] = card
 	end
 end
 
-local function paint(cell: Cell, look: string, color: Color3)
-	if cell.look == look then
+-- color: 꽂힌 칸이면 그 부품의 희귀도 색 (빈 칸·닫힌 칸은 nil). 같은 모습·색이면 다시 칠하지 않음
+local function paint(cell: Cell, look: string, color: Color3?)
+	if cell.look == look and cell.color == color then
 		return
 	end
 	local before = cell.look
 	cell.look = look
+	cell.color = color
 	local frame = cell.frame
 	cell.stroke.Enabled = look == "mine"
 	if look == "closed" then
@@ -150,12 +148,13 @@ local function paint(cell: Cell, look: string, color: Color3)
 		frame.BackgroundColor3 = CELL_OPEN
 		frame.BackgroundTransparency = 0
 	else
-		frame.BackgroundColor3 = color
+		local fill = color or BuildUi.rarityColor(1)
+		frame.BackgroundColor3 = fill
 		frame.BackgroundTransparency = if look == "mine" then 0 else TAKEN_FADE
 		if before == "open" then
 			-- 꽂히는 순간 잠깐 밝게
 			frame.BackgroundColor3 = C.White
-			Ui.tween(frame, 0.35, { BackgroundColor3 = color })
+			Ui.tween(frame, 0.35, { BackgroundColor3 = fill })
 		end
 	end
 	if cell.mark then
@@ -209,17 +208,19 @@ local function refresh()
 	idleLabel.Visible = false
 	local mySeat = if State.role() == "Crew" then State.myNumber("Seat") else 0
 	local flying = phase == "Flight"
+	local gear = folder:GetAttribute("Rarity") -- 부품 희귀도가 따로 없는 승무원(봇 등)의 이번 판 장비
+	local gearRarity = if type(gear) == "number" then gear else 1
 	local placedAll, openAll, feverAll = 0, 0, 0
 	for _, info in ipairs(Config.Parts.Types) do
 		local card = cards[info.Id]
 		local typeFolder = folder:FindFirstChild(info.Id)
 		if card then
 			local attrs = if typeFolder then typeFolder:GetAttributes() else {}
-			local color = styleOf(info.Id)
 			local placed, opened = 0, 0
 			for index, cell in pairs(card.cells) do
 				local value = attrs["C" .. tostring(index)]
 				local look = "closed"
+				local color: Color3? = nil
 				local fevered = false
 				if type(value) == "number" then
 					opened += 1
@@ -227,6 +228,9 @@ local function refresh()
 						placed += 1
 						look = if value == mySeat and mySeat > 0 then "mine" else "taken"
 						fevered = flying and attrs["F" .. tostring(value)] == true
+						-- 칸 색 = 꽂은 사람 부품의 희귀도 (종류 폴더 속성 Ra<좌석>, 없으면 이번 판 장비)
+						local rarity = attrs["Ra" .. tostring(value)]
+						color = BuildUi.rarityColor(if type(rarity) == "number" then rarity else gearRarity)
 					else
 						look = "open"
 					end
