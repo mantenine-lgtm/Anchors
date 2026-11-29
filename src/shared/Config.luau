@@ -31,6 +31,20 @@ Config.PlanetSlot = {
 	RarePercent = 10, -- 확률이 이 % 이하면 '희귀'로 표시
 }
 
+-- 정산 화면 시상식 (Nick 11-29 "시상되는 케릭터들은 케릭터 외형 띄워주고 좀 더 보기 이쁘게", client/ResultsUi.luau).
+-- 시각은 정산 판이 나온 뒤 초. 판은 정산 신호 ShowDelay 초 뒤에 나와 다음 행성 슬롯이 나오기 직전까지(약 12초) 보임.
+-- 거리 숫자가 오르고 → 미션왕(왼쪽) → 구원자(오른쪽) → 영웅(가운데) 차례로 아바타가 시상대에 오르고 → 내 보상 줄
+Config.Results = {
+	ShowDelay = 2.2, -- 정산 신호 뒤 판이 나오기까지 (그동안 비행 끝 문구)
+	CountSeconds = 1.0, -- 거리 숫자가 0 에서 올라가는 시간
+	AwardAt = 1.2, -- 첫 시상(미션왕)이 나오는 때
+	AwardGap = 0.6, -- 시상 사이 (미션왕 → 구원자 → 영웅)
+	MineAt = 3.4, -- 내 보상·기여·기록 줄이 나오는 때
+	MineGap = 0.12, -- 내 줄 사이
+	Confetti = 36, -- 영웅이 나올 때 터지는 색종이 수 (폰 사양: 작은 프레임, ConfettiSeconds 뒤 모두 지움)
+	ConfettiSeconds = 2.6,
+}
+
 -- 비행 계산 (FlightSim.luau 가 사용)
 Config.Flight = {
 	Dt = 0.05, -- 계산 한 칸(초)
