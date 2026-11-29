@@ -1,7 +1,8 @@
 --!strict
--- 부품 레벨과 경험치 곡선 (수치는 Config.Progress, 경제 v9 11-28).
+-- 부품 레벨과 경험치 곡선 (수치는 Config.Progress, 경제 v9 11-28, 레벨업 속도 11-29).
 -- 다음 레벨까지 경험치 = 내림(ExpRarityFactor[레어도] × (레벨 + ExpLevelOffset)² / ExpDivisor). 만렙(MaxLevel)이면 더 쌓이지 않음.
--- 초반엔 잘 오르고 갈수록 힘들어짐 (Nick 11-27: 만렙까지 약 2000판, 11-28: 초반을 더 느리게).
+-- 갈수록 힘들어짐 (Nick 11-27). 11-29 "초반엔 한 판에 2~3레벨, 고레벨 유저가 있으면 6~10레벨": 레벨당 경험치를 늘리고,
+-- 비행 경험치는 멀리 갈수록 1초에 더 많이 (Leveling.stageMultiplier, 비행 중 경험치는 Round 가 줌).
 -- 경험치는 '지금 레벨에서 쌓인 양'으로 다룹니다 (레벨이 오르면 넘친 만큼만 남음). 만렙이면 경험치는 0.
 -- 돌파(★) 한도: 레벨은 Leveling.cap(★) 에서 멈추고, 그 뒤로 얻는 경험치는 지금 레벨에 쌓아 둡니다(다음 레벨 필요량보다 많을 수 있음).
 -- 돌파로 한도가 오르면 쌓인 경험치가 한꺼번에 레벨로 바뀝니다 (Leveling.add 에 gain 0 과 새 한도를 줌).
@@ -20,6 +21,12 @@ Leveling.MaxStars = P.MaxStars
 local function factor(rarity: number?): number
 	local list = P.ExpRarityFactor
 	return list[math.clamp(math.floor(rarity or 1), 1, #list)]
+end
+
+-- 그 스테이지(1부터, Route.stageIndex)에서 비행 1초 경험치에 곱하는 배율. 표보다 먼 스테이지는 마지막 값, 1 보다 앞은 첫 값
+function Leveling.stageMultiplier(stage: number?): number
+	local list = P.ExpStageMultiplier
+	return list[math.clamp(math.floor(stage or 1), 1, #list)]
 end
 
 -- 돌파 단계(★)의 만렙 한도: ★1 2,000 … ★5 10,000 (만렙을 넘지 않음)
@@ -74,13 +81,16 @@ function Leveling.toGain(level: number, exp: number, levels: number, rarity: num
 	end
 	local gain = math.max(total, 0)
 	-- 쌓인 경험치에 소수가 있으면 빼고 다시 더할 때 반올림으로 아주 조금 모자라 한 레벨 덜 오를 수 있음
-	-- (디버그 +1000 이 가끔 999 만 오르던 것). 그러면 레벨 하나에 드는 양보다 훨씬 작게 조금 더 줌
-	for _ = 1, 4 do
+	-- (디버그 +1000 이 가끔 999 만 오르던 것). 그러면 레벨 하나에 드는 양보다 훨씬 작게 조금 더 줌.
+	-- 아주 작게(1e-15배)부터 10배씩 키워서 남는 경험치가 거의 없게 (11-29 곡선은 경험치가 커서 1e-12배면 0.01 넘게 남음)
+	local nudge = math.max(gain, 1) * 1e-15
+	for _ = 1, 6 do
 		local _, _, ups = Leveling.add(level, exp, gain, rarity)
 		if ups >= target - level then
 			break
 		end
-		gain += math.max(gain, 1) * 1e-12
+		gain += nudge
+		nudge *= 10
 	end
 	return gain
 end

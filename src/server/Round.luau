@@ -11,6 +11,7 @@ local Boosters = require(Shared:WaitForChild("Boosters"))
 local Config = require(Shared:WaitForChild("Config"))
 local Fever = require(Shared:WaitForChild("Fever"))
 local FlightSim = require(Shared:WaitForChild("FlightSim"))
+local Leveling = require(Shared:WaitForChild("Leveling"))
 local Missions = require(Shared:WaitForChild("Missions"))
 local Net = require(Shared:WaitForChild("Net"))
 local Parts = require(Shared:WaitForChild("Parts"))
@@ -833,14 +834,21 @@ local function stepShadows(round: any, rate: number?, factor: number?)
 	end
 end
 
--- 비행 중 부품 경험치 (밸런스 스레드 11-27: 거리 말고 시간 기준). 지난번에 준 뒤로 흐른 비행 시간 × ExpPerSecond 를
--- 탄 사람(나가지 않은 사람)의 부품 6개에 주고 그 사람에게 알림. 봇·관전자는 없음. force 가 아니면 SendInterval 초마다 한 번만.
+-- 비행 중 부품 경험치 (밸런스 스레드 11-27: 거리 말고 시간 기준, Nick 11-29: 멀리 갈수록 1초에 더 많이).
+-- 비행 계산 한 칸(Dt)마다 그 칸 끝에 로켓이 있는 스테이지의 배율(Config.Progress.ExpStageMultiplier)만큼 모아 둠 (위기 당기기로 건너뛴 칸도)
+local function earnPartExp(round: any)
+	round.expSeconds += Config.Flight.Dt * Leveling.stageMultiplier(Route.stageIndex(round.sim.x))
+end
+
+-- 지난번에 준 뒤로 모인 (비행 시간 × 스테이지 배율) × ExpPerSecond 를 탄 사람(나가지 않은 사람)의 부품 6개에 주고
+-- 그 사람에게 알림. 봇·관전자는 없음. force 가 아니면 SendInterval 초마다 한 번만.
 local function awardPartExp(round: any, force: boolean)
 	local sim = round.sim
 	if not force and sim.t - round.expAt < Config.Progress.SendInterval - 1e-6 then -- 1e-6: 비행 시각을 더해 가며 생기는 오차
 		return
 	end
-	local gain = (sim.t - round.expAt) * Config.Progress.ExpPerSecond
+	local gain = round.expSeconds * Config.Progress.ExpPerSecond
+	round.expSeconds = 0
 	round.expAt = sim.t
 	if not (gain > 0) then
 		return
@@ -873,6 +881,7 @@ local function runFlight(round: any)
 	local dt = Config.Flight.Dt
 	local missionIndex = 1
 	round.expAt = sim.t -- 부품 경험치를 마지막으로 준 비행 시각
+	round.expSeconds = 0 -- 그 뒤로 모인 (비행 초 × 스테이지 배율)
 	local resolveAt = Missions.resolveTime(1)
 	local accumulator = 0
 	local lastSync = 0
@@ -906,6 +915,7 @@ local function runFlight(round: any)
 					resolveAt = Missions.resolveTime(missionIndex)
 				end
 				FlightSim.step(sim, autoRate, autoFactor)
+				earnPartExp(round)
 				stepShadows(round, autoRate, autoFactor)
 				steps += 1
 			end
@@ -943,6 +953,7 @@ local function runFlight(round: any)
 				resolveAt = Missions.resolveTime(missionIndex)
 			end
 			FlightSim.step(sim, rate, factor)
+			earnPartExp(round)
 			stepShadows(round, rate, factor)
 			if resolved ~= nil and rate ~= nil then
 				broadcastMissionResult(round, resolved, rate, feverMine or {})
