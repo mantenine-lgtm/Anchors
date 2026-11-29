@@ -1,21 +1,20 @@
--- 보유 코인 칸과 비행 중 코인 연출: 화면 오른쪽 위 티켓 칸 옆에 '보유 코인' 칸을 늘 두고, 비행 중에는 번 코인이
--- 내 캐릭터로 모였다가 칸으로 날아 들어갈 때마다 보유 코인 숫자를 올립니다. 칸 위쪽 작은 글자는 이번 비행으로 번 코인 ('이번 비행 +N').
--- - 거리 코인: 거리만큼 쌓이는 코인은 선실 진행도 전광판의 거리 숫자에서 작게 튀어나와 내 캐릭터로 날아옵니다 (0.3초마다 모아서).
+-- 보유 코인 칸과 비행 중 코인 연출: 화면 오른쪽 위 티켓 칸 옆에 '보유 코인' 칸을 늘 두고, 그 바로 아래에 같은 크기의
+-- '이번 비행' 칸(이번 비행으로 번 코인 +N)을 둡니다 (Nick 11-29). 이번 비행 칸은 탄 사람에게 비행 ~ 정산 동안 보임.
+-- - 코인이 늘 때마다(거리·부스터·미션 보너스) 코인이 내 캐릭터 머리에서 튀어올라 잠깐 떠 있다가 이번 비행 칸으로 날아가
+--   쌓입니다. 칸 숫자는 코인이 칸에 닿을 때 오르고, 보유 코인 숫자도 같이 오름 (비행 전 보유 코인 + 이번 비행).
+-- - 거리 코인: 거리만큼 쌓이는 코인은 0.3초마다 모아 작게(1~4개) 튀어오릅니다.
 -- - 부스터 코인: 부스터로 더 번 코인(서버가 알려 주는 '그 부스터 하나만 안 쓴 비행'과의 거리 차이, 황금 항로는 늘어난 코인)은
---   부스터 색으로 잠깐 모았다가 그 부스터를 쓴 사람 캐릭터에서 한꺼번에 터져 나와 내 캐릭터로 날아옵니다
---   (쓴 사람을 비추는 클로즈업이 끝나 카메라가 내 캐릭터로 돌아온 뒤에).
--- - 내 캐릭터에 닿은 코인은 머리 둘레를 잠깐 돌고 (무더기가 다 모일 때까지, 길어도 0.8초), 머리 위에 '+N'(부스터면 '+N 터보 엔진')을 띄운 뒤
---   칸으로 날아갑니다. 전광판·쓴 사람이 화면 밖이면 그쪽 화면 가장자리에서 날아옵니다. 칸 숫자는 코인이 칸에 닿을 때 오름.
+--   부스터 색으로 잠깐 모았다가 한꺼번에 크게 튀어오릅니다 (쓴 사람을 비추는 클로즈업이 끝나 카메라가 내 캐릭터로 돌아온 뒤에).
 -- - 미션 보너스 (Nick 11-29): 미션에 성공하면 서버가 보너스 코인(Config.Rewards.MissionBonusShare)을 알려 주고, 그 코인이 부스터 코인처럼
---   초록 빛무리로 화면 아래 미션 판('나: 성공' 줄 위)에서 터져 나와 내 캐릭터로 모였다가 머리 위에 '+N 미션 보너스'를 띄우고 칸으로 들어갑니다.
--- - 내 캐릭터가 화면에 없으면(바깥 시점·클로즈업) 거리 코인은 위쪽 거리 글자에서, 부스터 코인은 화면 가운데에서, 미션 보너스는 미션 판에서
---   바로 칸으로 날아가고 '+N'은 칸 아래에 뜹니다.
--- - 한 번에 들어오는 코인이 많을수록 코인 수·크기·퍼지는 폭·글자·고리·반짝임·소리가 커지고, 적으면 작게 들어옵니다.
+--   초록 빛무리로 튀어오릅니다.
+-- - 기본 카메라가 내 캐릭터를 비추면 머리 위에 '+N'(부스터면 '+N 터보 엔진')이 뜨고, 아니면(바깥 시점·클로즈업) '+N'은 이번 비행 칸
+--   아래에 뜹니다. 바깥 시점에서는 로켓 안 내 자리에서, 내 캐릭터가 화면에 없으면 화면 가운데에서 튀어오릅니다.
+-- - 한 번에 들어오는 코인이 많을수록 코인 수·크기·튀어오르는 높이와 폭·글자·고리·반짝임·소리가 커지고, 적으면 작게 들어옵니다.
 --   크기는 이번 판 예상 코인(조립 때 예상 거리 × CoinsPerKm)에 대한 비율이라 장비가 좋아져도 같은 비율이면 같은 느낌입니다.
--- - 숫자는 정산과 같은 계산(Scoring.liveCoins, 자리 비움이면 절반)이라 비행이 끝나면 '이번 비행 +N'은 정산 화면의
+-- - 숫자는 정산과 같은 계산(Scoring.liveCoins, 자리 비움이면 절반)이라 비행이 끝나면 이번 비행 칸은 정산 화면의
 --   '코인 +N'과, 보유 코인은 서버의 보유 코인과 같아집니다 (정산 코인을 두 번 세지 않음).
--- 수치는 Config.CoinFx. 칸은 모두에게 보이고, 날아오는 코인은 탄 사람에게만 (관전자는 코인을 받지 않음).
--- 코인 그림은 3D 화면 위의 평면 그림이라 가볍고(폰), 월드의 자리(전광판·사람 머리)는 매 프레임 카메라로 화면 자리로 바꿔 씀.
+-- 수치는 Config.CoinFx. 보유 코인 칸은 모두에게 보이고, 이번 비행 칸과 날아오는 코인은 탄 사람에게만 (관전자는 코인을 받지 않음).
+-- 코인 그림은 3D 화면 위의 평면 그림이라 가볍고(폰), 내 머리 자리는 매 프레임 카메라로 화면 자리로 바꿔 씀.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,7 +28,6 @@ local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
 local Scoring = require(Shared:WaitForChild("Scoring"))
 
-local Board = require(script.Parent:WaitForChild("Board"))
 local BoosterMenu = require(script.Parent:WaitForChild("BoosterMenu"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local State = require(script.Parent:WaitForChild("State"))
@@ -43,12 +41,15 @@ local player = Players.LocalPlayer
 local rng = Random.new()
 
 -- 칸 배치 (기준 화면 1280x720 단위, 화면 폭은 1280 이상). 오른쪽 위 티켓 칸(오른쪽 끝에서 146) 왼쪽에 붙여 두어
--- 위쪽 가운데 제목(거리·'행성 붕괴까지 0:30'·'로켓 조립 중' 등, 가운데에서 좌우 170 안쪽)과 떨어지고,
--- 아래 끝(48)이 그 밑의 안내 글자(52쯤부터)에 닿지 않습니다.
+-- 위쪽 가운데 제목(스테이지 이름·'행성 붕괴까지 0:30'·'로켓 조립 중' 등, 가운데에서 좌우 170 안쪽)과 떨어지고,
+-- 보유 코인 칸 아래 끝(48)이 그 밑의 안내 글자(52쯤부터)에 닿지 않습니다. 이번 비행 칸은 그 바로 아래(54~94)에 같은 크기로
+-- 두어 안내 글자(가운데 좁은 줄)의 오른쪽, 시점·디버그 버튼(오른쪽 끝에서 166 안쪽)의 왼쪽에 들어갑니다.
 CoinFx.Right = 176 -- 화면 오른쪽 끝에서 칸 오른쪽 끝까지 (커져도 티켓 칸과 10 띄움)
 CoinFx.Top = 8
 CoinFx.Width = 220
 CoinFx.Height = 40
+CoinFx.Gap = 6 -- 보유 코인 칸과 이번 비행 칸 사이
+CoinFx.FlightTop = CoinFx.Top + CoinFx.Height + CoinFx.Gap -- 이번 비행 칸 위 끝
 local ICON = 30
 local ICON_X = 8 -- 칸 왼쪽 끝에서 코인 그림 왼쪽 끝까지
 local TEXT_X = ICON_X + ICON + 8
@@ -56,18 +57,18 @@ local TEXT_WIDTH = CoinFx.Width - TEXT_X - 8
 local NUMBER_SIZE = 24
 local NUMBER_MIN = 14
 local CAPTION_SIZE = 11
-local MAX_PULSE = 0.18 -- 코인이 들어올 때 칸이 커지는 최대 비율 (커져도 티켓 칸에 닿지 않게)
+-- 코인이 들어올 때 칸이 커지는 최대 비율. 보유 코인 칸은 가운데를 두고 커져도 티켓 칸에 닿지 않고, 이번 비행 칸은
+-- 오른쪽 끝을 두고 왼쪽·위아래로만 커져 오른쪽 시점 버튼에 닿지 않음
+local MAX_PULSE = 0.18
 local POPUP_SECONDS = 1.4
 
--- 내 캐릭터로 모으기 (기준 단위)
-local EDGE = 28 -- 화면 밖(전광판·쓴 사람)에서 오는 코인이 나타나는 좌우 가장자리 여백
+-- 코인이 다니는 곳·내 머리 (기준 단위)
+local EDGE = 28 -- 코인이 다닐 수 있는 곳의 좌우 가장자리 여백
 local EDGE_TOP = 64 -- 위쪽 가장자리 (위쪽 제목·칸 줄 아래)
 local BOTTOM_KEEP = Ui.Bottom.MissionTop + 16 -- 아래쪽 미션 판·거리 판(아래 끝에서 Ui.Bottom.MissionTop 까지) 자리: 코인이 그 위로 지나가지 않게 비워 둠
-local HEAD_MAX_DEPTH = 45 -- 내 머리가 카메라에서 이보다 멀면 (바깥 시점처럼) 머리로 모으지 않음
-local ORBIT_RADIUS = 16 -- 머리 둘레를 도는 코인의 가로 반지름 (세로는 절반)
-local ORBIT_SPEED = 7 -- 머리 둘레를 도는 빠르기 (라디안/초)
-local HOLD_MAX = 0.8 -- 머리 둘레에서 기다리는 가장 긴 시간 (무더기가 다 모이기 전이라도 칸으로)
+local HEAD_MAX_DEPTH = 45 -- 내 머리가 카메라에서 이보다 멀면 (바깥 시점처럼) 머리 위에 '+N'을 띄우지 않음
 local HEAD_LABEL_GAP = 6 -- 머리 꼭대기와 '+N' 글자 사이
+local BOOST_LABEL_SECONDS = 1.2 -- 부스터·미션 보너스의 머리 위 '+N'이 떠 있는 시간 (그 뒤 떠오르며 사라짐)
 local HEAD_LABEL_FADE = 0.7 -- '+N' 글자가 떠오르며 사라지는 시간
 local HEAD_LABEL_CUT = 0.15 -- 카메라가 내 캐릭터를 떠나면(클로즈업·바깥 시점) '+N' 글자를 이 시간 안에 지움 (안내 글자와 안 겹치게)
 local BOOST_WAIT_MAX = 3 -- 클로즈업이 끝나기를 기다려 부스터 코인을 날리는 가장 긴 시간 (모으는 시간 뒤로)
@@ -95,11 +96,7 @@ type Burst = {
 	left: number, -- 아직 칸에 닿지 않은 그림 수
 	landed: boolean, -- 첫 그림이 칸에 닿았는지
 	color: Color3,
-	headLeft: number, -- 아직 내 캐릭터에 닿지 않은(바로 칸으로 가기로 정하지도 않은) 그림 수
-	headHit: boolean, -- 첫 그림이 내 캐릭터에 닿았는지
-	viaHead: boolean, -- 내 캐릭터를 거쳐 감 ('+N'은 머리 위에: 칸 아래에는 안 띄움)
-	release: number?, -- 무더기가 다 모여 칸으로 떠나기 시작하는 때 (os.clock)
-	gap: number, -- 머리에서 칸으로 떠나는 코인 사이 간격(초)
+	viaHead: boolean, -- 머리 위에 '+N'을 띄움 (칸 아래에는 안 띄움)
 }
 
 type Sprite = {
@@ -109,28 +106,25 @@ type Sprite = {
 	value: number, -- 칸에 닿을 때 더할 코인
 	index: number, -- 무더기 안에서 몇 번째인지
 	age: number,
-	stage: string, -- "out" 터져 나와 떠 있음 | "head" 내 캐릭터로 | "hold" 머리 둘레를 돎 | "pill" 칸으로
+	stage: string, -- "out" 튀어올라 떠 있음 | "pill" 이번 비행 칸으로
 	stageAt: number, -- 지금 단계를 시작한 때 (age 기준)
-	scatter: number, -- 퍼지는 시간
+	scatter: number, -- 튀어오르는 시간
 	flyAt: number, -- 떠 있다가 날아가기 시작하는 때 (age 기준)
-	toHead: number, -- 내 캐릭터까지 날아가는 시간
 	fly: number, -- 칸까지 날아가는 시간
 	fromX: number,
 	fromY: number,
-	midX: number,
+	midX: number, -- 튀어올라 떠 있는 자리
 	midY: number,
-	legX: number, -- 지금 날아가는 길(내 캐릭터로·칸으로)의 시작점
+	hop: number, -- 튀어오를 때 mid 로 가는 길 위로 더 솟는 높이
+	legX: number, -- 칸으로 날아가는 길의 시작점
 	legY: number,
 	bendX: number,
 	bendY: number,
 	x: number, -- 지난 프레임 자리
 	y: number,
 	size: number,
-	startScale: number, -- 나올 때 크기 배율 (멀리 있는 전광판에서 나오면 작게 시작해 다가오며 커짐)
 	spin: number,
 	phase: number,
-	orbit: number, -- 머리 둘레를 도는 각도 (시작)
-	collected: boolean, -- 내 캐릭터에 닿았는지 (소리는 그때 냄)
 }
 
 type HeadLabel = {
@@ -138,10 +132,10 @@ type HeadLabel = {
 	id: string?, -- 부스터 Id (거리 코인이면 nil, 미션 보너스면 MISSION)
 	serial: number, -- 이 글자를 만든 무더기
 	burst: Burst,
-	amount: number, -- 지금까지 머리에 닿은 코인 (자리 비움 반영 전)
+	amount: number, -- 지금까지 머리에서 튀어오른 코인 (자리 비움 반영 전)
 	power: number,
 	born: number, -- os.clock
-	last: number, -- 마지막으로 코인이 닿은 때
+	last: number, -- 마지막으로 코인이 튀어오른 때
 	released: number?, -- 떠오르며 사라지기 시작한 때
 	fadeTime: number, -- 사라지는 데 걸리는 시간 (카메라가 바뀌면 짧게)
 	size: number,
@@ -167,11 +161,14 @@ type Effect = {
 
 local root: Frame -- 칸·글자·고리·반짝이 (다른 화면 요소 위)
 local flyRoot: Frame -- 날아가는 코인과 금빛 번쩍임 (비행 화면 글자·판 아래: 코인이 '누가 썼습니다' 같은 글을 가리지 않게)
-local counter: Frame
+local counter: Frame -- 보유 코인 칸 (검사 도구가 보는 속성도 여기에)
 local counterScale: UIScale
 local counterStroke: UIStroke
 local numberLabel: TextLabel
-local flightLabel: TextLabel -- '이번 비행 +N'
+local flightPill: Frame -- 이번 비행 칸 (코인이 날아 들어가는 곳)
+local flightScale: UIScale
+local flightStroke: UIStroke
+local flightNumber: TextLabel -- '+N'
 local layer: Frame -- 칸 위의 효과 (root 안)
 local flyLayer: Frame -- 날아가는 코인 (flyRoot 안)
 local gleamFrame: Frame
@@ -182,10 +179,13 @@ local lastSound = 0
 local sprites: { Sprite } = {}
 local effects: { Effect } = {}
 local headLabels: { HeadLabel } = {}
-local pulse = 0
+local pulse = 0 -- 이번 비행 칸 (코인이 닿을 때)
 local glow = 0
+local walletPulse = 0 -- 보유 코인 칸 (날아온 코인이 아닌 것으로 늘 때: 감사·디버그)
+local walletGlow = 0
 local burstSerial = 0
 local fittedLength = -1
+local fittedFlight = -1
 
 -- 이번 비행의 코인 셈 (모두 자리 비움 반영 전 값)
 local counting = false -- 승무원으로 비행 중이라 코인을 세는 중
@@ -198,20 +198,17 @@ local landed = 0 -- 칸에 닿은 코인 = 화면 숫자
 local lastDistance = 0
 local official: number? = nil -- 정산에서 받은 코인 (자리 비움 반영 후)
 local lastPhase = ""
-local userSeat: { [string]: number } = {} -- 부스터마다 쓴 사람의 승무원 번호 (그 사람 캐릭터에서 코인이 나옴)
 
 -- 이번 프레임의 내 머리 (기준 단위). 기본 카메라가 내 캐릭터를 따라가고 머리가 화면 안에 보일 때만 headOn
 local headOn = false
-local headX, headY = 0, 0
-local headTopY = 0 -- 머리 꼭대기 ('+N' 글자 자리)
-local headDepth = 1 -- 카메라에서 머리까지 거리 (스터드)
+local headX = 0
+local headTopY = 0 -- 머리 꼭대기 (코인이 튀어오르는 곳, '+N' 글자 자리)
 local headFresh = false -- 이번 프레임에 머리가 다시 보이기 시작함 (카메라가 바뀜)
 local labelBase = 0 -- 머리 위 '+N' 글자 묶음의 아래 끝 (안내 글자와 겹치면 그 위로)
 local labelDodge = 0 -- 안내 글자를 피해 글자 묶음을 머리 위에서 더 올린 만큼
 local labelHold = false -- 안내 글자 위로 비킨 적이 있음: 내려오는 길에 그 글자가 있으면 사라질 때까지 위에 머묾
 local closeupSeen = -math.huge -- 클로즈업을 마지막으로 본 때 (os.clock)
 local hudTexts: { GuiObject } = {}
-local missionPanel: GuiObject? = nil -- 화면 아래 가운데 미션 판 (MissionUi 가 만든 것. 미션 보너스 코인이 나오는 곳)
 
 -- 이번 비행의 미션 보너스 (모두 자리 비움 반영 전 값). 서버가 미션 결과와 함께 보내 주고, 정산 코인에도 들어 있음
 local bonusEarned = 0 -- 받은 미션 보너스 합
@@ -227,7 +224,7 @@ local flightOver = false -- 비행 끝 신호를 받음: 이 뒤로 늘어나는
 local lastWallet = 0
 local walletAfter: number? = nil -- 정산 뒤 보유 코인 (서버가 정산 신호에 같이 보냄)
 local lastValue = -1 -- 지난 프레임에 칸에 적은 보유 코인
-local arrivedNow = false -- 이번 프레임에 코인이 칸에 닿았는지
+local arrivedNow = false -- 이번 프레임에 코인이 이번 비행 칸에 닿았는지
 
 -- 부스터 코인을 나눠 줄 순서: 황금 항로가 먼저 (정산의 '황금 항로 +N'과 끝까지 같게), 다른 부스터는 나중에 쓴 것부터.
 -- 부스터끼리 겹쳐 세는 거리(터보 중에 쓴 웜홀은 터보 덕에 더 멀리 감: 두 부스터 몫에 다 들어감)는 먼저 쓴 부스터가
@@ -389,9 +386,9 @@ local function refSize(): (number, number)
 	return w, h
 end
 
--- 칸의 코인 그림 가운데 (코인이 날아가는 곳)
+-- 이번 비행 칸의 코인 그림 가운데 (코인이 날아가는 곳)
 local function target(refW: number): (number, number)
-	return refW - CoinFx.Right - CoinFx.Width + ICON_X + ICON / 2, CoinFx.Top + CoinFx.Height / 2
+	return refW - CoinFx.Right - CoinFx.Width + ICON_X + ICON / 2, CoinFx.FlightTop + CoinFx.Height / 2
 end
 
 -- 코인이 다닐 수 있는 곳 (왼쪽, 오른쪽, 위, 아래): 좌우 가장자리 여백 안, 위쪽 제목·칸 줄 아래, 아래쪽 미션 판 위
@@ -407,38 +404,6 @@ local function screenPoint(camera: Camera, world: Vector3): (number, number, num
 	local scale = flyRoot:FindFirstChildOfClass("UIScale")
 	local s = if scale and scale.Scale > 0 then scale.Scale else 1
 	return (point.X - origin.X) / s, (point.Y - origin.Y) / s, point.Z, on and point.Z > 0
-end
-
--- 코인이 나오는 화면 자리: 그 점이 화면에 보이면 그 자리(다닐 수 있는 곳 안으로 당김), 안 보이면 카메라에서 본 그쪽
--- 방향의 화면 가장자리. 돌려줌: x, y, 깊이, 화면에 보이는지
-local function sourcePoint(camera: Camera, world: Vector3): (number, number, number, boolean)
-	local refW, refH = refSize()
-	local left, right, top, bottom = band(refW, refH)
-	local x, y, depth, on = screenPoint(camera, world)
-	if on then
-		return math.clamp(x, left, right), math.clamp(y, top, bottom), depth, true
-	end
-	-- 카메라에서 본 방향 (화면 오른쪽 +x, 아래쪽 +y). 카메라 바로 뒤면 오른쪽에서
-	local rel = camera.CFrame:PointToObjectSpace(world)
-	local dx, dy = rel.X, -rel.Y
-	local length = math.sqrt(dx * dx + dy * dy)
-	if length < 1e-3 then
-		dx, dy, length = 1, 0, 1
-	end
-	dx, dy = dx / length, dy / length
-	local cx, cy = (left + right) * 0.5, (top + bottom) * 0.5
-	local t = math.huge
-	if dx > 1e-3 then
-		t = math.min(t, (right - cx) / dx)
-	elseif dx < -1e-3 then
-		t = math.min(t, (left - cx) / dx)
-	end
-	if dy > 1e-3 then
-		t = math.min(t, (bottom - cy) / dy)
-	elseif dy < -1e-3 then
-		t = math.min(t, (top - cy) / dy)
-	end
-	return cx + dx * t, cy + dy * t, depth, false
 end
 
 -- 내 머리가 이번 프레임 화면 어디인지 (기본 카메라가 내 캐릭터를 따라가고 머리가 다닐 수 있는 곳 안에 보일 때만 headOn)
@@ -466,46 +431,29 @@ local function updateHead()
 	local _, topY = screenPoint(camera, head.Position + Vector3.new(0, head.Size.Y * 0.5 + 0.3, 0))
 	headOn = true
 	headFresh = not was
-	headX, headY = x, y
+	headX = x
 	headTopY = math.clamp(topY, top, y - 8)
-	headDepth = math.max(depth, 1)
 end
 
--- 머리 둘레를 도는 코인의 자리 (t: 돌기 시작한 뒤 초)
-local function orbitPoint(s: Sprite, t: number): (number, number)
-	local angle = s.orbit + t * ORBIT_SPEED
-	return headX + math.cos(angle) * ORBIT_RADIUS, headY - 4 + math.sin(angle) * ORBIT_RADIUS * 0.5
-end
-
--- 미션 판을 찾아 둠 (MissionUi 가 만든 것)
-local function findMissionPanel(): GuiObject?
-	local found = missionPanel
-	if found ~= nil and found.Parent ~= nil then
-		return found
+-- 코인이 튀어오르는 화면 자리: 내 머리 꼭대기. 기본 카메라가 나를 비추면(headOn) 그 자리, 아니면(바깥 시점·클로즈업·엔딩)
+-- 지금 카메라로 본 내 머리 자리 (바깥 시점이면 로켓 안 내 자리). 그것도 화면에 없으면 코인이 다닐 수 있는 곳 가운데.
+-- 돌려줌: x, y, 내 머리에서 나오는지
+local function popPoint(): (number, number, boolean)
+	if headOn then
+		return headX, headTopY, true
 	end
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	local gui = playerGui and playerGui:FindFirstChild("RoflyMission")
-	local missionRoot = gui and gui:FindFirstChild("Root")
-	local panel = missionRoot and missionRoot:FindFirstChild("MissionPanel")
-	missionPanel = if panel and panel:IsA("GuiObject") then panel else nil
-	return missionPanel
-end
-
--- 미션 보너스 코인이 나오는 화면 자리: 아래 가운데 미션 판의 위 끝 가운데 ('나: 성공' 줄 위).
--- 코인이 미션 판을 가리지 않게 다닐 수 있는 곳 안(미션 판 바로 위)으로 당김. 판을 못 찾으면 그 자리 (아래 가운데)
-local function panelPoint(): (number, number)
 	local refW, refH = refSize()
 	local left, right, top, bottom = band(refW, refH)
-	local x, y = refW * 0.5, bottom
-	local panel = findMissionPanel()
-	if panel ~= nil and panel.AbsoluteSize.X > 0 then
-		local origin = flyRoot.AbsolutePosition
-		local scale = flyRoot:FindFirstChildOfClass("UIScale")
-		local s = if scale and scale.Scale > 0 then scale.Scale else 1
-		x = (panel.AbsolutePosition.X + panel.AbsoluteSize.X * 0.5 - origin.X) / s
-		y = (panel.AbsolutePosition.Y - origin.Y) / s
+	local camera = Workspace.CurrentCamera
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if camera ~= nil and head ~= nil and head:IsA("BasePart") then
+		local x, y, _, on = screenPoint(camera, head.Position + Vector3.new(0, head.Size.Y * 0.5, 0))
+		if on and x >= left and x <= right and y >= top + 20 and y <= bottom then
+			return x, y, true
+		end
 	end
-	return math.clamp(x, left, right), math.clamp(y, top, bottom)
+	return (left + right) * 0.5, (top + bottom) * 0.5, false
 end
 
 -- 화면 가운데의 안내 글자들을 찾아 둠 (Hud 가 만든 것)
@@ -600,7 +548,8 @@ local function addEffect(effect: Effect)
 	table.insert(effects, effect)
 end
 
--- 칸 아래에 뜨는 '+N' (부스터면 '+N 부스터 이름'). 거리 코인은 아주 많이 들어올 때만 (평소에는 숫자만 오름)
+-- 이번 비행 칸 아래에 뜨는 '+N' (부스터면 '+N 부스터 이름'). 머리 위에 '+N'을 띄우지 않은 무더기만.
+-- 거리 코인은 아주 많이 들어올 때만 (평소에는 숫자만 오름)
 local function popup(burst: Burst)
 	local amount = math.floor(burst.amount * afkFactor())
 	local text = "+" .. Fmt.comma(amount)
@@ -620,7 +569,7 @@ local function popup(burst: Burst)
 	end
 	local refW = refSize()
 	local x = refW - CoinFx.Right
-	local y = CoinFx.Top + CoinFx.Height + 4 + below
+	local y = CoinFx.FlightTop + CoinFx.Height + 4 + below
 	local label = Ui.label(layer, "CoinPopup", text, size, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromOffset(x, y),
@@ -636,7 +585,7 @@ local function popup(burst: Burst)
 	addEffect({ frame = label, age = 0, life = POPUP_SECONDS, kind = "popup", x = x, y = y, vx = 0, vy = 10, size = size, grow = 0, stroke = nil })
 end
 
--- 칸(또는 내 캐릭터)에서 퍼지는 고리 (조금 큰 무더기부터). at: "Pill" | "Head"
+-- 이번 비행 칸(또는 코인이 튀어오르는 내 머리)에서 퍼지는 고리 (조금 큰 무더기부터). at: "Pill" | "Head"
 local function ring(burst: Burst, x: number, y: number, parent: Instance, at: string)
 	local frame = Ui.frame(parent, "CoinRing", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -650,7 +599,7 @@ local function ring(burst: Burst, x: number, y: number, parent: Instance, at: st
 	addEffect({ frame = frame, age = 0, life = 0.35 + 0.3 * burst.power, kind = "ring", x = x, y = y, vx = 0, vy = 0, size = ICON, grow = 50 + 170 * burst.power, stroke = stroke })
 end
 
--- 칸(또는 내 캐릭터)에서 튀어 나가는 반짝이 (큰 무더기)
+-- 이번 비행 칸(또는 코인이 튀어오르는 내 머리)에서 튀어 나가는 반짝이 (큰 무더기)
 local function sparks(burst: Burst, x: number, y: number, parent: Instance, at: string)
 	local count = math.floor(4 + 10 * burst.power)
 	for i = 1, count do
@@ -677,204 +626,7 @@ local function gleam(power: number)
 	Ui.tween(gleamFrame, 0.6, { BackgroundTransparency = 1 })
 end
 
--- ------------------------------------------------------------ 날리기
--- 코인 amount 개를 한 무더기로 날림. id 가 있으면 부스터 코인(MISSION 이면 미션 보너스), 없으면 거리 코인.
--- 내 캐릭터가 보이면: 거리 코인은 전광판 거리 숫자에서, 부스터 코인은 쓴 사람 캐릭터에서 나옴 (화면 밖이면 그쪽 가장자리에서).
--- 안 보이면: 거리 코인은 위쪽 거리 글자에서, 부스터 코인은 화면 가운데에서 나와 바로 칸으로.
--- 미션 보너스는 늘 미션 판에서 나와 위로 퍼진 뒤 내 캐릭터로 (안 보이면 바로 칸으로). 크기·코인 수는 부스터 코인과 같은 규칙
-local function launch(id: string?, amount: number)
-	if amount < 1 then
-		return
-	end
-	local power = CoinFx.powerOf(amount, expectedCoins())
-	local maxCount = if id ~= nil then FX.MaxPerBurst else FX.DistanceMaxSprites
-	local wanted = math.clamp(math.floor(1 + (maxCount - 1) * power ^ 1.2 + 0.5), 1, maxCount)
-	-- 화면에 이미 많이 날아다니면 줄여서 날림. 그래도 하나는 날림 (숫자는 코인 그림이 칸에 닿을 때만 오름)
-	local count = math.max(1, math.min(wanted, FX.MaxSprites - #sprites))
-	burstSerial += 1
-	local color = if id ~= nil then colorOf(id) else GOLD_LIGHT
-	local burst: Burst = {
-		serial = burstSerial,
-		id = id,
-		amount = amount,
-		power = power,
-		count = count,
-		left = count,
-		landed = false,
-		color = color,
-		headLeft = count,
-		headHit = false,
-		viaHead = false,
-		release = nil,
-		gap = if id ~= nil then math.clamp(0.6 / math.max(count, 1), 0.015, 0.05) else 0.05,
-	}
-	-- 검사 도구와 디버그용: 마지막 무더기
-	counter:SetAttribute("Bursts", burstSerial)
-	counter:SetAttribute("LastBooster", id or "")
-	counter:SetAttribute("LastAmount", amount)
-	counter:SetAttribute("LastPower", power)
-	counter:SetAttribute("LastSprites", burst.count)
-	local refW, refH = refSize()
-	local left, right, top, bottom = band(refW, refH)
-	-- 코인이 나오는 곳
-	local source = if id == MISSION then "Mission" elseif id ~= nil then "Center" else "Title"
-	local sx, sy = refW * 0.5, if id ~= nil then refH * 0.5 else 34
-	local startScale = 1
-	local camera = Workspace.CurrentCamera
-	if id == MISSION then
-		sx, sy = panelPoint()
-	elseif headOn and camera ~= nil then
-		local world: Vector3? = nil
-		if id == nil then
-			world = Board.coinSource()
-		else
-			local member = State.memberPart(userSeat[id] or 0)
-			world = if member then member.Position else nil
-		end
-		if world ~= nil then
-			local x, y, depth, on = sourcePoint(camera, world)
-			sx, sy = x, y
-			source = if not on then "Edge" elseif id == nil then "Board" else "Member"
-			if on then
-				startScale = math.clamp(headDepth / math.max(depth, 1), 0.5, 1)
-			end
-		end
-	end
-	-- 화면 가장자리에서 나오면 화면 안쪽으로 퍼짐
-	local inward = math.atan2((top + bottom) * 0.5 - sy, (left + right) * 0.5 - sx)
-	local size = if id ~= nil then 16 + 22 * power else 15 + 10 * power
-	local scatter = if id ~= nil then 0.22 + 0.25 * power elseif source == "Title" then 0.16 else 0.12
-	local gap = if id ~= nil then math.clamp(0.9 / count, 0.025, 0.07) elseif source == "Title" then 0.07 else 0.04
-	for i = 1, count do
-		-- 코인을 그림마다 고르게 나눔 (그림이 코인보다 많으면 일부는 0)
-		local value = math.floor(amount * i / count) - math.floor(amount * (i - 1) / count)
-		local fromX, fromY, midX, midY
-		if source == "Title" then
-			-- 거리 글자에서 튀어나와 살짝 뜸
-			fromX = refW * 0.5 + (rng:NextNumber() - 0.5) * 90
-			fromY = 34
-			midX = fromX + (rng:NextNumber() - 0.3) * 30
-			midY = 14 + rng:NextNumber() * 8
-		elseif id == nil then
-			-- 전광판(또는 그쪽 가장자리)에서 톡 튀어나옴
-			local angle = if source == "Edge" then inward + (rng:NextNumber() - 0.5) * 1.2 else math.rad(-150 + 120 * rng:NextNumber())
-			local reach = 14 + 18 * rng:NextNumber()
-			fromX = sx + (rng:NextNumber() - 0.5) * 24
-			fromY = sy + (rng:NextNumber() - 0.5) * 12
-			midX = fromX + math.cos(angle) * reach
-			midY = fromY + math.sin(angle) * reach
-		else
-			-- 쓴 사람(또는 화면 가운데·그쪽 가장자리·미션 판)에서 터져 나옴: 가장자리면 화면 안쪽으로, 아니면 위쪽 반원으로 (미션 판은 가리지 않게)
-			local angle = if source == "Edge" then inward + (rng:NextNumber() - 0.5) * 2.2 else math.rad(-172 + 164 * rng:NextNumber())
-			local reach = (50 + 250 * power) * (0.35 + 0.65 * rng:NextNumber())
-			fromX = sx + (rng:NextNumber() - 0.5) * 30
-			fromY = sy + (rng:NextNumber() - 0.5) * 20
-			midX = sx + math.cos(angle) * reach
-			midY = sy + math.sin(angle) * reach * 0.75
-		end
-		if source == "Edge" then
-			-- 화면 밖에서 오는 코인은 가장자리 선 위에서 나옴 (선을 따라서만 흩어짐: 큰 무더기도 처음부터 가장자리에 붙어 보이게)
-			if math.abs(sx - left) < 1 or math.abs(sx - right) < 1 then
-				fromX = sx
-			end
-			if math.abs(sy - top) < 1 or math.abs(sy - bottom) < 1 then
-				fromY = sy
-			end
-		end
-		if source ~= "Title" then
-			fromX, fromY = math.clamp(fromX, left, right), math.clamp(fromY, top, bottom)
-			midX, midY = math.clamp(midX, left, right), math.clamp(midY, top, bottom)
-		end
-		local glowColor: Color3? = if id ~= nil then color else nil
-		local holder, coin = makeCoin(flyLayer, "Coin", size, glowColor, 0.75 - 0.2 * power)
-		holder.Position = UDim2.fromOffset(fromX, fromY)
-		holder.ZIndex = 2
-		holder:SetAttribute("Booster", id or "")
-		holder:SetAttribute("Burst", burst.serial)
-		holder:SetAttribute("Value", value)
-		holder:SetAttribute("Size", size)
-		holder:SetAttribute("Amount", amount)
-		holder:SetAttribute("Power", power)
-		holder:SetAttribute("Wanted", wanted) -- 한도로 줄이기 전 코인 그림 수
-		holder:SetAttribute("Source", source) -- 검사 도구가 봄: Board | Member | Edge | Title | Center | Mission
-		holder:SetAttribute("Stage", "out")
-		table.insert(sprites, {
-			holder = holder,
-			coin = coin,
-			burst = burst,
-			value = value,
-			index = i,
-			age = -rng:NextNumber() * 0.05,
-			stage = "out",
-			stageAt = 0,
-			scatter = scatter,
-			flyAt = scatter + (i - 1) * gap + rng:NextNumber() * 0.04,
-			toHead = 0.5,
-			fly = 0.4,
-			fromX = fromX,
-			fromY = fromY,
-			midX = midX,
-			midY = midY,
-			legX = midX,
-			legY = midY,
-			bendX = 0,
-			bendY = 0,
-			x = fromX,
-			y = fromY,
-			size = size,
-			startScale = startScale,
-			spin = 7 + rng:NextNumber() * 6,
-			phase = rng:NextNumber() * math.pi * 2,
-			orbit = rng:NextNumber() * math.pi * 2,
-			collected = false,
-		})
-	end
-end
-
--- 날아가는 길 하나를 시작함: stage "head"(내 캐릭터로) 또는 "pill"(칸으로), (x, y) 에서 (gx, gy) 쪽으로
-local function beginLeg(s: Sprite, stage: string, x: number, y: number, gx: number, gy: number)
-	s.stage = stage
-	s.stageAt = s.age
-	s.legX, s.legY = x, y
-	local dx, dy = gx - x, gy - y
-	local length = math.max(math.sqrt(dx * dx + dy * dy), 1)
-	local boost = s.burst.id ~= nil
-	-- 옆으로 휘는 정도 (위쪽 거리 글자에서 바로 칸으로 가는 거리 코인은 화면 위쪽 줄을 따라 가므로 조금만: 화면 밖으로 안 나가게)
-	local bend = (rng:NextNumber() - 0.5) * (if boost then 0.5 elseif stage == "head" then 0.35 else 0.2) * length
-	s.bendX, s.bendY = -dy / length * bend, dx / length * bend
-	if stage == "head" then
-		-- 멀리서 오면 조금 더 오래 (가까울수록 빨라짐)
-		s.toHead = if boost then math.clamp(length / 900, 0.4, 0.75) else math.clamp(length / 1100, 0.3, 0.55)
-	elseif s.collected then
-		s.fly = 0.36 + 0.08 * rng:NextNumber()
-	else
-		s.fly = if boost then 0.42 + 0.12 * rng:NextNumber() else 0.3 + 0.06 * rng:NextNumber()
-	end
-	s.holder:SetAttribute("Stage", stage)
-end
-
--- 이 그림은 내 캐릭터에 들르지 않고 바로 칸으로 감 (내 캐릭터가 안 보임)
-local function skipHead(s: Sprite)
-	local burst = s.burst
-	burst.headLeft -= 1
-	if burst.headLeft <= 0 and burst.release == nil then
-		burst.release = os.clock()
-	end
-end
-
--- 코인 소리: 작은 코인은 원래 높이 가까이(1.0~1.1). 무더기 안에서 뒤로 갈수록, 큰 무더기일수록 크고 조금 높게 (1.3 까지)
-local function coinSound(sprite: Sprite)
-	local burst = sprite.burst
-	local progress = sprite.index / math.max(burst.count, 1)
-	if burst.id == nil and burst.power < 0.6 then
-		playSound(FX.SoundSpeedMin + rng:NextNumber() * 0.1, FX.SoundVolume * 0.5)
-	else
-		local rise = math.clamp(progress * (0.4 + 0.6 * burst.power), 0, 1)
-		local speed = FX.SoundSpeedMin + (FX.SoundSpeedMax - FX.SoundSpeedMin - 0.05) * rise + rng:NextNumber() * 0.05
-		playSound(speed, FX.SoundVolume + 0.3 * burst.power)
-	end
-end
-
+-- ------------------------------------------------------------ 머리 위 '+N'
 -- 머리 위 '+N' 글자
 local function headLabelText(h: HeadLabel): string
 	local text = "+" .. Fmt.comma(math.floor(h.amount * afkFactor()))
@@ -887,7 +639,7 @@ local function headLabelText(h: HeadLabel): string
 	return text
 end
 
--- 내 캐릭터에 닿은 코인을 머리 위 '+N'에 더함. 거리 코인은 한 글자에 잠깐씩 모으고, 부스터 코인은 무더기마다 한 글자
+-- 머리에서 튀어오른 코인을 머리 위 '+N'에 더함. 거리 코인은 한 글자에 잠깐씩 모으고, 부스터 코인은 무더기마다 한 글자
 local function addHeadLabel(burst: Burst, value: number)
 	local now = os.clock()
 	local entry: HeadLabel? = nil
@@ -946,31 +698,141 @@ local function addHeadLabel(burst: Burst, value: number)
 	h.label:SetAttribute("Size", h.size) -- 검사 도구가 봄: 커졌다 돌아오기 전 글자 크기
 end
 
--- 코인 그림 하나가 내 캐릭터에 닿음: 소리, 머리 위 '+N', 무더기의 첫 코인이면 고리·반짝이 (숫자는 칸에 닿을 때 오름)
-local function headArrive(sprite: Sprite)
-	local burst = sprite.burst
-	sprite.collected = true
-	burst.viaHead = true
-	burst.headLeft -= 1
-	if burst.headLeft <= 0 and burst.release == nil then
-		burst.release = os.clock()
+-- ------------------------------------------------------------ 날리기
+-- 코인 amount 개를 한 무더기로 날림. id 가 있으면 부스터 코인(MISSION 이면 미션 보너스), 없으면 거리 코인.
+-- 코인은 내 머리(popPoint)에서 튀어올라 잠깐 떠 있다가 차례로 이번 비행 칸으로 날아감.
+-- 기본 카메라가 나를 비추면 머리 위에 '+N'을 띄우고, 큰 무더기는 머리에서 고리·반짝이가 터짐
+local function launch(id: string?, amount: number)
+	if amount < 1 then
+		return
 	end
-	coinSound(sprite)
-	addHeadLabel(burst, sprite.value)
-	if not burst.headHit then
-		burst.headHit = true
-		local boost = burst.id ~= nil
-		if burst.power >= (if boost then 0.25 else 0.6) then
-			ring(burst, headX, headY, flyLayer, "Head")
+	local power = CoinFx.powerOf(amount, expectedCoins())
+	local boost = id ~= nil
+	local maxCount = if boost then FX.MaxPerBurst else FX.DistanceMaxSprites
+	local wanted = math.clamp(math.floor(1 + (maxCount - 1) * power ^ 1.2 + 0.5), 1, maxCount)
+	-- 화면에 이미 많이 날아다니면 줄여서 날림. 그래도 하나는 날림 (숫자는 코인 그림이 칸에 닿을 때만 오름)
+	local count = math.max(1, math.min(wanted, FX.MaxSprites - #sprites))
+	burstSerial += 1
+	local color = if id ~= nil then colorOf(id) else GOLD_LIGHT
+	local burst: Burst = {
+		serial = burstSerial,
+		id = id,
+		amount = amount,
+		power = power,
+		count = count,
+		left = count,
+		landed = false,
+		color = color,
+		viaHead = headOn,
+	}
+	-- 검사 도구와 디버그용: 마지막 무더기
+	counter:SetAttribute("Bursts", burstSerial)
+	counter:SetAttribute("LastBooster", id or "")
+	counter:SetAttribute("LastAmount", amount)
+	counter:SetAttribute("LastPower", power)
+	counter:SetAttribute("LastSprites", burst.count)
+	local refW, refH = refSize()
+	local left, right, top, bottom = band(refW, refH)
+	-- 코인이 튀어오르는 곳: 내 머리 (화면에 없으면 가운데)
+	local sx, sy, fromHead = popPoint()
+	local source = if fromHead then "Head" else "Center"
+	if burst.viaHead then
+		addHeadLabel(burst, amount)
+		if power >= (if boost then 0.25 else 0.6) then
+			ring(burst, sx, sy, flyLayer, "Head")
 		end
-		if burst.power >= (if boost then 0.55 else 0.8) then
-			sparks(burst, headX, headY, flyLayer, "Head")
-			playSound(FX.SoundAccentSpeed, FX.SoundVolume + 0.4 * burst.power, true)
+		if power >= (if boost then 0.55 else 0.8) then
+			sparks(burst, sx, sy, flyLayer, "Head")
+			playSound(FX.SoundAccentSpeed, FX.SoundVolume + 0.4 * power, true)
 		end
+	end
+	-- 크기·튀어오르는 높이와 폭·떠 있는 시간·떠나는 간격: 큰 무더기일수록 높고 넓게 (부스터 코인은 거리 코인보다 크게)
+	local size = if boost then 16 + 22 * power else 15 + 10 * power
+	local pop = if boost then 0.32 + 0.18 * power else 0.26
+	local spread = if boost then 40 + 150 * power else 16 + 12 * power -- 좌우로 퍼지는 폭 (한쪽)
+	local rise = if boost then 50 + 110 * power else 30 + 14 * power -- 머리 위로 올라가 떠 있는 높이
+	local hover = if boost then 0.12 else 0.05
+	local gap = if boost then math.clamp(0.9 / count, 0.025, 0.07) else 0.05
+	for i = 1, count do
+		-- 코인을 그림마다 고르게 나눔 (그림이 코인보다 많으면 일부는 0)
+		local value = math.floor(amount * i / count) - math.floor(amount * (i - 1) / count)
+		local fromX = math.clamp(sx + (rng:NextNumber() - 0.5) * (if boost then 18 else 10), left, right)
+		local fromY = math.clamp(sy, top, bottom)
+		local midX = math.clamp(fromX + (rng:NextNumber() * 2 - 1) * spread, left, right)
+		local midY = math.clamp(fromY - rise * (0.6 + 0.4 * rng:NextNumber()), top, bottom)
+		local scatter = pop * (0.85 + 0.3 * rng:NextNumber())
+		local glowColor: Color3? = if boost then color else nil
+		local holder, coin = makeCoin(flyLayer, "Coin", size, glowColor, 0.75 - 0.2 * power)
+		holder.Position = UDim2.fromOffset(fromX, fromY)
+		holder.ZIndex = 2
+		holder:SetAttribute("Booster", id or "")
+		holder:SetAttribute("Burst", burst.serial)
+		holder:SetAttribute("Value", value)
+		holder:SetAttribute("Size", size)
+		holder:SetAttribute("Amount", amount)
+		holder:SetAttribute("Power", power)
+		holder:SetAttribute("Wanted", wanted) -- 한도로 줄이기 전 코인 그림 수
+		holder:SetAttribute("Source", source) -- 검사 도구가 봄: Head (내 머리) | Center (화면 가운데)
+		holder:SetAttribute("Stage", "out")
+		table.insert(sprites, {
+			holder = holder,
+			coin = coin,
+			burst = burst,
+			value = value,
+			index = i,
+			age = -rng:NextNumber() * 0.05,
+			stage = "out",
+			stageAt = 0,
+			scatter = scatter,
+			flyAt = scatter + hover + (i - 1) * gap + rng:NextNumber() * 0.04,
+			fly = 0.4,
+			fromX = fromX,
+			fromY = fromY,
+			midX = midX,
+			midY = midY,
+			hop = (if boost then 24 + 40 * power else 14) * (0.7 + 0.6 * rng:NextNumber()),
+			legX = midX,
+			legY = midY,
+			bendX = 0,
+			bendY = 0,
+			x = fromX,
+			y = fromY,
+			size = size,
+			spin = 7 + rng:NextNumber() * 6,
+			phase = rng:NextNumber() * math.pi * 2,
+		})
 	end
 end
 
--- 코인 그림 하나가 칸에 닿음
+-- 떠 있던 코인이 (x, y) 에서 이번 비행 칸(gx, gy)으로 날아가기 시작함
+local function beginLeg(s: Sprite, x: number, y: number, gx: number, gy: number)
+	s.stage = "pill"
+	s.stageAt = s.age
+	s.legX, s.legY = x, y
+	local dx, dy = gx - x, gy - y
+	local length = math.max(math.sqrt(dx * dx + dy * dy), 1)
+	local boost = s.burst.id ~= nil
+	-- 옆으로 휘는 정도
+	local bend = (rng:NextNumber() - 0.5) * (if boost then 0.5 else 0.3) * length
+	s.bendX, s.bendY = -dy / length * bend, dx / length * bend
+	s.fly = if boost then 0.42 + 0.12 * rng:NextNumber() else 0.3 + 0.06 * rng:NextNumber()
+	s.holder:SetAttribute("Stage", "pill")
+end
+
+-- 코인 소리: 작은 코인은 원래 높이 가까이(1.0~1.1). 무더기 안에서 뒤로 갈수록, 큰 무더기일수록 크고 조금 높게 (1.3 까지)
+local function coinSound(sprite: Sprite)
+	local burst = sprite.burst
+	local progress = sprite.index / math.max(burst.count, 1)
+	if burst.id == nil and burst.power < 0.6 then
+		playSound(FX.SoundSpeedMin + rng:NextNumber() * 0.1, FX.SoundVolume * 0.5)
+	else
+		local rise = math.clamp(progress * (0.4 + 0.6 * burst.power), 0, 1)
+		local speed = FX.SoundSpeedMin + (FX.SoundSpeedMax - FX.SoundSpeedMin - 0.05) * rise + rng:NextNumber() * 0.05
+		playSound(speed, FX.SoundVolume + 0.3 * burst.power)
+	end
+end
+
+-- 코인 그림 하나가 이번 비행 칸에 닿음
 local function arrive(sprite: Sprite)
 	local burst = sprite.burst
 	landed += sprite.value
@@ -982,13 +844,11 @@ local function arrive(sprite: Sprite)
 	burst.left -= 1
 	pulse = math.max(pulse, 0.04 + (MAX_PULSE - 0.04) * burst.power)
 	glow = math.max(glow, burst.power)
-	if not sprite.collected then
-		coinSound(sprite) -- 내 캐릭터를 거친 코인은 그때 소리를 냄
-	end
+	coinSound(sprite)
 	if not burst.landed then
 		burst.landed = true
 		-- 부스터 코인은 글자·고리·반짝이를 더 일찍(작은 양부터) 붙이고, 거리 코인은 평소에는 숫자만 오르게 아주 많을 때만.
-		-- 내 캐릭터를 거친 무더기는 '+N'·반짝이를 머리 위에서 이미 보였으므로 칸에서는 고리만
+		-- 머리 위에 '+N'을 띄운 무더기는 '+N'·반짝이를 머리에서 이미 보였으므로 칸에서는 고리만
 		local boost = burst.id ~= nil
 		local x, y = target((refSize()))
 		if not burst.viaHead and (boost or burst.power >= 0.6) then
@@ -1016,7 +876,6 @@ local function resetCount()
 	table.clear(claimedBy)
 	table.clear(gatherFrom)
 	table.clear(usedAt)
-	table.clear(userSeat)
 	usedCount = 0
 	sortOrder()
 	lastDistance = 0
@@ -1134,7 +993,7 @@ local function collect(flush: boolean)
 	counter:SetAttribute("Claimed", claimed)
 end
 
--- 미션 보너스: 받은 뒤 MissionDelay 초 기다렸다가 (미션 결과 글자가 먼저 뜨게) 미션 판에서 한 무더기로 날림.
+-- 미션 보너스: 받은 뒤 MissionDelay 초 기다렸다가 (미션 결과 글자가 먼저 뜨게) 내 머리에서 한 무더기로 튀어오름.
 -- 부스터 코인처럼 클로즈업 중이면 끝나 카메라가 내 캐릭터로 돌아온 뒤에 (너무 오래 기다리면 그냥). flush 면 바로 (비행이 끝남)
 local function collectBonus(flush: boolean)
 	if bonusDue < 1 then
@@ -1157,42 +1016,12 @@ local function animateSprites(dt: number)
 	local refW, refH = refSize()
 	local tx, ty = target(refW)
 	local _, _, _, bottom = band(refW, refH)
-	local clock = os.clock()
 	for i = #sprites, 1, -1 do
 		local s = sprites[i]
-		local burst = s.burst
 		s.age += dt
-		-- 단계 넘기기: 떠 있다가 -> 내 캐릭터로 (안 보이면 바로 칸으로) -> 머리 둘레 -> 칸으로
+		-- 단계 넘기기: 튀어올라 떠 있다가 -> 이번 비행 칸으로
 		if s.stage == "out" and s.age >= s.flyAt then
-			if headOn then
-				local gx, gy = orbitPoint(s, 0)
-				beginLeg(s, "head", s.midX, s.midY, gx, gy)
-			else
-				skipHead(s)
-				beginLeg(s, "pill", s.midX, s.midY, tx, ty)
-			end
-		end
-		if s.stage == "head" then
-			if not headOn then
-				skipHead(s)
-				beginLeg(s, "pill", s.x, s.y, tx, ty)
-			elseif s.age - s.stageAt >= s.toHead then
-				s.stage = "hold"
-				s.stageAt = s.age
-				s.holder:SetAttribute("Stage", "hold")
-				headArrive(s)
-			end
-		end
-		if s.stage == "hold" then
-			-- 무더기가 다 모이면 잠깐 더 돌다가 차례로 칸으로
-			local release = burst.release
-			if
-				not headOn
-				or s.age - s.stageAt >= HOLD_MAX
-				or (release ~= nil and clock >= release + FX.HeadHold + (s.index - 1) * burst.gap)
-			then
-				beginLeg(s, "pill", s.x, s.y, tx, ty)
-			end
+			beginLeg(s, s.x, s.y, tx, ty)
 		end
 		if s.stage == "pill" and s.age - s.stageAt >= s.fly then
 			arrive(s)
@@ -1205,35 +1034,19 @@ local function animateSprites(dt: number)
 			if s.age < 0 then
 				x, y, scale = s.fromX, s.fromY, 0.01
 			elseif s.age < s.scatter then
-				-- 터져 나옴
+				-- 머리에서 튀어오름: 떠 있을 자리로 가는 길 위로 hop 만큼 더 솟았다가 내려앉음 (포물선)
 				local u = s.age / s.scatter
-				local e = 1 - (1 - u) * (1 - u)
-				x = s.fromX + (s.midX - s.fromX) * e
-				y = s.fromY + (s.midY - s.fromY) * e
-				scale = (0.35 + 0.65 * e) * s.startScale
+				x = s.fromX + (s.midX - s.fromX) * u
+				y = s.fromY + (s.midY - s.fromY) * u - s.hop * 4 * u * (1 - u)
+				scale = 0.4 + 0.6 * math.min(u * 2.5, 1)
 			else
 				-- 잠깐 떠 있음
 				x = s.midX
 				y = s.midY + math.sin((s.age - s.scatter) * 9 + s.phase) * 2
-				scale = s.startScale
+				scale = 1
 			end
-		elseif s.stage == "head" then
-			-- 내 캐릭터로 끌려옴 (머리 자리는 매 프레임 다시 봄: 걸어도 따라감)
-			local u = math.clamp((s.age - s.stageAt) / s.toHead, 0, 1)
-			local e = u * u * (3 - 2 * u)
-			local gx, gy = orbitPoint(s, 0)
-			local cx = (s.legX + gx) * 0.5 + s.bendX
-			local cy = (s.legY + gy) * 0.5 + s.bendY
-			local a = 1 - e
-			x = a * a * s.legX + 2 * a * e * cx + e * e * gx
-			y = a * a * s.legY + 2 * a * e * cy + e * e * gy
-			scale = s.startScale + (1 - s.startScale) * e
-		elseif s.stage == "hold" then
-			-- 머리 둘레를 돎
-			x, y = orbitPoint(s, s.age - s.stageAt)
-			scale = 0.8
 		else
-			-- 칸으로 빨려 들어감 (가까울수록 빨라짐)
+			-- 이번 비행 칸으로 빨려 들어감 (가까울수록 빨라짐)
 			local u = math.clamp((s.age - s.stageAt) / s.fly, 0, 1)
 			local e = u ^ 1.8
 			local cx = (s.legX + tx) * 0.5 + s.bendX
@@ -1241,7 +1054,7 @@ local function animateSprites(dt: number)
 			local a = 1 - e
 			x = a * a * s.legX + 2 * a * e * cx + e * e * tx
 			y = a * a * s.legY + 2 * a * e * cy + e * e * ty
-			scale = (if s.collected then 0.8 else 1) * (1 - 0.35 * e)
+			scale = 1 - 0.35 * e
 		end
 		-- 화면 안, 아래쪽 미션 판 위로만
 		x = math.clamp(x, 0, refW)
@@ -1256,7 +1069,7 @@ local function animateSprites(dt: number)
 	end
 end
 
--- 머리 위 '+N' 글자: 코인이 더 안 오면(부스터는 무더기가 다 모이면) 떠오르며 사라짐. 여러 개면 위로 쌓음
+-- 머리 위 '+N' 글자: 거리 코인이 더 안 튀어오르면(부스터는 잠깐 뒤) 떠오르며 사라짐. 여러 개면 위로 쌓음
 local function updateHeadLabels(dt: number)
 	if #headLabels == 0 then
 		return
@@ -1270,7 +1083,7 @@ local function updateHeadLabels(dt: number)
 			if h.id == nil then
 				done = quiet > 0.45 or now - h.born > FX.HeadLabelSeconds
 			else
-				done = (h.burst.headLeft <= 0 and quiet > 0.5) or quiet > 1.2
+				done = now - h.born > BOOST_LABEL_SECONDS
 			end
 			if not headOn then
 				h.released, h.fadeTime = now, HEAD_LABEL_CUT
@@ -1385,12 +1198,12 @@ local function animateEffects(dt: number)
 	end
 end
 
--- 숫자가 칸에 들어가는 가장 큰 글자 크기 (TextScaled 는 화면 전체 UIScale 아래에서 어떻게 되는지 확인되지 않아 직접 잼)
-local function fitNumber(text: string)
-	if #text == fittedLength then
-		return
+-- 숫자가 칸에 들어가는 가장 큰 글자 크기 (TextScaled 는 화면 전체 UIScale 아래에서 어떻게 되는지 확인되지 않아 직접 잼).
+-- 글자 수가 바뀔 때만 다시 잼. 돌려줌: 이번에 잰 글자 수
+local function fitNumber(label: TextLabel, text: string, fitted: number): number
+	if #text == fitted then
+		return fitted
 	end
-	fittedLength = #text
 	local fit = NUMBER_SIZE
 	while fit > NUMBER_MIN do
 		local ok, bounds = pcall(function()
@@ -1401,32 +1214,41 @@ local function fitNumber(text: string)
 		end
 		fit -= 1
 	end
-	numberLabel.TextSize = fit
+	label.TextSize = fit
+	return #text
 end
 
 local function updateCounter(dt: number)
+	-- 이번 비행 칸: 코인이 닿을 때 커졌다 돌아오고 테두리가 빛남
 	pulse *= math.exp(-dt * 9)
 	glow *= math.exp(-dt * 4)
-	counterScale.Scale = 1 + math.min(pulse, MAX_PULSE)
-	counterStroke.Thickness = 2 + 3 * glow
-	counterStroke.Transparency = 0.35 * (1 - glow)
+	flightScale.Scale = 1 + math.min(pulse, MAX_PULSE)
+	flightStroke.Thickness = 2 + 3 * glow
+	flightStroke.Transparency = 0.35 * (1 - glow)
+	-- 보유 코인 칸: 날아온 코인이 아닌 것으로 늘어날 때만 (감사 코인·디버그) 살짝 커졌다 돌아옴
+	walletPulse *= math.exp(-dt * 9)
+	walletGlow *= math.exp(-dt * 4)
 	local value = walletCoins()
 	if lastValue >= 0 and value > lastValue and not arrivedNow then
-		-- 날아온 코인이 아닌 것으로 늘어남 (감사 코인·디버그): 살짝 커졌다 돌아옴
-		pulse = math.max(pulse, 0.08)
-		glow = math.max(glow, 0.4)
+		walletPulse = math.max(walletPulse, 0.08)
+		walletGlow = math.max(walletGlow, 0.4)
 	end
+	counterScale.Scale = 1 + math.min(walletPulse, MAX_PULSE)
+	counterStroke.Thickness = 2 + 3 * walletGlow
+	counterStroke.Transparency = 0.35 * (1 - walletGlow)
 	lastValue = value
 	arrivedNow = false
 	local text = Fmt.comma(value)
 	numberLabel.Text = text
-	fitNumber(text)
-	-- 이번 비행으로 번 코인: 탄 사람에게 비행 ~ 정산 동안
+	fittedLength = fitNumber(numberLabel, text, fittedLength)
+	-- 이번 비행으로 번 코인: 탄 사람에게 비행 ~ 정산 동안 보유 코인 칸 아래 칸에
 	local flight = shownCoins()
 	local showFlight = inFlight or (official ~= nil and State.phase() == "Results")
-	flightLabel.Visible = showFlight
+	flightPill.Visible = showFlight
 	if showFlight then
-		flightLabel.Text = "이번 비행 +" .. Fmt.comma(flight)
+		local flightText = "+" .. Fmt.comma(flight)
+		flightNumber.Text = flightText
+		fittedFlight = fitNumber(flightNumber, flightText, fittedFlight)
 	end
 	counter:SetAttribute("Wallet", value) -- 검사 도구가 봄
 	counter:SetAttribute("Shown", flight)
@@ -1506,7 +1328,7 @@ function CoinFx.init()
 	-- 칸과 그 위의 글자·고리는 맨 위 (코인이 칸 안으로 들어가 사라지는 것처럼 보임)
 	local _, base = Ui.screen("RoflyCoins", 13)
 	root = base
-	-- 칸: 가운데를 기준으로 두어야 들어올 때 커지는 효과(UIScale)가 제자리에서 커짐
+	-- 보유 코인 칸: 가운데를 기준으로 두어야 커지는 효과(UIScale)가 제자리에서 커짐
 	counter = Ui.panel(root, "CoinCounter", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(1, -(CoinFx.Right + CoinFx.Width / 2), 0, CoinFx.Top + CoinFx.Height / 2),
@@ -1525,15 +1347,35 @@ function CoinFx.init()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextStrokeTransparency = 0.5,
 	})
-	flightLabel = Ui.label(counter, "CoinFlight", "", CAPTION_SIZE, {
-		Position = UDim2.fromOffset(TEXT_X, 3),
-		Size = UDim2.fromOffset(TEXT_WIDTH, 13),
-		TextColor3 = GOLD_LIGHT,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextStrokeTransparency = 0.5,
+	numberLabel = Ui.label(counter, "CoinCount", "0", NUMBER_SIZE, {
+		Position = UDim2.fromOffset(TEXT_X, 14),
+		Size = UDim2.fromOffset(TEXT_WIDTH, 24),
+		TextColor3 = C.Yellow,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextStrokeTransparency = 0.3,
+	})
+	-- 이번 비행 칸: 보유 코인 칸 바로 아래 같은 크기 (코인이 날아 들어가는 곳). 오른쪽 끝을 기준으로 두어 커져도
+	-- 왼쪽·위아래로만 커짐 (오른쪽 시점 버튼과 10 띄움)
+	flightPill = Ui.panel(root, "CoinFlightPill", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -CoinFx.Right, 0, CoinFx.FlightTop + CoinFx.Height / 2),
+		Size = UDim2.fromOffset(CoinFx.Width, CoinFx.Height),
+		BackgroundTransparency = 0.3,
 		Visible = false,
 	})
-	numberLabel = Ui.label(counter, "CoinCount", "0", NUMBER_SIZE, {
+	flightStroke = Ui.stroke(flightPill, GOLD, 2, 0.35)
+	flightScale = Ui.make("UIScale", { Parent = flightPill })
+	local flightIcon = makeCoin(flightPill, "CoinFlightIcon", ICON, nil, nil)
+	flightIcon.Position = UDim2.fromOffset(ICON_X + ICON / 2, CoinFx.Height / 2)
+	Ui.label(flightPill, "CoinFlightCaption", "이번 비행", CAPTION_SIZE, {
+		Position = UDim2.fromOffset(TEXT_X, 3),
+		Size = UDim2.fromOffset(TEXT_WIDTH, 13),
+		Font = Ui.FontLight,
+		TextColor3 = C.Dim,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextStrokeTransparency = 0.5,
+	})
+	flightNumber = Ui.label(flightPill, "CoinFlightCount", "+0", NUMBER_SIZE, {
 		Position = UDim2.fromOffset(TEXT_X, 14),
 		Size = UDim2.fromOffset(TEXT_WIDTH, 24),
 		TextColor3 = C.Yellow,
@@ -1571,12 +1413,6 @@ function CoinFx.init()
 		bonusDue += amount
 		bonusEarned += amount
 		counter:SetAttribute("MissionBonus", bonusEarned)
-	end)
-	State.on("ItemUsed", function(info: any)
-		-- 부스터 코인은 그 부스터를 쓴 사람 캐릭터에서 나옴
-		if type(info) == "table" and type(info.item) == "string" and type(info.seat) == "number" then
-			userSeat[info.item] = info.seat
-		end
 	end)
 	State.on("Results", function(data: any)
 		if type(data) == "table" and type(data.me) == "table" and type(data.me.coins) == "number" then
