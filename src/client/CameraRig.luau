@@ -271,10 +271,10 @@ function CameraRig.closeupActive(): boolean
 	return os.clock() < closeupUntil
 end
 
--- 기본 카메라가 지금 로켓 안에서 내 캐릭터를 따라가는지 (선실 시점이고 클로즈업 중이 아님).
--- 코인 연출(CoinFx)이 코인을 내 캐릭터로 모을지 정할 때 씀
+-- 기본 카메라가 지금 로켓 안에서 내 캐릭터를 따라가는지 (선실 시점이고 클로즈업·엔딩 중이 아님).
+-- 코인 연출(CoinFx)이 코인을 내 캐릭터로 모을지 정할 때 씀. 충격파에 잡히면(엔딩·정산) 바깥 엔딩 카메라라서 false
 function CameraRig.followsMe(): boolean
-	return view == "Interior" and not CameraRig.closeupActive() and State.aboard()
+	return view == "Interior" and not CameraRig.closeupActive() and State.aboard() and not State.caught()
 end
 
 function CameraRig.init()
