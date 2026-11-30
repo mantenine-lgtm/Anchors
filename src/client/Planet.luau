@@ -21,6 +21,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Planets = require(Shared:WaitForChild("Planets"))
 
 local PlanetMood = require(script.Parent:WaitForChild("PlanetMood"))
@@ -855,7 +856,7 @@ function Planet.update(_dt: number)
 		local planet = Planets.get(id)
 		builtSeed = seed
 		build(planet, seed)
-		toastPending = "이번 행성: " .. planet.Name
+		toastPending = Lang.f("이번 행성: %s", planet.Name)
 		anchor = nil
 		lastApply = 0
 	end

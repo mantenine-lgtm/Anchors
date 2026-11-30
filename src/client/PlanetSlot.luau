@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Planets = require(Shared:WaitForChild("Planets"))
 
 local State = require(script.Parent:WaitForChild("State"))
@@ -238,7 +239,7 @@ local function makeCell(i: number, entry: Planets.Odds): Frame
 	drawPlanet(cell, planet, THUMB, {
 		Position = UDim2.fromOffset(math.floor((inner - THUMB) / 2), 6),
 	})
-	Ui.label(cell, "Name", planet.Name, 21, {
+	Ui.label(cell, "Name", Lang.t(planet.Name), 21, {
 		Position = UDim2.fromOffset(0, THUMB + 8),
 		Size = UDim2.new(1, 0, 0, 28),
 	})
@@ -248,7 +249,7 @@ local function makeCell(i: number, entry: Planets.Odds): Frame
 		TextColor3 = planet.Crack,
 	})
 	if entry.Chance > 0 and PlanetSlot.isRare(entry.Chance) then
-		local badge = Ui.label(cell, "Rare", "희귀", 15, {
+		local badge = Ui.label(cell, "Rare", Lang.t("희귀"), 15, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -6, 0, 6),
 			Size = UDim2.fromOffset(46, 22),
@@ -277,7 +278,7 @@ local function makeChip(index: number, count: number, entry: Planets.Odds): Fram
 	local stroke = Ui.stroke(chip, C.Yellow, 3, 1)
 	stroke.Name = "Pick"
 	drawPlanet(chip, planet, 44, { Position = UDim2.fromOffset(6, 8) })
-	Ui.label(chip, "Name", planet.Name, 15, {
+	Ui.label(chip, "Name", Lang.t(planet.Name), 15, {
 		Position = UDim2.fromOffset(54, 7),
 		Size = UDim2.new(1, -58, 0, 22),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -321,9 +322,9 @@ local function buildSlot(key: string, startAt: number, stopAt: number, target: s
 	end
 	local fromName = if Planets.has(from) then Planets.get(from).Name else ""
 	subLabel.Text = if fromName ~= ""
-		then string.format("지금 행성(%s)은 빼고, 나머지에서 확률대로 하나가 나옵니다", fromName)
-		else "확률대로 하나가 나옵니다"
-	resultLabel.Text = "두근두근..."
+		then Lang.f("지금 행성(%s)은 빼고, 나머지에서 확률대로 하나가 나옵니다", fromName)
+		else Lang.t("확률대로 하나가 나옵니다")
+	resultLabel.Text = Lang.t("두근두근...")
 	resultLabel.TextColor3 = C.Dim
 	panelStroke.Color = C.Line
 	markerStroke.Color = C.Yellow
@@ -354,7 +355,9 @@ local function land(current: Slot, quiet: boolean)
 		end
 	end
 	local rare = chance > 0 and PlanetSlot.isRare(chance)
-	resultLabel.Text = string.format("%s%s! (%s)", if rare then "희귀 " else "", planet.Name, PlanetSlot.percentText(chance))
+	resultLabel.Text = if rare
+		then Lang.f("희귀 %s! (%s)", planet.Name, PlanetSlot.percentText(chance))
+		else Lang.f("%s! (%s)", planet.Name, PlanetSlot.percentText(chance))
 	resultLabel.TextColor3 = if rare then C.Yellow else planet.Crack
 	panelStroke.Color = planet.Crack
 	markerStroke.Color = if rare then C.Yellow else planet.Crack
@@ -434,7 +437,7 @@ function PlanetSlot.update(_dt: number)
 		markerStroke.Transparency = 0
 	end
 
-	footLabel.Text = string.format("다음 판까지 %s · 판이 끝나면 이 행성에서 출발합니다", Fmt.clock(State.phaseLeft()))
+	footLabel.Text = Lang.f("다음 판까지 %s · 판이 끝나면 이 행성에서 출발합니다", Fmt.clock(State.phaseLeft()))
 end
 
 function PlanetSlot.init()
@@ -452,7 +455,7 @@ function PlanetSlot.init()
 	panelStroke = Ui.stroke(panel, C.Line, 3, 0)
 	panelScale = Ui.make("UIScale", { Scale = 1, Parent = panel })
 
-	Ui.label(panel, "Head", "다음 행성 뽑기", 28, {
+	Ui.label(panel, "Head", Lang.t("다음 행성 뽑기"), 28, {
 		Position = UDim2.fromOffset(0, 12),
 		Size = UDim2.new(1, 0, 0, 34),
 		TextColor3 = C.Yellow,
@@ -507,7 +510,7 @@ function PlanetSlot.init()
 		Position = UDim2.fromOffset(0, REEL_Y + REEL_H + 10),
 		Size = UDim2.new(1, 0, 0, 44),
 	})
-	Ui.label(panel, "OddsTitle", "확률", 16, {
+	Ui.label(panel, "OddsTitle", Lang.t("확률"), 16, {
 		Position = UDim2.fromOffset(REEL_X, REEL_Y + REEL_H + 58),
 		Size = UDim2.fromOffset(200, 22),
 		TextXAlignment = Enum.TextXAlignment.Left,

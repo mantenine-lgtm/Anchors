@@ -178,6 +178,22 @@ ROFLY(로블록스FLY) 게임 저장소. [Rojo](https://rojo.space)로 VS Code�
    크기는 `Config.EngineSound`·`Config.Sounds`의 `Volume`으로 맞춥니다.
    소리를 못 불러오면 Output에 `[ROFLY] 소리를 불러오지 못함` 경고가 뜹니다.
 
+## 화면 언어 (번역)
+
+화면 글자는 플레이어의 Roblox 언어(`Player.LocaleId`)를 따릅니다. 한국어면 한국어, 그 밖에는 영어입니다. 게임 안 설정에서 언어를 바꾸면 떠 있는 글자도 바뀝니다(숫자가 든 글자는 다음에 그 글자가 바뀔 때). 디버그 패널은 개발용이라 한국어 그대로입니다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `src/shared/Lang.luau` | 번역 함수. `Lang.t("탑승")` = 글자, `Lang.f("다음 스테이지까지 %s", 시간)` = 틀 + 값(`string.format` 과 같음), `Lang.msg(틀, 값...)` = 서버가 보낸 안내 |
+| `src/shared/LangEn.luau` | 화면 글자 영어 (한국어 원문 → 영어) |
+| `src/shared/LangCatalogEn.luau` | 부품 도감 180종 이름·설명 영어 |
+| `src/client/Locale.luau` | 내 언어 정하기, 언어가 바뀌면 다시 번역, 봇 이름표·엘리베이터 버튼 번역 |
+
+- **화면에 새 글자를 넣을 때:** 한국어를 `Lang.t(...)`나 `Lang.f(...)`로 감싸고, `LangEn.luau`에 영어를 더합니다. 영어는 칸에 들어가게 짧게 씁니다. 영어 차례가 다르면 `%2$s`처럼 번호를 붙입니다.
+- **서버가 화면에 보내는 안내**는 완성된 글자 대신 틀과 값을 보냅니다: `FireClient(player, "못 꽂은 부품 %d개를 ...", 개수)`. 화면이 내 언어로 채웁니다.
+- 한국어 조사(`을/를`)는 영어에서 빠집니다(`Fmt.josa`). 거리는 영어에서 `239.0K km`처럼 줄입니다(`Fmt.km`).
+- **다른 언어(일본어·스페인어 등):** 영어 글자를 Roblox 번역기(게임의 번역 표)로 한 번 더 바꿉니다. 번역 표에 없는 글자는 영어로 나옵니다. 쓰려면 Creator Dashboard › 게임 › Localization에서 원문 언어를 English로 두고 `docs/localization/source-en.csv`(영어 원문 659줄, 값 자리는 `{1}` 꼴)를 올린 뒤 언어별 자동 번역을 켭니다. 이 단계는 아직 대시보드에서 해 보지 않았습니다(올리는 표 형식 확인 필요).
+
 ## 매일 작업
 
 1. VS Code로 `ROFLY` 폴더 열기 → 터미널에 `rojo serve`

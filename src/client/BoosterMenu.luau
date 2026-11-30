@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Boosters = require(Shared:WaitForChild("Boosters"))
 local Config = require(Shared:WaitForChild("Config"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local State = require(script.Parent:WaitForChild("State"))
@@ -75,22 +76,22 @@ local function status(tile: Tile): (boolean, string, string)
 	if State.flag(Boosters.usedAttribute(id)) then
 		local untilT = State.number(Boosters.untilAttribute(id))
 		if untilT > t then
-			return false, string.format("%d초", math.ceil(untilT - t)), "active"
+			return false, Lang.f("%d초", math.ceil(untilT - t)), "active"
 		elseif id == "Golden" then
-			return false, "적용 중", "active"
+			return false, Lang.t("적용 중"), "active"
 		end
-		return false, "사용됨", "used"
+		return false, Lang.t("사용됨"), "used"
 	end
 	if (pendingUntil[id] or 0) > os.clock() then
-		return false, "사용 중…", "pending"
+		return false, Lang.t("사용 중…"), "pending"
 	end
 	if id == "RescueFuel" and not State.flag("Crisis") then
-		return false, "위기 때만", "locked"
+		return false, Lang.t("위기 때만"), "locked"
 	end
 	if State.myNumber("Tickets") < tile.info.Cost then
-		return false, "티켓 없음", "locked"
+		return false, Lang.t("티켓 없음"), "locked"
 	end
-	return true, string.format("티켓 %d", tile.info.Cost), "ready"
+	return true, Lang.f("티켓 %d", tile.info.Cost), "ready"
 end
 
 local function press(tile: Tile)
@@ -101,7 +102,7 @@ local function press(tile: Tile)
 	local id = info.Id
 	if State.flag(Boosters.usedAttribute(id)) then
 		local by = State.text(Boosters.byAttribute(id))
-		toast(if by ~= "" then string.format("%s: %s 님이 이미 썼습니다", info.Name, by) else info.Name .. ": 이번 비행에 이미 썼습니다")
+		toast(if by ~= "" then Lang.f("%s: %s 님이 이미 썼습니다", info.Name, by) else Lang.f("%s: 이번 비행에 이미 썼습니다", info.Name))
 		State.emit("Sound", "Wrong")
 		return
 	end
@@ -109,12 +110,12 @@ local function press(tile: Tile)
 		return
 	end
 	if id == "RescueFuel" and not State.flag("Crisis") then
-		toast("구원 연료는 위기 때만 쓸 수 있습니다")
+		toast(Lang.t("구원 연료는 위기 때만 쓸 수 있습니다"))
 		State.emit("Sound", "Wrong")
 		return
 	end
 	if State.myNumber("Tickets") < info.Cost then
-		toast("티켓이 없습니다. 티켓은 시상으로 받습니다")
+		toast(Lang.t("티켓이 없습니다. 티켓은 시상으로 받습니다"))
 		State.emit("Sound", "Wrong")
 		return
 	end
@@ -127,7 +128,7 @@ end
 local TIP_SIZE = 17
 local function showTooltip(tile: Tile, index: number)
 	local row = math.floor((index - 1) / COLS)
-	local text = string.format("%s · %s · 티켓 %d", tile.info.Name, tile.info.Desc, tile.info.Cost)
+	local text = Lang.f("%s · %s · 티켓 %d", tile.info.Name, tile.info.Desc, tile.info.Cost)
 	local width = 360
 	local ok, bounds = pcall(function()
 		return TextService:GetTextSize(text, TIP_SIZE, Ui.Font, Vector2.new(100000, 1000))
@@ -153,7 +154,7 @@ local function buildTile(info: any, index: number): Tile
 	})
 	local stroke = Ui.stroke(button, color, 2, 0)
 	-- 이름은 두 줄로 ("터보 엔진" -> "터보" / "엔진")
-	local nameLabel = Ui.label(button, "Name", (string.gsub(info.Name, " ", "\n")), NAME_SIZE, {
+	local nameLabel = Ui.label(button, "Name", (string.gsub(Lang.t(info.Name), " ", "\n")), NAME_SIZE, {
 		Position = UDim2.fromOffset(0, 5),
 		Size = UDim2.new(1, 0, 1, -(STATUS_SIZE + 12)),
 		TextStrokeTransparency = 0.3,
@@ -195,7 +196,7 @@ function BoosterMenu.init()
 		Size = UDim2.fromOffset(BoosterMenu.Width, HEADER + rows * TILE + (rows - 1) * GAP),
 		Visible = false,
 	})
-	header = Ui.label(menu, "Header", "부스터", 16, {
+	header = Ui.label(menu, "Header", Lang.t("부스터"), 16, {
 		Size = UDim2.new(1, 0, 0, HEADER - 4),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.Dim,
@@ -232,7 +233,7 @@ function BoosterMenu.update(_dt: number)
 	if tooltip.Visible and clock > tooltipUntil then
 		tooltip.Visible = false
 	end
-	header.Text = string.format("부스터 · 티켓 %d", State.myNumber("Tickets"))
+	header.Text = Lang.f("부스터 · 티켓 %d", State.myNumber("Tickets"))
 	local crisis = State.flag("Crisis")
 	local pulse = 0.5 + 0.5 * math.sin(clock * 9)
 	for _, tile in ipairs(tiles) do

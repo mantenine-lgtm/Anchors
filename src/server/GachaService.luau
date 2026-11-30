@@ -48,8 +48,9 @@ local function phase(): string
 	return if type(value) == "string" then value else ""
 end
 
-local function refuse(player: Player, reason: string)
-	Net.event("GachaResult"):FireClient(player, { ok = false, reason = reason })
+-- 못 뽑은 까닭: 한국어 틀 + 값 (받는 화면이 각자 언어로: shared/Lang)
+local function refuse(player: Player, reason: string, ...: any)
+	Net.event("GachaResult"):FireClient(player, { ok = false, reason = reason, args = { ... } })
 end
 
 local function announce(player: Player, typeId: string, best: PartProgress.PullResult)
@@ -96,7 +97,7 @@ local function pull(player: Player, typeId: any, ten: any)
 	local price = Gacha.price(if typeof(record) == "number" then record else 0, isTen)
 	local wallet = coins(player)
 	if wallet < price then
-		refuse(player, string.format("코인이 모자라요 (%s 코인 더 필요)", Fmt.comma(price - wallet)))
+		refuse(player, "코인이 모자라요 (%s 코인 더 필요)", Fmt.comma(price - wallet))
 		return
 	end
 	player:SetAttribute("Coins", wallet - price)

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Lang = require(Shared:WaitForChild("Lang"))
 
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
@@ -56,14 +57,14 @@ function CaptainAlert.init()
 	edge("Bottom", Vector2.new(0, 1), UDim2.fromScale(0, 1), UDim2.new(1, 0, 0, EDGE))
 	edge("Left", Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.new(0, EDGE, 1, 0))
 	edge("Right", Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.new(0, EDGE, 1, 0))
-	titleLabel = Ui.label(holder, "Title", "발사 임박!", 48, {
+	titleLabel = Ui.label(holder, "Title", Lang.t("발사 임박!"), 48, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -(LAUNCH_PANEL_TOP + 36)),
 		Size = UDim2.fromOffset(700, 56),
 		TextColor3 = C.Yellow,
 		TextStrokeTransparency = 0.1,
 	})
-	subLabel = Ui.label(holder, "Sub", "선장님, 카운트다운이 0이 되는 순간 발사 버튼 (스페이스)", 22, {
+	subLabel = Ui.label(holder, "Sub", Lang.t("선장님, 카운트다운이 0이 되는 순간 발사 버튼 (스페이스)"), 22, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -(LAUNCH_PANEL_TOP + 6)),
 		Size = UDim2.fromOffset(700, 28),
@@ -107,8 +108,8 @@ function CaptainAlert.update(_dt: number)
 	titleLabel.TextTransparency = 0.3 * pulse
 	titleLabel.TextColor3 = if left <= Config.Captain.EarlyLimit then C.Orange else C.Yellow
 	subLabel.Text = if left <= Config.Captain.EarlyLimit
-		then "지금! 발사 버튼 (스페이스)"
-		else "선장님, 카운트다운이 0이 되는 순간 발사 버튼 (스페이스)"
+		then Lang.t("지금! 발사 버튼 (스페이스)")
+		else Lang.t("선장님, 카운트다운이 0이 되는 순간 발사 버튼 (스페이스)")
 end
 
 return CaptainAlert

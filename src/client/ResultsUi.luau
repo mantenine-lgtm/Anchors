@@ -21,6 +21,7 @@ local TextService = game:GetService("TextService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
+local Lang = require(Shared:WaitForChild("Lang"))
 
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
@@ -301,25 +302,25 @@ local function awardText(spec: Spec, common: any): (any, string, string)
 	if spec.key == "Hero" then
 		local hero = common.hero
 		if type(hero) == "table" then
-			return hero, tostring(hero.name), string.format("기여 %s", Fmt.km(hero.value))
+			return hero, Lang.name(hero.name), Lang.f("기여 %s", Fmt.km(hero.value))
 		end
 	elseif spec.key == "King" then
 		local king = common.king
 		if type(king) == "table" then
-			return king, tostring(king.name), string.format("%d연속 성공", king.value)
+			return king, Lang.name(king.name), Lang.f("%d연속 성공", king.value)
 		end
 	else
 		local savior = common.savior
 		if type(savior) == "table" then
 			local item = if type(common.saviorItem) == "string" and common.saviorItem ~= "" then common.saviorItem else "부스터"
-			return savior, tostring(savior.name), string.format("%s +%s · 감사 %d", Fmt.josa(item, "으로", "로"), Fmt.km(savior.extra), savior.value)
+			return savior, Lang.name(savior.name), Lang.f("%s +%s · 감사 %d", Fmt.josa(item, "으로", "로"), Fmt.km(savior.extra), savior.value)
 		end
 		local botSave = common.botSave
 		if type(botSave) == "table" and type(botSave.km) == "number" and botSave.km > 0 then
-			return nil, "없음", string.format("봇의 %s +%s", Fmt.josa(tostring(botSave.item), "으로", "로"), Fmt.km(botSave.km))
+			return nil, Lang.t("없음"), Lang.f("봇의 %s +%s", Fmt.josa(tostring(botSave.item), "으로", "로"), Fmt.km(botSave.km))
 		end
 	end
-	return nil, "없음", ""
+	return nil, Lang.t("없음"), ""
 end
 
 local function buildPodium(spec: Spec, common: any): Podium
@@ -380,7 +381,7 @@ local function buildPodium(spec: Spec, common: any): Podium
 	local inner = size.X - 16
 	local nameY = if hero then 30 else 24
 	local statY = if hero then 61 else 50
-	Ui.label(block, "AwardTitle", spec.title, titleSize, {
+	Ui.label(block, "AwardTitle", Lang.t(spec.title, "award"), titleSize, {
 		Position = UDim2.fromOffset(0, 8),
 		Size = UDim2.new(1, 0, 0, titleSize + 4),
 		TextColor3 = if winner then spec.color else C.Dim,
@@ -472,7 +473,7 @@ local function buildPodium(spec: Spec, common: any): Podium
 		})
 		Ui.corner(meTag :: Frame, 12)
 		Ui.stroke(meTag :: Frame, C.White, 2, 0)
-		Ui.label(meTag :: Frame, "Text", "나", 16, { ZIndex = 11, TextStrokeTransparency = 1 })
+		Ui.label(meTag :: Frame, "Text", Lang.t("나"), 16, { ZIndex = 11, TextStrokeTransparency = 1 })
 		meScale = Ui.make("UIScale", { Scale = 0, Parent = meTag })
 	end
 
@@ -574,13 +575,13 @@ local function build(data: any): View
 	panelScale = Ui.make("UIScale", { Scale = 0.9, Parent = panel })
 
 	-- 위쪽
-	Ui.label(panel, "Head", string.format("%d판 결과", common.round), 18, {
+	Ui.label(panel, "Head", Lang.f("%d판 결과", common.round), 18, {
 		Position = UDim2.fromOffset(0, HEAD_Y),
 		Size = UDim2.new(1, 0, 0, 22),
 		TextColor3 = C.Dim,
 		ZIndex = 5,
 	})
-	local prefix = if common.escaped then "탈출 성공! " else ""
+	local prefix = if common.escaped then Lang.t("탈출 성공! ") else ""
 	local final = prefix .. Fmt.km(common.km)
 	local distance = Ui.label(panel, "Distance", prefix .. Fmt.km(0), fitSize(final, DISTANCE_SIZE, DISTANCE_WIDTH, DISTANCE_MIN_SIZE), {
 		Position = UDim2.fromOffset(0, DISTANCE_Y),
@@ -589,7 +590,7 @@ local function build(data: any): View
 		TextStrokeTransparency = 0.4,
 		ZIndex = 5,
 	})
-	local lineText = string.format("%s · 비행 %d초 · 팀 성공률 %s · %s", common.stageName, math.floor(common.seconds + 0.5), Fmt.percent(common.teamRate), LAUNCH_TEXT[common.launch] or "")
+	local lineText = Lang.f("%s · 비행 %d초 · 팀 성공률 %s · %s", common.stageName, math.floor(common.seconds + 0.5), Fmt.percent(common.teamRate), LAUNCH_TEXT[common.launch] or "")
 	local line = Ui.label(panel, "Line", lineText, 18, {
 		Position = UDim2.fromOffset(0, LINE_Y),
 		Size = UDim2.new(1, 0, 0, 22),
@@ -613,7 +614,7 @@ local function build(data: any): View
 		})
 		Ui.corner(stamp :: Frame, 17)
 		Ui.stroke(stamp :: Frame, C.White, 2, 0.15)
-		Ui.label(stamp :: Frame, "Text", "서버 신기록!", 19, {
+		Ui.label(stamp :: Frame, "Text", Lang.t("서버 신기록!"), 19, {
 			TextColor3 = Color3.fromRGB(70, 40, 0),
 			TextStrokeTransparency = 1,
 			ZIndex = 9,
@@ -661,13 +662,13 @@ local function build(data: any): View
 	if me then
 		local badges = {}
 		if me.isHero then
-			table.insert(badges, "이번 비행의 영웅")
+			table.insert(badges, Lang.t("이번 비행의 영웅"))
 		end
 		if me.isKing then
-			table.insert(badges, "미션왕")
+			table.insert(badges, Lang.t("미션왕"))
 		end
 		if me.isSavior then
-			table.insert(badges, "구원자")
+			table.insert(badges, Lang.t("구원자"))
 		end
 		if #badges > 0 then
 			badgesLabel = Ui.label(panel, "Badges", table.concat(badges, " · ") .. "!", 24, {
@@ -683,40 +684,40 @@ local function build(data: any): View
 			y += 32
 			at += R.MineGap
 		end
-		local reward = string.format("코인 +%s", Fmt.comma(me.coins))
+		local reward = Lang.f("코인 +%s", Fmt.comma(me.coins))
 		local parts = {}
 		if type(me.goldenCoins) == "number" and me.goldenCoins > 0 then
-			table.insert(parts, string.format("황금 항로 +%s", Fmt.comma(me.goldenCoins)))
+			table.insert(parts, Lang.f("황금 항로 +%s", Fmt.comma(me.goldenCoins)))
 		end
 		if type(me.bonusCoins) == "number" and me.bonusCoins > 0 then
-			table.insert(parts, string.format("미션 보너스 +%s", Fmt.comma(me.bonusCoins)))
+			table.insert(parts, Lang.f("미션 보너스 +%s", Fmt.comma(me.bonusCoins)))
 		end
 		if #parts > 0 then
 			reward ..= string.format(" (%s)", table.concat(parts, " · "))
 		end
 		if me.tickets > 0 then
-			reward ..= string.format(" · 티켓 +%d", me.tickets)
+			reward ..= Lang.f(" · 티켓 +%d", me.tickets)
 		end
 		if me.afk then
-			reward ..= " (자리 비움: 코인 절반)"
+			reward ..= Lang.t(" (자리 비움: 코인 절반)")
 		end
-		resultRow(rows, y, at, "보상", reward, C.Green, 24)
+		resultRow(rows, y, at, Lang.t("보상"), reward, C.Green, 24)
 		y += 31
 		at += R.MineGap
 		-- 순위는 사람끼리만 견줌 (봇은 시상에서 빠지므로). 혼자면 순위를 적지 않음
 		local mine = Fmt.km(me.contributionKm)
 		if me.crew >= 2 then
-			mine ..= string.format(" · 사람 %d명 중 %d위", me.crew, me.rank)
+			mine ..= Lang.f(" · 사람 %d명 중 %d위", me.crew, me.rank)
 		end
-		mine ..= string.format(" · 미션 %d/%d", me.successes, me.attempts)
-		resultRow(rows, y, at, "내 기여", mine, C.Text, 22)
+		mine ..= Lang.f(" · 미션 %d/%d", me.successes, me.attempts)
+		resultRow(rows, y, at, Lang.t("내 기여"), mine, C.Text, 22)
 		y += 29
 		at += R.MineGap
 		if me.newBest then
-			resultRow(rows, y, at, "내 기록", "개인 최고 기록 갱신!", C.Yellow, 22)
+			resultRow(rows, y, at, Lang.t("내 기록"), Lang.t("개인 최고 기록 갱신!"), C.Yellow, 22)
 		end
 	else
-		local note = Ui.label(panel, "Spectator", "관전했습니다. 다음 판에 탑승하면 보상을 받습니다.", 22, {
+		local note = Ui.label(panel, "Spectator", Lang.t("관전했습니다. 다음 판에 탑승하면 보상을 받습니다."), 22, {
 			Position = UDim2.fromOffset(0, y + 14),
 			Size = UDim2.new(1, 0, 0, 30),
 			TextColor3 = C.Dim,

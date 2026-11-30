@@ -22,6 +22,7 @@ local Catalog = require(Shared:WaitForChild("Catalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
 local Gacha = require(Shared:WaitForChild("Gacha"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Leveling = require(Shared:WaitForChild("Leveling"))
 local Net = require(Shared:WaitForChild("Net"))
 
@@ -175,6 +176,11 @@ end
 
 local function shortExp(n: number): string
 	if n >= 10000 then
+		if Lang.Code ~= "ko" then -- 영어: 15K · 1.2M
+			local big = n >= 1000000
+			local k = if big then n / 1000000 else n / 1000
+			return (if k == math.floor(k) then string.format("%d", k) else string.format("%.1f", k)) .. (if big then "M" else "K")
+		end
 		local man = n / 10000
 		return (if man == math.floor(man) then string.format("%d", man) else string.format("%.1f", man)) .. "만"
 	end
@@ -189,11 +195,11 @@ end
 
 local function defaultFoot(): string
 	if not canPull() then
-		return "카운트다운·비행 중에는 뽑을 수 없어요"
+		return Lang.t("카운트다운·비행 중에는 뽑을 수 없어요")
 	elseif State.phase() == "Build" then
-		return "지금 뽑은 부품은 다음 판 조립부터 로켓에 들어가요"
+		return Lang.t("지금 뽑은 부품은 다음 판 조립부터 로켓에 들어가요")
 	end
-	return "같은 레어도를 또 뽑으면 ★ 돌파 (만렙 한도 +" .. Fmt.comma(Config.Progress.LevelsPerStar) .. "), 낮은 레어도는 경험치로"
+	return Lang.f("같은 레어도를 또 뽑으면 ★ 돌파 (만렙 한도 +%s), 낮은 레어도는 경험치로", Fmt.comma(Config.Progress.LevelsPerStar))
 end
 
 -- ------------------------------------------------------------ 그리기
@@ -214,7 +220,7 @@ local function refreshTabs(store: { [string]: Tab })
 			tab.button.BackgroundColor3 = if on then C.PanelLight else C.Panel
 			tab.button.BackgroundTransparency = if on then 0 else 0.25
 			tab.stroke.Transparency = if on then 0 else 0.7
-			tab.sub.Text = RARITY_NAMES[rarity] .. " ★" .. star
+			tab.sub.Text = Lang.t(RARITY_NAMES[rarity]) .. " ★" .. star
 			tab.sub.TextColor3 = rarityText(rarity)
 		end
 	end
@@ -225,28 +231,28 @@ local function refreshInfo()
 	clear(infoIconSlot)
 	local icon = PartIcon.make(infoIconSlot, variant, 76)
 	icon.Name = "CurrentIcon"
-	infoName.Text = variant.Name
+	infoName.Text = Lang.t(variant.Name)
 	infoName.TextColor3 = rarityText(rarity)
 	local levelText = if level >= Leveling.MaxLevel then "MAX" else "Lv " .. Fmt.comma(level) .. " / " .. Fmt.comma(cap)
-	infoLine.Text = string.format("%s %s · %s", RARITY_NAMES[rarity], stars(star), levelText)
+	infoLine.Text = string.format("%s %s · %s", Lang.t(RARITY_NAMES[rarity]), stars(star), levelText)
 	if level >= cap and cap < Leveling.MaxLevel then
-		infoHint.Text = "만렙 한도! 같은 " .. RARITY_NAMES[rarity] .. " 부품을 뽑으면 돌파해서 더 올라가요"
+		infoHint.Text = Lang.f("만렙 한도! 같은 %s 부품을 뽑으면 돌파해서 더 올라가요", RARITY_NAMES[rarity])
 		infoHint.TextColor3 = GOLD
 	else
-		infoHint.Text = variant.Desc
+		infoHint.Text = Lang.t(variant.Desc)
 		infoHint.TextColor3 = C.Dim
 	end
 	-- 경험치 막대: 지금 레벨에서 쌓인 양 / 다음 레벨까지 (한도·만렙이면 가득)
 	local exp = number(progress and progress.exp, selected, 0)
 	local need = Leveling.need(level, rarity)
 	if level >= Leveling.MaxLevel then
-		infoExpText.Text = "만렙"
+		infoExpText.Text = Lang.t("만렙")
 		infoExpFill.Size = UDim2.fromScale(1, 1)
 	elseif level >= cap then
-		infoExpText.Text = "한도 · 돌파하면 다시 올라요"
+		infoExpText.Text = Lang.t("한도 · 돌파하면 다시 올라요")
 		infoExpFill.Size = UDim2.fromScale(1, 1)
 	else
-		infoExpText.Text = "경험치 " .. shortExp(math.floor(exp)) .. " / " .. shortExp(need)
+		infoExpText.Text = Lang.f("경험치 %s / %s", shortExp(math.floor(exp)), shortExp(need))
 		infoExpFill.Size = UDim2.fromScale(math.clamp(exp / math.max(need, 1), 0, 1), 1)
 	end
 end
@@ -271,8 +277,8 @@ local function refreshPull()
 	local best = bestKm()
 	local one = Gacha.price(best, false)
 	local ten = Gacha.price(best, true)
-	pullOne.Text = "1회 · " .. Fmt.comma(one)
-	pullTen.Text = string.format("10회 · %s (+%d)", Fmt.comma(ten), G.TenCount - 10)
+	pullOne.Text = Lang.f("1회 · %s", Fmt.comma(one))
+	pullTen.Text = Lang.f("10회 · %s (+%d)", Fmt.comma(ten), G.TenCount - 10)
 	local okOne = open and wallet >= one
 	local okTen = open and wallet >= ten
 	pullOne.BackgroundColor3 = if okOne then C.Purple else C.PanelLight
@@ -282,8 +288,8 @@ local function refreshPull()
 	pullOne.AutoButtonColor = okOne
 	pullTen.AutoButtonColor = okTen
 	priceNote.Text = if Gacha.unitPrice(best) > G.BasePrice
-		then string.format("1회 값 = 내 최고 기록 %s × %d (기록이 늘면 값도 올라요)", Fmt.km(best), G.PricePerKm)
-		else string.format("1회 값 = 내 최고 기록 km × %d (처음엔 %s)", G.PricePerKm, Fmt.comma(G.BasePrice))
+		then Lang.f("1회 값 = 내 최고 기록 %s × %d (기록이 늘면 값도 올라요)", Fmt.km(best), G.PricePerKm)
+		else Lang.f("1회 값 = 내 최고 기록 km × %d (처음엔 %s)", G.PricePerKm, Fmt.comma(G.BasePrice))
 end
 
 local refresh: () -> () -- 아래에서 정의 (도감 버튼이 씀)
@@ -423,14 +429,14 @@ local function dexDetail(item: Catalog.Variant, have: boolean, wearing: boolean,
 	end
 	local textLeft = 12 + DEX_DETAIL_ICON + 12
 	local textWidth = DEX_DETAIL_WIDTH - textLeft - 10
-	Ui.label(detail, "DetailNo", dexNumber(item) .. " · " .. RARITY_NAMES[item.Rarity], 15, {
+	Ui.label(detail, "DetailNo", dexNumber(item) .. " · " .. Lang.t(RARITY_NAMES[item.Rarity]), 15, {
 		Position = UDim2.fromOffset(textLeft, 14),
 		Size = UDim2.fromOffset(textWidth, 20),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = rarityText(item.Rarity),
 		Font = Ui.FontLight,
 	})
-	Ui.label(detail, "DetailName", if have then item.Name else "???", 22, {
+	Ui.label(detail, "DetailName", if have then Lang.t(item.Name) else "???", 22, {
 		Position = UDim2.fromOffset(textLeft, 36),
 		Size = UDim2.fromOffset(textWidth, 56),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -438,14 +444,14 @@ local function dexDetail(item: Catalog.Variant, have: boolean, wearing: boolean,
 		TextWrapped = true,
 		TextColor3 = if have then C.Text else C.Dim,
 	})
-	Ui.label(detail, "DetailChance", "1회에 " .. itemChance(item.Rarity, pool), 14, {
+	Ui.label(detail, "DetailChance", Lang.f("1회에 %s", itemChance(item.Rarity, pool)), 14, {
 		Position = UDim2.fromOffset(textLeft, 96),
 		Size = UDim2.fromOffset(textWidth, 20),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.Dim,
 		Font = Ui.FontLight,
 	})
-	Ui.label(detail, "DetailDesc", if have then item.Desc else "아직 못 뽑은 부품이에요. 부품 뽑기에서 나와요.", 16, {
+	Ui.label(detail, "DetailDesc", Lang.t(if have then item.Desc else "아직 못 뽑은 부품이에요. 부품 뽑기에서 나와요."), 16, {
 		Position = UDim2.fromOffset(14, 12 + DEX_DETAIL_ICON + 10),
 		Size = UDim2.fromOffset(DEX_DETAIL_WIDTH - 28, 62),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -456,13 +462,13 @@ local function dexDetail(item: Catalog.Variant, have: boolean, wearing: boolean,
 	})
 	local bottom = BODY_HEIGHT - DEX_GRID_TOP - 6 - 50
 	if have and wearing then
-		Ui.label(detail, "DetailState", "장착 중", 18, {
+		Ui.label(detail, "DetailState", Lang.t("장착 중"), 18, {
 			Position = UDim2.fromOffset(14, bottom),
 			Size = UDim2.fromOffset(DEX_DETAIL_WIDTH - 28, 40),
 			TextColor3 = BuildUi.MineColor,
 		})
 	elseif have and item.Rarity == rarity then
-		local wear = Ui.button(detail, "DexWear", "이 모양으로 바꾸기", 18, C.Purple, {
+		local wear = Ui.button(detail, "DexWear", Lang.t("이 모양으로 바꾸기"), 18, C.Purple, {
 			Position = UDim2.fromOffset(14, bottom),
 			Size = UDim2.fromOffset(DEX_DETAIL_WIDTH - 28, 40),
 		})
@@ -472,8 +478,8 @@ local function dexDetail(item: Catalog.Variant, have: boolean, wearing: boolean,
 		end)
 	else
 		Ui.label(detail, "DetailState", if have
-			then "지금 부품이 " .. RARITY_NAMES[rarity] .. "이라 바꿔 낄 수 없어요"
-			else "같은 레어도를 모으면 모양을 골라 낄 수 있어요", 14, {
+			then Lang.f("지금 부품이 %s이라 바꿔 낄 수 없어요", RARITY_NAMES[rarity])
+			else Lang.t("같은 레어도를 모으면 모양을 골라 낄 수 있어요"), 14, {
 			Position = UDim2.fromOffset(14, bottom),
 			Size = UDim2.fromOffset(DEX_DETAIL_WIDTH - 28, 40),
 			TextWrapped = true,
@@ -491,7 +497,7 @@ local function refreshDex()
 		local on = r == dexRarity
 		local total = #Catalog.ofRarity(selected, r)
 		local have = ownedCount(selected, r)
-		local filter = Ui.button(dexArea, "DexRarity_" .. r, string.format("%s %d/%d", RARITY_NAMES[r], have, total), 16,
+		local filter = Ui.button(dexArea, "DexRarity_" .. r, string.format("%s %d/%d", Lang.t(RARITY_NAMES[r]), have, total), 16,
 			if on then C.PanelLight else C.Panel, {
 				Position = UDim2.fromOffset(PAD + (r - 1) * (DEX_FILTER_WIDTH + 8), 0),
 				Size = UDim2.fromOffset(DEX_FILTER_WIDTH, DEX_FILTER_HEIGHT),
@@ -514,7 +520,7 @@ local function refreshDex()
 			end
 		end)
 	end
-	Ui.label(dexArea, "DexTotal", string.format("모은 부품 %d / %d", ownedCount(nil, nil), Catalog.count()), 16, {
+	Ui.label(dexArea, "DexTotal", Lang.f("모은 부품 %d / %d", ownedCount(nil, nil), Catalog.count()), 16, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -PAD, 0, 0),
 		Size = UDim2.fromOffset(200, DEX_FILTER_HEIGHT),
@@ -569,14 +575,14 @@ local function refreshDex()
 			Font = Ui.FontLight,
 			ZIndex = 3,
 		})
-		Ui.label(cell, "Name", if have then item.Name else "???", if big then 18 else 13, {
+		Ui.label(cell, "Name", if have then Lang.t(item.Name) else "???", if big then 18 else 13, {
 			Position = UDim2.new(0, 3, 0, iconTop + iconSize + 2),
 			Size = UDim2.new(1, -6, 0, if big then 50 else 30),
 			TextColor3 = if have then rarityText(item.Rarity) else C.Dim,
 			TextWrapped = true,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
-		local tag = Ui.label(cell, "Tag", if wearing then "장착 중" else "", if big then 13 else 10, {
+		local tag = Ui.label(cell, "Tag", if wearing then Lang.t("장착 중") else "", if big then 13 else 10, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -4, 0, 2),
 			Size = UDim2.fromOffset(if big then 56 else 42, if big then 20 else 14),
@@ -604,7 +610,7 @@ end
 function refresh()
 	refreshEquipIcon()
 	if isOpen then
-		coinLabel.Text = "보유 코인 " .. Fmt.comma(coins())
+		coinLabel.Text = Lang.f("보유 코인 %s", Fmt.comma(coins()))
 		refreshTabs(tabs)
 		refreshPull()
 		if os.clock() >= footUntil then
@@ -661,20 +667,20 @@ local OUTCOME_COLOR = { new = GOLD, star = C.Cyan, exp = C.Dim }
 
 local function outcomeText(result: any): string
 	if result.kind == "new" then
-		return "새 부품! 바꿔 꼈어요"
+		return Lang.t("새 부품! 바꿔 꼈어요")
 	elseif result.kind == "star" then
-		return string.format("★%d 돌파! 한도 Lv %s", result.star, Fmt.comma(Leveling.cap(result.star)))
+		return Lang.f("★%d 돌파! 한도 Lv %s", result.star, Fmt.comma(Leveling.cap(result.star)))
 	end
-	return "경험치 +" .. shortExp(number(result, "exp", 0))
+	return Lang.f("경험치 +%s", shortExp(number(result, "exp", 0)))
 end
 
 local function shortOutcome(result: any): string
 	if result.kind == "new" then
-		return "새 부품!"
+		return Lang.t("새 부품!")
 	elseif result.kind == "star" then
-		return "★" .. tostring(result.star) .. " 돌파"
+		return Lang.f("★%s 돌파", tostring(result.star))
 	end
-	return "+" .. shortExp(number(result, "exp", 0)) .. " 경험치"
+	return Lang.f("+%s 경험치", shortExp(number(result, "exp", 0)))
 end
 
 -- 연출 조각은 다 쓰면 지움
@@ -795,13 +801,13 @@ local function resultCard(parent: Instance, result: any, x: number, y: number, w
 		icon.ZIndex = 3
 	end
 	local textTop = (if big then 18 else 8) + iconSize + 4
-	Ui.label(card, "Rarity", RARITY_NAMES[rarity], if big then 20 else 13, {
+	Ui.label(card, "Rarity", Lang.t(RARITY_NAMES[rarity]), if big then 20 else 13, {
 		Position = UDim2.new(0, 4, 0, textTop),
 		Size = UDim2.new(1, -8, 0, if big then 24 else 16),
 		TextColor3 = rarityText(rarity),
 		ZIndex = 3,
 	})
-	Ui.label(card, "Name", if variant then variant.Name else tostring(result.id), if big then 26 else 14, {
+	Ui.label(card, "Name", if variant then Lang.t(variant.Name) else tostring(result.id), if big then 26 else 14, {
 		Position = UDim2.new(0, 4, 0, textTop + (if big then 24 else 15)),
 		Size = UDim2.new(1, -8, 0, if big then 32 else 18),
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -814,7 +820,7 @@ local function resultCard(parent: Instance, result: any, x: number, y: number, w
 		ZIndex = 3,
 	})
 	if result.isNew then
-		local tag = Ui.label(card, "NewTag", "도감 NEW", if big then 16 else 11, {
+		local tag = Ui.label(card, "NewTag", Lang.t("도감 NEW"), if big then 16 else 11, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -4, 0, 4),
 			Size = UDim2.fromOffset(if big then 86 else 58, if big then 24 else 16),
@@ -855,8 +861,8 @@ local function showResults(data: any)
 		best = math.max(best, r)
 	end
 	-- 제목 색과 레어도별 개수는 카드가 열릴 때 보임 (미리 알려 주지 않음)
-	local title = Ui.label(resultLayer, "ResultTitle", string.format("%s 뽑기 %s", Gacha.typeName(data.typeId),
-		if data.ten then "10회" else "1회"), 26, {
+	local title = Ui.label(resultLayer, "ResultTitle", Lang.f("%s 뽑기 %s", Gacha.typeName(data.typeId),
+		if data.ten then Lang.t("10회") else Lang.t("1회")), 26, {
 		Position = UDim2.fromOffset(PAD, 10),
 		Size = UDim2.new(1, -2 * PAD, 0, 34),
 		ZIndex = 2,
@@ -864,7 +870,7 @@ local function showResults(data: any)
 	local parts = {}
 	for r = 4, 1, -1 do
 		if counts[r] > 0 then
-			table.insert(parts, string.format("%s %d", RARITY_NAMES[r], counts[r]))
+			table.insert(parts, string.format("%s %d", Lang.t(RARITY_NAMES[r]), counts[r]))
 		end
 	end
 	local countLabel = Ui.label(resultLayer, "ResultCounts", table.concat(parts, " · "), 18, {
@@ -878,7 +884,7 @@ local function showResults(data: any)
 	rarity = math.clamp(math.floor(number(data, "rarity", rarity)), 1, 4)
 	star = math.floor(number(data, "star", star))
 	level = math.floor(number(data, "level", level))
-	local afterText = string.format("지금 %s: %s %s · Lv %s / %s", Gacha.typeName(data.typeId), RARITY_NAMES[rarity], stars(star),
+	local afterText = Lang.f("지금 %s: %s %s · Lv %s / %s", Gacha.typeName(data.typeId), RARITY_NAMES[rarity], stars(star),
 		Fmt.comma(level), Fmt.comma(Leveling.cap(star)))
 	local after = Ui.label(resultLayer, "ResultAfter", afterText, 18, {
 		Position = UDim2.new(0, PAD, 1, -96),
@@ -887,7 +893,7 @@ local function showResults(data: any)
 		ZIndex = 2,
 	})
 	after.Visible = false
-	local okButton = Ui.button(resultLayer, "ResultOk", "확인", 22, C.PanelLight, {
+	local okButton = Ui.button(resultLayer, "ResultOk", Lang.t("확인"), 22, C.PanelLight, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -16),
 		Size = UDim2.fromOffset(220, 52),
@@ -974,7 +980,7 @@ local function showResults(data: any)
 	shell.ZIndex = 3
 	local grow = Ui.make("UIScale", { Scale = 0.4, Parent = shell })
 	Ui.tween(grow, APPEAR_SECONDS, { Scale = 1 }, Enum.EasingStyle.Back)
-	Ui.label(intro, "SkipHint", "누르면 바로 열어요", 15, {
+	Ui.label(intro, "SkipHint", Lang.t("누르면 바로 열어요"), 15, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -18),
 		Size = UDim2.fromOffset(300, 22),
@@ -1085,7 +1091,7 @@ local function showNews(data: any)
 	local mine = data.userId == player.UserId
 	if mine and isOpen and showingResult then
 		-- 내가 뽑은 전설: 결과 화면이 이미 축하하므로 위쪽 알림 대신 결과 화면에 축하 수를 띄움
-		local label = Ui.label(resultLayer, "ResultCheers", "모두에게 알렸어요 · 축하 0", 18, {
+		local label = Ui.label(resultLayer, "ResultCheers", Lang.f("모두에게 알렸어요 · 축하 %s", "0"), 18, {
 			Position = UDim2.new(0, PAD, 1, -124),
 			Size = UDim2.new(1, -2 * PAD, 0, 24),
 			TextColor3 = C.Pink,
@@ -1098,13 +1104,14 @@ local function showNews(data: any)
 	end
 	clear(newsIconSlot)
 	PartIcon.make(newsIconSlot, variant, 48)
-	local who = if mine then "내가" else tostring(data.name) .. " 님이"
 	local particle = string.sub(Fmt.josa(variant.Name, "을", "를"), #variant.Name + 1)
-	newsText.Text = string.format("%s %s '%s'%s 뽑았어요!", who, RARITY_NAMES[variant.Rarity], variant.Name, particle)
+	newsText.Text = if mine
+		then Lang.f("내가 %s '%s'%s 뽑았어요!", RARITY_NAMES[variant.Rarity], variant.Name, particle)
+		else Lang.f("%s 님이 %s '%s'%s 뽑았어요!", Lang.name(data.name), RARITY_NAMES[variant.Rarity], variant.Name, particle)
 	newsText.TextColor3 = rarityText(variant.Rarity)
-	newsCount.Text = "축하 0"
+	newsCount.Text = Lang.f("축하 %s", "0")
 	newsCheer.Visible = not mine
-	newsCheer.Text = "축하 +" .. Fmt.comma(G.CheerCoins)
+	newsCheer.Text = Lang.f("축하 +%s", Fmt.comma(G.CheerCoins))
 	newsCheer.AutoButtonColor = true
 	newsCheer.BackgroundColor3 = GOLD:Lerp(C.Orange, 0.3)
 	newsFrame.Visible = true
@@ -1136,7 +1143,7 @@ local function menuButton(name: string, text: string, top: number, color: Color3
 end
 
 local function buildButtons()
-	openButton = menuButton("GachaButton", "부품 뽑기", BUTTON_TOP, C.Purple, GOLD)
+	openButton = menuButton("GachaButton", Lang.t("부품 뽑기"), BUTTON_TOP, C.Purple, GOLD)
 	-- 왼쪽에 작은 보급 상자
 	local icon = crateIcon(openButton, "GachaIcon", 34)
 	icon.AnchorPoint = Vector2.new(0, 0.5)
@@ -1146,7 +1153,7 @@ local function buildButtons()
 		setOpen(not isOpen)
 	end)
 	-- 내 장비 (Nick 11-28 "장비창도 우측에 메뉴 만들어줘"): 그림은 내 엔진 모양
-	equipButton = menuButton("EquipButton", "내 장비", EQUIP_TOP, BuildUi.MineColor:Lerp(DARK, 0.55), BuildUi.MineColor)
+	equipButton = menuButton("EquipButton", Lang.t("내 장비"), EQUIP_TOP, BuildUi.MineColor:Lerp(DARK, 0.55), BuildUi.MineColor)
 	equipIconSlot = Ui.frame(equipButton, "EquipIcon", {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 8, 0.5, 0),
@@ -1166,7 +1173,7 @@ local function titleBar(parent: Frame, title: string, color: Color3, closeName: 
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = color,
 	})
-	local close = Ui.button(parent, closeName, "닫기", 20, C.PanelLight, {
+	local close = Ui.button(parent, closeName, Lang.t("닫기"), 20, C.PanelLight, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -PAD, 0, 6),
 		Size = UDim2.fromOffset(120, 44),
@@ -1187,7 +1194,7 @@ local function buildTabs(parent: Frame, prefix: string, store: { [string]: Tab }
 			Size = UDim2.fromOffset(tabWidth, TAB_HEIGHT),
 		})
 		local stroke = Ui.stroke(button, C.Text, 2, 0.7)
-		Ui.label(button, "TypeName", info.Name, 19, {
+		Ui.label(button, "TypeName", Lang.t(info.Name), 19, {
 			Position = UDim2.fromOffset(0, 6),
 			Size = UDim2.new(1, 0, 0, 24),
 			TextColor3 = C.Text,
@@ -1220,7 +1227,7 @@ local function buildPanel()
 		Visible = false,
 	})
 	Ui.stroke(panel, GOLD, 2, 0.3)
-	titleBar(panel, "부품 뽑기", GOLD, "GachaClose", function()
+	titleBar(panel, Lang.t("부품 뽑기"), GOLD, "GachaClose", function()
 		setOpen(false)
 	end)
 	coinLabel = Ui.label(panel, "Coins", "", 20, {
@@ -1247,13 +1254,13 @@ local function buildPanel()
 	Ui.stroke(oddsBox, GOLD, 2, 0.5)
 	local crate = crateIcon(oddsBox, "Crate", 92)
 	crate.Position = UDim2.fromOffset(18, 12)
-	Ui.label(oddsBox, "CrateName", "부품 보급 상자", 26, {
+	Ui.label(oddsBox, "CrateName", Lang.t("부품 보급 상자"), 26, {
 		Position = UDim2.fromOffset(124, 24),
 		Size = UDim2.fromOffset(280, 34),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = GOLD,
 	})
-	Ui.label(oddsBox, "CrateSub", "고른 종류의 부품이 나와요", 16, {
+	Ui.label(oddsBox, "CrateSub", Lang.t("고른 종류의 부품이 나와요"), 16, {
 		Position = UDim2.fromOffset(124, 60),
 		Size = UDim2.fromOffset(280, 24),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -1269,7 +1276,7 @@ local function buildPanel()
 			BackgroundTransparency = 0.2,
 		})
 		Ui.corner(row, 8)
-		Ui.label(row, "Name", RARITY_NAMES[r], 20, {
+		Ui.label(row, "Name", Lang.t(RARITY_NAMES[r]), 20, {
 			Position = UDim2.fromOffset(14, 0),
 			Size = UDim2.new(0.5, -14, 1, 0),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -1298,7 +1305,7 @@ local function buildPanel()
 		Position = UDim2.fromOffset(16, 108),
 		Size = UDim2.new(1, -32, 0, 66),
 	})
-	Ui.label(buttons, "TenNote", string.format("10회는 %d개 (%d개 덤)", G.TenCount, G.TenCount - 10), 16, {
+	Ui.label(buttons, "TenNote", Lang.f("10회는 %d개 (%d개 덤)", G.TenCount, G.TenCount - 10), 16, {
 		Position = UDim2.fromOffset(16, 180),
 		Size = UDim2.new(1, -32, 0, 24),
 		TextColor3 = C.Yellow,
@@ -1317,18 +1324,18 @@ local function buildPanel()
 			return
 		end
 		if not canPull() then
-			foot("카운트다운·비행 중에는 뽑을 수 없어요", C.Red)
+			foot(Lang.t("카운트다운·비행 중에는 뽑을 수 없어요"), C.Red)
 			return
 		end
 		local price = Gacha.price(bestKm(), isTen)
 		if coins() < price then
-			foot(string.format("코인이 모자라요 (%s 코인 더 필요)", Fmt.comma(price - coins())), C.Red)
+			foot(Lang.f("코인이 모자라요 (%s 코인 더 필요)", Fmt.comma(price - coins())), C.Red)
 			return
 		end
 		pending = true
 		pendingAt = os.clock()
 		State.emit("Sound", "Press")
-		foot("뽑는 중...", C.Yellow, PENDING_TIMEOUT)
+		foot(Lang.t("뽑는 중..."), C.Yellow, PENDING_TIMEOUT)
 		Net.event("GachaPull"):FireServer(selected, isTen)
 		refresh()
 	end
@@ -1357,7 +1364,7 @@ local function buildEquipPanel()
 		Visible = false,
 	})
 	Ui.stroke(equipPanel, BuildUi.MineColor, 2, 0.3)
-	titleBar(equipPanel, "내 장비", BuildUi.MineColor, "EquipClose", function()
+	titleBar(equipPanel, Lang.t("내 장비"), BuildUi.MineColor, "EquipClose", function()
 		setEquipOpen(false)
 	end)
 	buildTabs(equipPanel, "EquipTab_", equipTabs)
@@ -1366,7 +1373,7 @@ local function buildEquipPanel()
 		Size = UDim2.new(1, 0, 0, BODY_HEIGHT),
 	})
 	Ui.label(equipPanel, "EquipFoot",
-		"같은 레어도로 모은 부품은 '이 모양으로 바꾸기'로 모양만 바꿔 낄 수 있어요 (능력치는 같아요)", 16, {
+		Lang.t("같은 레어도로 모은 부품은 '이 모양으로 바꾸기'로 모양만 바꿔 낄 수 있어요 (능력치는 같아요)"), 16, {
 			Position = UDim2.fromOffset(PAD, FOOT_TOP),
 			Size = UDim2.new(1, -2 * PAD, 0, FOOT_HEIGHT),
 			TextColor3 = C.Dim,
@@ -1385,7 +1392,7 @@ local function buildEquipPanel()
 		Position = UDim2.fromOffset(8, 8),
 		Size = UDim2.fromOffset(76, 76),
 	})
-	local equipped = Ui.label(info, "EquippedTag", "현재 장착 중", 15, {
+	local equipped = Ui.label(info, "EquippedTag", Lang.t("현재 장착 중"), 15, {
 		Position = UDim2.fromOffset(98, 9),
 		Size = UDim2.fromOffset(104, 24),
 		BackgroundColor3 = BuildUi.MineColor,
@@ -1478,7 +1485,7 @@ local function buildNews()
 		if newsId > 0 and newsCheer.AutoButtonColor then
 			newsCheer.AutoButtonColor = false
 			newsCheer.BackgroundColor3 = C.PanelLight
-			newsCheer.Text = "축하했어요"
+			newsCheer.Text = Lang.t("축하했어요")
 			State.emit("Sound", "Thanks")
 			Net.event("GachaCheer"):FireServer(newsId)
 		end
@@ -1511,7 +1518,7 @@ local function onResult(data: any)
 		return
 	end
 	if data.ok ~= true then
-		foot(tostring(data.reason or "뽑지 못했어요"), C.Red)
+		foot(Lang.msg(data.reason or "뽑지 못했어요", table.unpack(if type(data.args) == "table" then data.args else {})), C.Red) -- 서버는 한국어 틀 + 값
 		refresh()
 		return
 	end
@@ -1536,9 +1543,9 @@ function GachaUi.init()
 	Net.event("GachaCheered").OnClientEvent:Connect(function(data: any)
 		if type(data) == "table" and data.id == newsId then
 			local count = Fmt.comma(number(data, "count", 0))
-			newsCount.Text = "축하 " .. count
+			newsCount.Text = Lang.f("축하 %s", count)
 			if resultCheers and (resultCheers :: TextLabel).Parent then
-				(resultCheers :: TextLabel).Text = "모두에게 알렸어요 · 축하 " .. count
+				(resultCheers :: TextLabel).Text = Lang.f("모두에게 알렸어요 · 축하 %s", count)
 			end
 		end
 	end)
@@ -1575,7 +1582,7 @@ function GachaUi.update(_dt: number)
 	end
 	if pending and os.clock() - pendingAt > PENDING_TIMEOUT then
 		pending = false
-		foot("응답이 없어요. 다시 눌러 주세요", C.Red)
+		foot(Lang.t("응답이 없어요. 다시 눌러 주세요"), C.Red)
 		refresh()
 	end
 	if progress == nil and os.clock() >= nextRequest then

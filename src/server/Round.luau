@@ -385,7 +385,7 @@ local function runAssembly(round: any)
 	for member, count in pairs(Assembly.finish(session)) do
 		local player = member.player
 		if player and player.Parent == Players then
-			Net.event("Announce"):FireClient(player, string.format("못 꽂은 부품 %d개를 빈 칸에 자동으로 꽂았습니다", count))
+			Net.event("Announce"):FireClient(player, "못 꽂은 부품 %d개를 빈 칸에 자동으로 꽂았습니다", count) -- 틀 + 값 (화면이 번역)
 		end
 	end
 	refreshAssembly(round, true)
@@ -1032,7 +1032,8 @@ end
 
 -- 부스터 사용. 종류마다 한 비행에 로켓 전체로 한 번 (먼저 누른 사람). 구원 연료는 위기 구간에서만.
 -- 쓰면 true. 못 쓰면 false 와 까닭 (사람에게 알려 줄 글, 알릴 것이 없으면 nil).
-local function useBooster(round: any, member: Member, boosterId: string): (boolean, string?)
+-- 못 쓰면 false 와 알림 { 한국어 틀, 값... } (받는 화면이 각자 언어로: shared/Lang)
+local function useBooster(round: any, member: Member, boosterId: string): (boolean, { any }?)
 	local info = Boosters.get(boosterId)
 	local sim = round.sim
 	if info == nil or sim == nil or sim.ended or round.ended then
@@ -1043,17 +1044,17 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 	end
 	local usedBefore = round.used[boosterId]
 	if usedBefore ~= nil then
-		return false, string.format("%s: %s 님이 이미 썼습니다", info.Name, usedBefore.member.name)
+		return false, { "%s: %s 님이 이미 썼습니다", info.Name, usedBefore.member.name }
 	end
 	local crisis = state:GetAttribute("Crisis") == true
 	if boosterId == "RescueFuel" and not crisis then
-		return false, "구원 연료는 위기 때만 쓸 수 있습니다"
+		return false, { "구원 연료는 위기 때만 쓸 수 있습니다" }
 	end
 	local player = member.player
 	if player then
 		local tickets = getNumber(player, "Tickets")
 		if tickets < info.Cost then
-			return false, "티켓이 없습니다. 티켓은 시상으로 받습니다"
+			return false, { "티켓이 없습니다. 티켓은 시상으로 받습니다" }
 		end
 		player:SetAttribute("Tickets", tickets - info.Cost)
 		round.ticketsUsed += info.Cost
@@ -1529,7 +1530,7 @@ local function connectRemotes()
 		if member and not member.left then
 			local ok, reason = useBooster(round, member, info.Id)
 			if not ok and reason then
-				Net.event("Announce"):FireClient(player, reason)
+				Net.event("Announce"):FireClient(player, table.unpack(reason))
 			end
 		end
 	end)
