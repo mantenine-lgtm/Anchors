@@ -30,15 +30,20 @@ function Fever.modeName(id: any): string
 	return mode
 end
 
--- 부품 하나가 이번 미션 뒤 피버에 들어갈 확률. success = 부품 주인이 이번 미션에 성공함
-function Fever.chance(success: boolean, mode: string?): number
+-- 부품 하나가 이번 미션 뒤 피버에 들어갈 확률. success = 부품 주인이 이번 미션에 성공함.
+-- scale = 이번 판 행성 규칙의 피버 확률 배율 (PlanetRules Fever, 안 주면 1). '보통'일 때만 곱하고 1 을 넘지 않음
+function Fever.chance(success: boolean, mode: string?, scale: number?): number
 	local m = Fever.mode(mode)
 	if m == "off" then
 		return 0
 	elseif m == "all" then
 		return 1
 	end
-	return if success then F.SuccessChance else F.FailChance
+	local chance = if success then F.SuccessChance else F.FailChance
+	if scale ~= nil and scale > 0 and scale ~= 1 then
+		chance = math.min(chance * scale, 1)
+	end
+	return chance
 end
 
 -- 꽂힌 부품 placed 개 중 fevered 개가 피버일 때 로켓 속도 배율 (1 = 피버 없음)
@@ -49,10 +54,10 @@ function Fever.multiplier(fevered: number, placed: number): number
 	return 1 + F.SpeedBonus * math.clamp(fevered / placed, 0, 1)
 end
 
--- 미션 팀 성공률이 늘 rate 일 때의 평균 속도 배율 (조립 화면 예상 거리용)
-function Fever.expected(rate: number, mode: string?): number
+-- 미션 팀 성공률이 늘 rate 일 때의 평균 속도 배율 (조립 화면 예상 거리용). scale = 행성 규칙의 피버 확률 배율 (Fever.chance)
+function Fever.expected(rate: number, mode: string?, scale: number?): number
 	local r = math.clamp(rate, 0, 1)
-	local share = r * Fever.chance(true, mode) + (1 - r) * Fever.chance(false, mode)
+	local share = r * Fever.chance(true, mode, scale) + (1 - r) * Fever.chance(false, mode, scale)
 	return 1 + F.SpeedBonus * share
 end
 

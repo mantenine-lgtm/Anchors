@@ -634,7 +634,8 @@ local function updateBanner(phase: string)
 		end
 	elseif phase == "Flight" then
 		-- 비행 거리는 아래 가운데 거리 판에 (Nick 11-29). 위쪽은 지금 스테이지와 다음 스테이지까지
-		local index, _, toNext = Route.progress(State.flight.km)
+		-- (탈출 지점 = 이번 판 행성 규칙의 폭발권 밖이 그 스테이지 안에 있으면 거기까지)
+		local index, _, toNext = Route.progress(State.flight.km, State.rules().EscapeKm)
 		bannerTitle.Text = Route.stage(index).Name
 		bannerTitle.TextColor3 = C.Text
 		bannerSub.Text = "다음 스테이지까지 " .. Fmt.km(toNext)

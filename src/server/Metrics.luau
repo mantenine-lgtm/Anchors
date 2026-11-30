@@ -21,6 +21,8 @@ export type RoundInfo = {
 	ticketsUsed: number,
 	thanks: number,
 	launch: string,
+	planet: string?, -- 발사 행성 이름 (행성마다 다른 규칙을 견줘 보기용)
+	rules: boolean?, -- 행성 규칙이 켜진 판인지 (디버그 '끄기'면 false)
 }
 
 local totals = {
@@ -49,7 +51,7 @@ function Metrics.endRound(info: RoundInfo)
 	totals.seconds += info.seconds
 	totals.bestKm = math.max(totals.bestKm, info.km)
 	print(string.format(
-		"[지표] %d판 | 거리 %s | %d초 | 사람 %d + 봇 %d | 미션 %d회, 팀 성공률 %s, 사람 성공률 %s | 티켓 사용 %d | 감사 %d | 발사 %s%s",
+		"[지표] %d판 | 거리 %s | %d초 | 사람 %d + 봇 %d | 미션 %d회, 팀 성공률 %s, 사람 성공률 %s | 티켓 사용 %d | 감사 %d | 발사 %s%s%s",
 		info.round,
 		Fmt.km(info.km),
 		math.floor(info.seconds + 0.5),
@@ -61,7 +63,8 @@ function Metrics.endRound(info: RoundInfo)
 		info.ticketsUsed,
 		info.thanks,
 		info.launch,
-		if info.escaped then " | 탈출 성공" else ""
+		if info.escaped then " | 탈출 성공" else "",
+		if info.planet then string.format(" | %s%s", info.planet, if info.rules == false then " (행성 규칙 끔)" else "") else ""
 	))
 end
 

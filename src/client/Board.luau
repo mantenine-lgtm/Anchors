@@ -178,7 +178,7 @@ function Board.update(dt: number)
 		subLabel.TextColor3 = C.Text
 	elseif phase == "Flight" then
 		local f = State.flight
-		local index = Route.stageIndex(f.km)
+		local index = Route.progress(f.km, State.rules().EscapeKm) -- 탈출하는 순간에도 탈출 지점에서 끝나는 스테이지
 		headLabel.Text = Route.stage(index).Name
 		mainLabel.Text = Fmt.km(f.km)
 		mainLabel.TextColor3 = if State.flag("Crisis") then C.Red else C.Cyan

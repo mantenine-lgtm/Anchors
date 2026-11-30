@@ -2,9 +2,12 @@
 -- 비행 계산. Roblox 기능을 쓰지 않는 순수 계산이라 서버·클라이언트 어디서나 같은 결과가 나옵니다.
 -- 식과 계산 순서는 기획서 '수치 밸런스' 탭의 시뮬레이터(v8)와 같습니다.
 -- 로켓도 충격파도 실제로 움직이지 않고, 숫자(거리·속도)만 계산합니다.
+-- 행성마다 다른 규칙(PlanetRules: 발사 속도·충격파 빠르기·탈출 지점)은 FlightSim.new·predict 에 rules 로 넘기고,
+-- 안 넘기면 기본 규칙(규칙이 없던 때와 같은 계산)입니다.
 
 local Boosters = require(script.Parent.Boosters)
 local Config = require(script.Parent.Config)
+local PlanetRules = require(script.Parent.PlanetRules)
 local TapMission = require(script.Parent.TapMission)
 
 local F = Config.Flight
@@ -49,6 +52,8 @@ export type Sim = {
 	resonanceUntil: number, -- 공명 코어가 끝나는 시각 (안 썼으면 -1)
 	resonanceMultiplier: number, -- 공명 코어가 켜져 있는 동안의 미션 가속 배율
 	fever: number, -- 부품 피버 속도 배율 (1 = 피버 없음). 미션 판정 때 서버가 정함 (Fever.luau)
+	waveScale: number, -- 충격파가 빨라지는 빠르기 배율 (행성 규칙 Wave, 1 = 기본)
+	routeEnd: number, -- 탈출 지점 = 폭발권 밖 (km, 행성 규칙 EscapeKm)
 }
 
 -- 파워 자릿수: 파워가 10배가 되면 1씩 늘어남
@@ -75,12 +80,15 @@ function FlightSim.computeStats(totals: Totals): Stats
 end
 
 -- captainBonus: 선장 발사 타이밍 보너스 (0, 0.05, 0.10)
-function FlightSim.new(totals: Totals, captainBonus: number): Sim
+-- rules: 이번 판 행성 규칙 (PlanetRules.get). 발사 속도만 Launch 배로(충격파 처음 속도는 그대로), 충격파가 빨라지는 빠르기는 Wave 배,
+-- 탈출 지점은 EscapeKm. 안 주면 기본 규칙
+function FlightSim.new(totals: Totals, captainBonus: number, rules: PlanetRules.Rules?): Sim
 	local stats = FlightSim.computeStats(totals)
+	local planet = rules or PlanetRules.default()
 	return {
 		stats = stats,
 		t = 0,
-		vb = stats.v0 * (1 + captainBonus),
+		vb = stats.v0 * planet.Launch * (1 + captainBonus),
 		boost = 0,
 		x = 0,
 		w = F.WaveStartRatio * stats.v0,
@@ -95,6 +103,8 @@ function FlightSim.new(totals: Totals, captainBonus: number): Sim
 		resonanceUntil = -1,
 		resonanceMultiplier = 1,
 		fever = 1,
+		waveScale = planet.Wave,
+		routeEnd = planet.EscapeKm,
 	}
 end
 
@@ -107,7 +117,8 @@ function FlightSim.rate(sim: Sim): number
 	local st = sim.stats
 	local t = sim.t
 	if t < sim.rescueUntil then
-		return F.WaveRate + F.WaveRateGrowth * t + sim.rescueExtra
+		-- 구원 연료: 충격파와 같은 비율로 가속 (행성 규칙으로 충격파가 빠르면 그만큼)
+		return (F.WaveRate + F.WaveRateGrowth * t) * sim.waveScale + sim.rescueExtra
 	end
 	if t < st.hot then
 		return F.HotRate
@@ -179,11 +190,11 @@ function FlightSim.step(sim: Sim, missionRate: number?, missionFactor: number?)
 	end
 	local v = sim.vb * (1 + sim.boost) * turboFactor(sim) * sim.fever
 	sim.x += v * dt
-	sim.w *= math.exp((F.WaveRate + F.WaveRateGrowth * sim.t) * dt)
+	sim.w *= math.exp((F.WaveRate + F.WaveRateGrowth * sim.t) * sim.waveScale * dt)
 	sim.s += sim.w * dt
 	sim.t += dt
-	if sim.x >= F.RouteEnd then
-		sim.x = F.RouteEnd
+	if sim.x >= sim.routeEnd then
+		sim.x = sim.routeEnd
 		sim.ended = true
 		sim.escaped = true
 	elseif sim.s >= sim.x and sim.t > F.WaveGraceTime then
@@ -230,10 +241,10 @@ function FlightSim.applyBooster(sim: Sim, id: string): boolean
 	elseif id == "Slingshot" then
 		sim.vb *= 1 + info.Value
 	elseif id == "Wormhole" then
-		-- 충격파는 그대로 두고 로켓만 앞으로. 루트 끝을 넘으면 탈출
+		-- 충격파는 그대로 두고 로켓만 앞으로. 탈출 지점(폭발권 밖)을 넘으면 탈출
 		sim.x += FlightSim.speed(sim) * info.Seconds
-		if sim.x >= F.RouteEnd then
-			sim.x = F.RouteEnd
+		if sim.x >= sim.routeEnd then
+			sim.x = sim.routeEnd
 			sim.ended = true
 			sim.escaped = true
 		end
@@ -257,15 +268,17 @@ end
 -- 미션 성공률이 계속 missionRate 라고 보고 처음부터 끝까지 계산. 거리(km)와 시간(초)을 돌려줌.
 -- fever 를 주면 첫 미션 판정부터 그 속도 배율로 봄 (부품 피버의 평균, Fever.expected). 안 주면 피버 없음.
 -- tapFactor 를 주면 연타 미션(TapMission.isTap(번호, tapMode))의 가속에 그 배율을 곱함 (TapMission.expected). 안 주면 연타 없음.
+-- rules 를 주면 그 행성 규칙으로 날림 (FlightSim.new). 안 주면 기본 규칙.
 function FlightSim.predict(
 	totals: Totals,
 	captainBonus: number,
 	missionRate: number,
 	fever: number?,
 	tapFactor: number?,
-	tapMode: string?
+	tapMode: string?,
+	rules: PlanetRules.Rules?
 ): (number, number)
-	local sim = FlightSim.new(totals, captainBonus)
+	local sim = FlightSim.new(totals, captainBonus, rules)
 	local nextMission = Config.Mission.FirstAt
 	local index = 0
 	while not sim.ended and sim.t < Config.Phase.FlightMax do

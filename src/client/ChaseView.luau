@@ -83,6 +83,10 @@ local flash: Frame
 local fireballs: { Fireball } = {}
 local debris: { Debris } = {}
 local wreck: Frame
+local stageTicks: { [number]: Frame } = {} -- 스테이지 번호 -> 그 스테이지 끝 눈금
+local chapterLabels: { [number]: TextLabel } = {} -- 챕터 번호 -> 이름 글자
+local chapterNeed: { [number]: number } = {} -- 챕터 이름이 들어가는 최소 폭(px)
+local trackEscape = -1 -- 눈금을 놓은 탈출 지점(km). 이번 판 행성 규칙으로 바뀌면 다시 놓음
 
 -- 판 진행 상태
 local shownGap = 0
@@ -96,9 +100,9 @@ local sawFlight = false -- 이번 판의 비행을 봤는지 (정산 중에 들�
 local shaking = false
 local random = Random.new()
 
--- 꼬리 x: 출발해서 온 거리(km)
+-- 꼬리 x: 출발해서 온 거리(km). 오른쪽 결승선 = 이번 판 탈출 지점 (행성 규칙 EscapeKm: 폭발권이 넓은 행성일수록 결승선이 멂)
 local function tailX(km: number): number
-	return startX + Route.logPosition(km) * (endX - startX)
+	return startX + Route.logPosition(km, State.rules().EscapeKm) * (endX - startX)
 end
 
 -- 충격파 도달 예상 시간(초) -> 꼬리와 면 사이 간격(px)
@@ -144,27 +148,20 @@ local function buildTrack(font: number)
 	for i = 1, Route.stageCount() - 1 do
 		local km = Route.stage(i).EndKm
 		local long = chapterEnd[km] == true
-		solid(shaker, "ChaseTick" .. i, C.Line, 1, {
+		stageTicks[i] = solid(shaker, "ChaseTick" .. i, C.Line, 1, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(tailX(km), midY),
 			Size = UDim2.fromOffset(lineWidth, if long then band * 0.8 else band * 0.22),
 			BackgroundTransparency = if long then 0.15 else 0.35,
 		})
 	end
-	-- 챕터 이름: 아래 줄, 자기 구간 가운데 (구간이 좁아 글자가 안 들어가면 생략). 충격파 면 위에도 보이게 그림
+	-- 챕터 이름: 아래 줄, 자기 구간 가운데 (구간이 좁아 글자가 안 들어가면 숨김). 충격파 면 위에도 보이게 그림
 	for i, chapter in ipairs(chapters) do
-		local x0 = tailX(if i == 1 then 0 else chapters[i - 1].EndKm)
-		local x1 = tailX(chapter.EndKm)
-		local need = (utf8.len(chapter.Name) or #chapter.Name) * font + 8
-		if x1 - x0 >= need then
-			Ui.label(shaker, "ChaseChapter" .. i, chapter.Name, font, {
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.fromOffset((x0 + x1) / 2, height - 2),
-				Size = UDim2.fromOffset(x1 - x0, strip),
-				TextColor3 = C.Dim,
-				ZIndex = 4,
-			})
-		end
+		chapterNeed[i] = (utf8.len(chapter.Name) or #chapter.Name) * font + 8
+		chapterLabels[i] = Ui.label(shaker, "ChaseChapter" .. i, chapter.Name, font, {
+			AnchorPoint = Vector2.new(0.5, 1),
+			TextColor3 = C.Dim,
+			ZIndex = 4,
+		})
 	end
 	-- 결승선과 이름 (위 줄 오른쪽 끝)
 	solid(shaker, "ChaseFinish", FINISH, 1, {
@@ -181,6 +178,26 @@ local function buildTrack(font: number)
 		TextColor3 = FINISH,
 		ZIndex = 1,
 	})
+end
+
+-- 스테이지 눈금·챕터 이름 자리: 결승선 = 이번 판 탈출 지점이라 행성 규칙(EscapeKm)이 바뀌면 다시 놓음.
+-- 탈출 지점 너머의 눈금은 숨김 (결승선이 끝)
+local function placeTrack()
+	local escape = State.rules().EscapeKm
+	trackEscape = escape
+	for i, mark in pairs(stageTicks) do
+		local km = Route.stage(i).EndKm
+		mark.Position = UDim2.fromOffset(tailX(km), midY)
+		mark.Visible = km < escape
+	end
+	local chapters = Config.Route.Chapters
+	for i, label in pairs(chapterLabels) do
+		local x0 = tailX(if i == 1 then 0 else chapters[i - 1].EndKm)
+		local x1 = tailX(chapters[i].EndKm)
+		label.Position = UDim2.fromOffset((x0 + x1) / 2, height - 2)
+		label.Size = UDim2.fromOffset(x1 - x0, strip)
+		label.Visible = x1 - x0 >= chapterNeed[i]
+	end
 end
 
 -- 고향 행성: 왼쪽 끝의 큰 원. 오른쪽 끝(행성 표면)이 출발점이고, 충격파가 여기서 퍼져 나옴.
@@ -400,6 +417,7 @@ function ChaseView.build(parent: GuiObject, w: number, h: number)
 	})
 	shaker = Ui.frame(frame, "ChaseShake", { Size = UDim2.fromScale(1, 1) })
 	buildTrack(font)
+	placeTrack()
 	buildPlanet()
 	buildWave()
 	buildRecord(font)
@@ -551,6 +569,9 @@ function ChaseView.update(dt: number)
 		return
 	end
 	local clock = os.clock()
+	if State.rules().EscapeKm ~= trackEscape then
+		placeTrack()
+	end
 	local phase = State.phase()
 	if phase ~= lastPhase then
 		lastPhase = phase
