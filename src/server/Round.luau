@@ -51,7 +51,8 @@ type Member = {
 	afk: boolean, -- 자리 비움으로 판정됨 (코인 절반)
 	left: boolean, -- 판 도중에 나감
 	lastResult: string,
-	bonus: number, -- 이번 판에 받은 미션 보너스 코인 합 (사람만, 정산 때 코인에 더함)
+	bonus: number, -- 이번 판에 받은 보너스 코인 합 (미션 보너스 + 부스터 보너스, 사람만, 정산 때 코인에 더함)
+	boostBonus: number, -- 그중 부스터 보너스 (누가 부스터를 쓸 때마다 탄 사람 모두가 받음, Scoring.boosterBonus)
 }
 
 local rng = Random.new()
@@ -187,6 +188,7 @@ local function resetFlightState()
 		state:SetAttribute(Boosters.byAttribute(info.Id), "")
 		state:SetAttribute(Boosters.untilAttribute(info.Id), -1)
 		state:SetAttribute(Boosters.extraAttribute(info.Id), 0)
+		state:SetAttribute(Boosters.bonusAttribute(info.Id), 0) -- 이 부스터로 탄 사람 모두가 받은 부스터 보너스 (안 썼으면 0)
 	end
 	state:SetAttribute("GoldenFromKm", -1) -- 황금 항로를 쓴 지점 (안 썼으면 -1)
 	state:SetAttribute("Escaped", false)
@@ -197,6 +199,7 @@ local function resetFlightState()
 	state:SetAttribute("TapId", 0) -- 지금 진행 중인 연타 미션 번호 (없으면 0)
 	state:SetAttribute("TapTotal", 0) -- 그 연타 미션의 로켓 전체 연타 합계 (ShowInterval 초마다)
 	state:SetAttribute("MissionBonus", 0) -- 이번 비행의 미션 1번 성공 보너스 코인 (비행이 시작할 때 정함)
+	state:SetAttribute("BoosterBonus", 0) -- 이번 비행의 부스터 1개 보너스 코인 (탄 사람 한 명마다, 비행이 시작할 때 정함)
 end
 
 local function showOptions()
@@ -298,6 +301,7 @@ local function newMember(id: string, name: string, player: Player?, botIndex: nu
 		left = false,
 		lastResult = "none",
 		bonus = 0,
+		boostBonus = 0,
 	}
 end
 
@@ -479,6 +483,7 @@ local function runBuild(joined: { Player }): any
 		goldenFromKm = nil, -- 황금 항로를 쓴 지점 (km)
 		missionCount = 0,
 		missionBonus = 0, -- 미션 1번 성공에 받는 코인 (비행이 시작할 때 예상 거리로 정함, Scoring.missionBonus)
+		boosterBonus = 0, -- 부스터 1개를 쓸 때마다 탄 사람 모두가 받는 코인 (비행이 시작할 때 예상 거리로 정함, Scoring.boosterBonus)
 		expectedTap = 1, -- 연타 미션 평균 배율 (refreshAssembly). 디버그 빨리 감기 때 건너뛴 연타 미션에 씀
 		planetId = "", -- 이번 판 발사 행성 Id (lockRules)
 		rulesId = "", -- 이번 판 규칙을 정한 행성 Id (lockRules. 규칙 '끄기'면 빈 글자)
@@ -887,6 +892,9 @@ local function runFlight(round: any)
 	-- 미션 보너스: 이번 판 예상 코인으로 한 번 정해서 이 비행의 미션은 모두 같은 값 (Config.Rewards.MissionBonusShare, 행성 코인 배율 포함)
 	round.missionBonus = Scoring.missionBonus(round.expectedKm, round.rules.Coins)
 	state:SetAttribute("MissionBonus", round.missionBonus)
+	-- 부스터 보너스 (Nick 11-30 "부스터 1개당 4~5배 보상"): 이번 판 예상 코인 × BoosterBonusShare 로 한 번 정해서 이 비행의 부스터는 모두 같은 값
+	round.boosterBonus = Scoring.boosterBonus(round.expectedKm, round.rules.Coins)
+	state:SetAttribute("BoosterBonus", round.boosterBonus)
 	state:SetAttribute("HotTime", sim.stats.hot)
 	state:SetAttribute("FuelTime", sim.stats.fuel)
 	state:SetAttribute("SailTime", sim.stats.sail)
@@ -1090,6 +1098,15 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 	table.insert(round.items, item)
 	round.used[boosterId] = item
 	round.lastItem = item
+	-- 부스터 보너스 (Nick 11-30 "부스터 1개당 4~5배 보상"): 쓴 사람만이 아니라 탄 사람 모두(봇 빼고)가 받음. 정산 코인에 더하고,
+	-- 화면은 Bonus_<Id> 를 보고 그 부스터 색 코인으로 크게 터뜨려 '이번 비행' 칸에 넣음 (CoinFx)
+	for _, other: Member in ipairs(round.crew) do
+		if not other.isBot and not other.left then
+			other.bonus += round.boosterBonus
+			other.boostBonus += round.boosterBonus
+		end
+	end
+	state:SetAttribute(Boosters.bonusAttribute(boosterId), round.boosterBonus)
 	state:SetAttribute("ItemUsed", true)
 	state:SetAttribute(Boosters.usedAttribute(boosterId), true)
 	state:SetAttribute(Boosters.byAttribute(boosterId), member.name)
@@ -1105,6 +1122,7 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 		seat = member.seat,
 		isBot = member.isBot,
 		thanksSeconds = Config.Rescue.ThanksWindow,
+		bonus = round.boosterBonus, -- 탄 사람 한 명마다 받은 부스터 보너스 코인
 	})
 
 	-- 봇도 하트를 보냄 (연출용, 지표에는 세지 않음). 다음 부스터가 쓰이면 그쪽으로 넘어감
@@ -1276,7 +1294,9 @@ local function runResults(round: any)
 		if member and not member.left then
 			local coins = Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus, coinScale)
 			local goldenCoins = coins - Scoring.coins(distance, member.afk, nil, nil, member.bonus, coinScale)
-			local bonusCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, nil, coinScale)
+			-- member.bonus = 미션 보너스 + 부스터 보너스. 정산 줄에 따로 적도록 하나씩 뺀 코인과의 차이로 나눔
+			local bonusCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.boostBonus, coinScale)
+			local boosterCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus - member.boostBonus, coinScale)
 			local tickets = awardTickets[member.id] or 0
 			local newBest = distance > getNumber(player, "BestKm")
 			if newBest then
@@ -1291,6 +1311,7 @@ local function runResults(round: any)
 				coins = coins,
 				goldenCoins = goldenCoins, -- 코인 중 황금 항로로 더 받은 몫
 				bonusCoins = bonusCoins, -- 코인 중 미션 보너스 (미션에 성공할 때마다 받은 몫)
+				boosterCoins = boosterCoins, -- 코인 중 부스터 보너스 (누가 부스터를 쓸 때마다 탄 사람 모두가 받은 몫)
 				wallet = getNumber(player, "Coins"), -- 정산 코인을 더한 보유 코인 (화면의 보유 코인이 두 번 세지 않게)
 				tickets = tickets,
 				contributionKm = contributions[member.id] or 0,

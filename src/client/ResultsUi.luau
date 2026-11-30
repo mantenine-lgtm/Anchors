@@ -686,6 +686,10 @@ local function build(data: any): View
 		end
 		local reward = Lang.f("코인 +%s", Fmt.comma(me.coins))
 		local parts = {}
+		-- 부스터 보너스 (Nick 11-30): 가장 큰 몫이라 맨 앞 (줄이 길어 끝이 줄어도 보이게)
+		if type(me.boosterCoins) == "number" and me.boosterCoins > 0 then
+			table.insert(parts, Lang.f("부스터 +%s", Fmt.comma(me.boosterCoins)))
+		end
 		if type(me.goldenCoins) == "number" and me.goldenCoins > 0 then
 			table.insert(parts, Lang.f("황금 항로 +%s", Fmt.comma(me.goldenCoins)))
 		end

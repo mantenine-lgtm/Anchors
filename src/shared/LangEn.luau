@@ -239,6 +239,7 @@ return {
 	["코인 +%s"] = "Coins +%s",
 	["황금 항로 +%s"] = "Golden Route +%s",
 	["미션 보너스 +%s"] = "Mission bonus +%s",
+	["부스터 +%s"] = "Boosters +%s",
 	[" · 티켓 +%d"] = " · Tickets +%d",
 	[" (자리 비움: 코인 절반)"] = " (AFK: half coins)",
 	["보상"] = "Reward",
