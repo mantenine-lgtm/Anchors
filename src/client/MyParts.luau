@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Catalog = require(Shared:WaitForChild("Catalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Leveling = require(Shared:WaitForChild("Leveling"))
 local Net = require(Shared:WaitForChild("Net"))
 
@@ -236,8 +237,8 @@ local function showText(column: Column)
 	column.level.TextColor3 = if max or capped then C.Yellow else C.Text
 	local need = Leveling.need(column.lv, column.rarity)
 	column.exp.Text = if max
-		then "만렙"
-		elseif capped then "한도! 돌파하면 더 올라감"
+		then Lang.t("만렙")
+		elseif capped then Lang.t("한도! 돌파하면 더 올라감")
 		else Fmt.comma(math.floor(column.expValue)) .. " / " .. Fmt.comma(need)
 	column.exp.TextColor3 = if capped then C.Yellow else C.Dim
 	local info = nil
@@ -246,14 +247,14 @@ local function showText(column: Column)
 			info = partType
 		end
 	end
-	column.title.Text = (if info then info.Name else column.typeId) .. " ★" .. tostring(column.star)
+	column.title.Text = (if info then Lang.t(info.Name) else column.typeId) .. " ★" .. tostring(column.star)
 	local rarity = math.clamp(math.floor(column.rarity), 1, #Config.Parts.RarityNames)
 	local variant = Catalog.get(column.look)
 	if variant == nil or variant.Rarity ~= rarity then
 		variant = Catalog.ofRarity(column.typeId, rarity)[1]
 	end
 	-- 부품 이름만 (레어도는 글자 색으로): 칸이 좁아서 레어도 글자까지 넣으면 잘림
-	column.variant.Text = if variant then variant.Name else Config.Parts.RarityNames[rarity]
+	column.variant.Text = Lang.t(if variant then variant.Name else Config.Parts.RarityNames[rarity])
 	column.variant.TextColor3 = Catalog.rarityText(rarity)
 	tint(column)
 end
@@ -325,14 +326,20 @@ local function build(board: BasePart)
 		BackgroundTransparency = 0,
 	})
 	Ui.stroke(back, MINE, 6, 0)
-	Ui.label(back, "Head", "내 부품 · " .. player.DisplayName, 36, {
+	local head = Ui.label(back, "Head", Lang.f("내 부품 · %s", player.DisplayName), 36, {
 		Position = UDim2.new(0, PAD + 6, 0, 6),
 		Size = UDim2.new(0.6, 0, 0, 46),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = MINE,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
-	Ui.label(back, "Hint", string.format("비행 1초마다 경험치 +%s", Fmt.comma(Config.Progress.ExpPerSecond)), 26, {
+	Lang.onChanged(function() -- 이름·숫자가 든 글자라 언어가 바뀌면 직접 다시 씀
+		head.Text = Lang.f("내 부품 · %s", player.DisplayName)
+		for _, column in ipairs(columns) do
+			showText(column)
+		end
+	end)
+	Ui.label(back, "Hint", Lang.f("비행 1초마다 경험치 +%s", Fmt.comma(Config.Progress.ExpPerSecond)), 26, {
 		Position = UDim2.new(0.4, 0, 0, 6),
 		Size = UDim2.new(0.6, -(PAD + 6), 0, 46),
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -353,11 +360,13 @@ local function build(board: BasePart)
 		})
 		Ui.corner(frame, 12)
 		local stroke = Ui.stroke(frame, color, 2, 0.3)
-		local title = Ui.label(frame, "PartName", info.Name, 26, {
+		local title = Ui.label(frame, "PartName", Lang.t(info.Name), 26, {
 			Position = UDim2.fromScale(0, 0.02),
 			Size = UDim2.fromScale(1, 0.16),
 			TextColor3 = C.Text,
+			TextScaled = true, -- 영어 이름("Solar Sail ★3")처럼 길면 칸 안에 들게 줄임. 들어가면 26 그대로
 		})
+		Ui.make("UITextSizeConstraint", { MaxTextSize = 26, Parent = title })
 		local variant = Ui.label(frame, "Variant", "", 20, {
 			Position = UDim2.new(0, 6, 0.18, 0),
 			Size = UDim2.new(1, -12, 0.13, 0),
@@ -396,7 +405,7 @@ local function build(board: BasePart)
 			ZIndex = 3,
 		})
 		-- 피버 딱지: 칸 위 테두리에 걸친 금빛 띠
-		local badge = Ui.label(frame, "FeverBadge", "피버!", 26, {
+		local badge = Ui.label(frame, "FeverBadge", Lang.t("피버!"), 26, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0.5, 0, 0, 6),
 			Size = UDim2.fromOffset(96, 32),

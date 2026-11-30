@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Catalog = require(Shared:WaitForChild("Catalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local State = require(script.Parent:WaitForChild("State"))
@@ -126,7 +127,7 @@ end
 local function nameOf(seat: number): string
 	local folder = bound
 	local name = folder and folder:GetAttribute("Name" .. tostring(seat))
-	return if type(name) == "string" then name else "다른 승무원"
+	return if type(name) == "string" then Lang.name(name) else Lang.t("다른 승무원")
 end
 
 local function gridNumber(name: string, default: number): number
@@ -236,8 +237,8 @@ local function paint(cell: Cell, look: string, value: number, rarity: number, le
 		stroke.Transparency = 0
 		ink = inkOn(color, if mine then 0 else TAKEN_FADE)
 		mainText = levelText(level)
-		subText = Config.Parts.RarityNames[math.clamp(math.floor(rarity), 1, #Config.Parts.RarityNames)]
-		whoText = if mine then "나" else nameOf(value)
+		subText = Lang.t(Config.Parts.RarityNames[math.clamp(math.floor(rarity), 1, #Config.Parts.RarityNames)])
+		whoText = if mine then Lang.t("나") else nameOf(value)
 		if before == "open" or before == "pending" then
 			-- 장착 연출: 꽂히는 순간 잠깐 밝게
 			button.BackgroundColor3 = C.White
@@ -333,7 +334,7 @@ local function makeCards(size: number)
 		Ui.corner(frame, 10)
 		-- 내 부품을 아직 안 꽂은 종류는 카드 테두리를 밝게 (어디에 꽂을지 보이게. 종류와 상관없이 같은 색)
 		local stroke = Ui.stroke(frame, TODO_COLOR, 2, 0)
-		Ui.label(frame, "Title", string.format('%s  <font size="13" color="#A8B0C4">%s</font>', info.Name, TYPE_DESC[info.Id] or ""), 17, {
+		Ui.label(frame, "Title", string.format('%s  <font size="13" color="#A8B0C4">%s</font>', Lang.t(info.Name), Lang.t(TYPE_DESC[info.Id] or "")), 17, {
 			Position = UDim2.fromOffset(CARD_PAD + 4, 1),
 			Size = UDim2.new(1, -(CARD_PAD + 4 + 74), 0, CARD_TITLE - 2),
 			RichText = true,
@@ -424,16 +425,16 @@ local function refresh()
 			if waiting then
 				if myCell == waiting.cell then
 					pending[info.Id] = nil
-					say(info.Name .. " 꽂음!", C.Green, 2)
+					say(Lang.f("%s 꽂음!", info.Name), C.Green, 2)
 					State.emit("Sound", "PartPlace")
 					placedNow = true
 				elseif attrs["C" .. tostring(waiting.cell)] ~= 0 then
 					pending[info.Id] = nil
-					say("다른 승무원이 먼저 꽂았습니다. 다른 빈 칸(+)을 누르세요", C.Orange)
+					say(Lang.t("다른 승무원이 먼저 꽂았습니다. 다른 빈 칸(+)을 누르세요"), C.Orange)
 					State.emit("Sound", "Wrong")
 				elseif os.clock() - waiting.at > PENDING_TIMEOUT then
 					pending[info.Id] = nil
-					say("꽂지 못했습니다. 다시 눌러 보세요", C.Orange)
+					say(Lang.t("꽂지 못했습니다. 다시 눌러 보세요"), C.Orange)
 				end
 			end
 			if myCell then
@@ -449,14 +450,14 @@ local function refresh()
 	-- 방금 다 꽂음 (직접 또는 자동 꽂기): 바로 알림
 	local total = #Config.Parts.Types
 	if myCount >= total and prevCount < total then
-		say("모두 꽂았습니다! 다른 빈 칸을 누르면 옮길 수 있어요", C.Green, 3)
+		say(Lang.t("모두 꽂았습니다! 다른 빈 칸을 누르면 옮길 수 있어요"), C.Green, 3)
 		if not placedNow then
 			State.emit("Sound", "PartPlace")
 		end
 	end
 	prevCount = myCount
 	gaugeFill.Size = UDim2.fromScale(if openAll > 0 then placedAll / openAll else 0, 1)
-	expectLabel.Text = string.format("로켓 조립 %d/%d · 예상 거리 %s", placedAll, openAll, Fmt.km(State.number("ExpectedKm")))
+	expectLabel.Text = Lang.f("로켓 조립 %d/%d · 예상 거리 %s", placedAll, openAll, Fmt.km(State.number("ExpectedKm")))
 end
 
 function onCellClick(typeId: string, index: number)
@@ -467,15 +468,15 @@ function onCellClick(typeId: string, index: number)
 	local typeFolder = folder:FindFirstChild(typeId)
 	local value = typeFolder and typeFolder:GetAttribute("C" .. tostring(index))
 	if type(value) ~= "number" then
-		say("닫힌 칸입니다. 테두리가 있는 빈 칸(+)에 꽂으세요", C.Orange)
+		say(Lang.t("닫힌 칸입니다. 테두리가 있는 빈 칸(+)에 꽂으세요"), C.Orange)
 		State.emit("Sound", "Wrong")
 		return
 	end
 	if value ~= 0 then
 		if value == State.myNumber("Seat") then
-			say("이미 내 부품이 꽂힌 칸입니다", C.Dim)
+			say(Lang.t("이미 내 부품이 꽂힌 칸입니다"), C.Dim)
 		else
-			say(nameOf(value) .. " 님이 꽂은 칸입니다. 다른 빈 칸(+)을 누르세요", C.Orange)
+			say(Lang.f("%s 님이 꽂은 칸입니다. 다른 빈 칸(+)을 누르세요", nameOf(value)), C.Orange)
 			State.emit("Sound", "Wrong")
 		end
 		return
@@ -534,7 +535,7 @@ local function buildPanel()
 	})
 	Ui.stroke(panel, C.Line, 2, 0)
 
-	Ui.label(panel, "Title", "부품 조립", 24, {
+	Ui.label(panel, "Title", Lang.t("부품 조립"), 24, {
 		Position = UDim2.fromOffset(16, 6),
 		Size = UDim2.fromOffset(120, 30),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -552,14 +553,14 @@ local function buildPanel()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
-	closeButton = Ui.button(panel, "BuildClose", "닫기 (B)", 18, C.PanelLight, {
+	closeButton = Ui.button(panel, "BuildClose", Lang.t("닫기 (B)"), 18, C.PanelLight, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -10, 0, 6),
 		Size = UDim2.fromOffset(130, 44),
 		Modal = true, -- 이 버튼이 보이는 동안은 마우스가 풀려 있음
 	})
 	Ui.stroke(closeButton, C.Line, 2, 0)
-	autoButton = Ui.button(panel, "AutoPlace", "남은 부품 자동으로 꽂기", 17, C.Purple, {
+	autoButton = Ui.button(panel, "AutoPlace", Lang.t("남은 부품 자동으로 꽂기"), 17, C.Purple, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -150, 0, 6),
 		Size = UDim2.fromOffset(240, 44),
@@ -611,7 +612,7 @@ local function buildPanel()
 	autoButton.Activated:Connect(function()
 		if State.phase() == "Build" and State.role() == "Crew" then
 			State.emit("Sound", "Press")
-			say("남은 부품을 빈 칸에 꽂는 중...", C.Dim, 1.5)
+			say(Lang.t("남은 부품을 빈 칸에 꽂는 중..."), C.Dim, 1.5)
 			Net.event("AutoPlace"):FireServer()
 		end
 	end)
@@ -637,9 +638,9 @@ function BuildUi.init()
 		end
 	end)
 	-- 서버의 한 줄 안내(장착 알림, 자동 장착, 디버그 답)는 조립 화면이 가리므로 화면 안 안내 줄에도 띄움
-	State.on("Announce", function(text: any)
+	State.on("Announce", function(text: any, ...: any)
 		if type(text) == "string" and panel.Visible then
-			say(text, C.Yellow, 4)
+			say(Lang.msg(text, ...), C.Yellow, 4) -- 서버는 한국어 틀 + 값: 내 언어로
 		end
 	end)
 end
@@ -665,19 +666,19 @@ function BuildUi.update(_dt: number)
 	local clock = os.clock()
 
 	-- 내 진행과 안내
-	mineLabel.Text = string.format("내 부품 %d/%d", myCount, total)
+	mineLabel.Text = Lang.f("내 부품 %d/%d", myCount, total)
 	mineLabel.TextColor3 = if myCount >= total then C.Green else C.Yellow
 	autoButton.Visible = myCount < total
 	if clock > statusUntil then
 		if myCount >= total then
-			statusLabel.Text = "모두 꽂았습니다! 다른 빈 칸을 누르면 옮길 수 있어요"
+			statusLabel.Text = Lang.t("모두 꽂았습니다! 다른 빈 칸을 누르면 옮길 수 있어요")
 			statusLabel.TextColor3 = C.Green
 		else
-			statusLabel.Text = "테두리가 빛나는 그리드의 빈 칸(+)을 눌러 종류마다 1개씩 꽂으세요"
+			statusLabel.Text = Lang.t("테두리가 빛나는 그리드의 빈 칸(+)을 눌러 종류마다 1개씩 꽂으세요")
 			statusLabel.TextColor3 = C.Dim
 		end
 	end
-	openButton.Text = string.format("부품 조립 열기 (B) · 내 부품 %d/%d", myCount, total)
+	openButton.Text = Lang.f("부품 조립 열기 (B) · 내 부품 %d/%d", myCount, total)
 	openButton.TextColor3 = if myCount >= total then C.Text else C.Yellow
 
 	-- 예상 거리가 오르면 잠깐 노랗게 (기획서 '장착 연출': 꽂으면 예상 거리 게이지가 km로 오름)
@@ -699,15 +700,15 @@ function BuildUi.update(_dt: number)
 				warned = true
 				State.emit("Sound", "LaunchAlert")
 			end
-			noticeLabel.Text = string.format("곧 발사 카운트다운! 선장님, 발사 버튼 준비 (%d초)", math.ceil(left))
+			noticeLabel.Text = Lang.f("곧 발사 카운트다운! 선장님, 발사 버튼 준비 (%d초)", math.ceil(left))
 			noticeLabel.TextColor3 = if math.floor(clock * 4) % 2 == 0 then C.Orange else C.Yellow
 		else
-			noticeLabel.Text = "당신이 선장! 조립이 끝나면 카운트다운 0초에 발사 버튼"
+			noticeLabel.Text = Lang.t("당신이 선장! 조립이 끝나면 카운트다운 0초에 발사 버튼")
 			noticeLabel.TextColor3 = C.Yellow
 		end
 	else
 		local captain = State.text("CaptainName")
-		noticeLabel.Text = if captain ~= "" then string.format("선장 %s · 조립이 끝나면 선장이 발사합니다", captain) else "조립이 끝나면 자동으로 발사됩니다"
+		noticeLabel.Text = if captain ~= "" then Lang.f("선장 %s · 조립이 끝나면 선장이 발사합니다", captain) else Lang.t("조립이 끝나면 자동으로 발사됩니다")
 		noticeLabel.TextColor3 = C.Dim
 	end
 end

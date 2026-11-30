@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Planets = require(Shared:WaitForChild("Planets"))
 local Route = require(Shared:WaitForChild("Route"))
 
@@ -156,8 +157,11 @@ local function buildTrack(font: number)
 	end
 	-- 챕터 이름: 아래 줄, 자기 구간 가운데 (구간이 좁아 글자가 안 들어가면 숨김). 충격파 면 위에도 보이게 그림
 	for i, chapter in ipairs(chapters) do
-		chapterNeed[i] = (utf8.len(chapter.Name) or #chapter.Name) * font + 8
-		chapterLabels[i] = Ui.label(shaker, "ChaseChapter" .. i, chapter.Name, font, {
+		local name = Lang.t(chapter.Name)
+		-- 들어가는 폭: 한글은 글자 크기만큼, 영어(로마자)는 그 0.6배쯤
+		local chars = utf8.len(name) or #name
+		chapterNeed[i] = (if Lang.Code == "ko" then chars else chars * 0.6) * font + 8
+		chapterLabels[i] = Ui.label(shaker, "ChaseChapter" .. i, name, font, {
 			AnchorPoint = Vector2.new(0.5, 1),
 			TextColor3 = C.Dim,
 			ZIndex = 4,
@@ -170,7 +174,7 @@ local function buildTrack(font: number)
 		Size = UDim2.fromOffset(math.max(3, math.floor(L * 0.04)), band + strip * 0.5),
 		BackgroundTransparency = 0.1,
 	})
-	Ui.label(shaker, "ChaseFinishName", Config.Route.EscapeName, font, {
+	Ui.label(shaker, "ChaseFinishName", Lang.t(Config.Route.EscapeName), font, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromOffset(width - 4, 0),
 		Size = UDim2.fromOffset(width * 0.3, strip),
@@ -640,7 +644,7 @@ function ChaseView.update(dt: number)
 		local x = tailX(best)
 		recordLine.Position = UDim2.fromOffset(x, strip)
 		recordLabel.Position = UDim2.fromOffset(x, 0)
-		recordLabel.Text = if km > best then "신기록!" else "최고 기록"
+		recordLabel.Text = if km > best then Lang.t("신기록!") else Lang.t("최고 기록")
 	end
 end
 

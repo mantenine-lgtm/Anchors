@@ -28,6 +28,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Boosters = require(Shared:WaitForChild("Boosters"))
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Scoring = require(Shared:WaitForChild("Scoring"))
 
 local BoosterMenu = require(script.Parent:WaitForChild("BoosterMenu"))
@@ -257,10 +258,10 @@ end
 -- 무더기 이름 ('+N 이름'): 부스터 이름 또는 '미션 보너스'
 local function nameOf(id: string): string
 	if id == MISSION then
-		return MISSION_NAME
+		return Lang.t(MISSION_NAME)
 	end
 	local info = Boosters.get(id)
-	return if info then info.Name else "부스터"
+	return Lang.t(if info then info.Name else "부스터")
 end
 
 -- 무더기 색: 부스터 색 또는 미션 보너스 초록
@@ -1342,7 +1343,7 @@ function CoinFx.init()
 	counterScale = Ui.make("UIScale", { Parent = counter })
 	local icon = makeCoin(counter, "CoinIcon", ICON, nil, nil)
 	icon.Position = UDim2.fromOffset(ICON_X + ICON / 2, CoinFx.Height / 2)
-	Ui.label(counter, "CoinCaption", "보유 코인", CAPTION_SIZE, {
+	Ui.label(counter, "CoinCaption", Lang.t("보유 코인"), CAPTION_SIZE, {
 		Position = UDim2.fromOffset(TEXT_X, 3),
 		Size = UDim2.fromOffset(TEXT_WIDTH, 13),
 		Font = Ui.FontLight,
@@ -1370,7 +1371,7 @@ function CoinFx.init()
 	flightScale = Ui.make("UIScale", { Parent = flightPill })
 	local flightIcon = makeCoin(flightPill, "CoinFlightIcon", ICON, nil, nil)
 	flightIcon.Position = UDim2.fromOffset(ICON_X + ICON / 2, CoinFx.Height / 2)
-	Ui.label(flightPill, "CoinFlightCaption", "이번 비행", CAPTION_SIZE, {
+	Ui.label(flightPill, "CoinFlightCaption", Lang.t("이번 비행"), CAPTION_SIZE, {
 		Position = UDim2.fromOffset(TEXT_X, 3),
 		Size = UDim2.fromOffset(TEXT_WIDTH, 13),
 		Font = Ui.FontLight,

@@ -13,6 +13,7 @@ local Boosters = require(Shared:WaitForChild("Boosters"))
 local Config = require(Shared:WaitForChild("Config"))
 local FlightSim = require(Shared:WaitForChild("FlightSim"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Net = require(Shared:WaitForChild("Net"))
 local Route = require(Shared:WaitForChild("Route"))
 
@@ -209,7 +210,7 @@ local function buildWallet()
 end
 
 local function buildJoin()
-	joinButton = Ui.button(root, "JoinButton", "탑승", 40, C.Green, {
+	joinButton = Ui.button(root, "JoinButton", Lang.t("탑승"), 40, C.Green, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -44),
 		Size = UDim2.fromOffset(320, 92),
@@ -249,7 +250,7 @@ local function buildFlightPanels()
 		Size = UDim2.fromOffset(204, 232),
 		Visible = false,
 	})
-	speedLabel = statLine(leftPanel, "Speed", 8, "속도")
+	speedLabel = statLine(leftPanel, "Speed", 8, Lang.t("속도"))
 	speedTitle = leftPanel:FindFirstChild("SpeedTitle") :: TextLabel?
 	fuelName = Ui.label(leftPanel, "FuelName", "", 16, {
 		Position = UDim2.fromOffset(14, 66),
@@ -262,8 +263,8 @@ local function buildFlightPanels()
 		Size = UDim2.new(1, -28, 0, 16),
 	})
 	fuelFill = fill
-	comboLabel = statLine(leftPanel, "Combo", 116, "콤보")
-	rateLabel = statLine(leftPanel, "Rate", 170, "지난 미션 팀 성공률")
+	comboLabel = statLine(leftPanel, "Combo", 116, Lang.t("콤보"))
+	rateLabel = statLine(leftPanel, "Rate", 170, Lang.t("지난 미션 팀 성공률"))
 
 	-- 오른쪽 판은 최고 기록만 (충격파와의 거리는 아래 가운데 거리 판으로 옮김, Nick 11-29)
 	rightPanel = Ui.panel(root, "FlightRight", {
@@ -272,7 +273,7 @@ local function buildFlightPanels()
 		Size = UDim2.fromOffset(236, 92),
 		Visible = false,
 	})
-	recordLabel = statLine(rightPanel, "Record", 8, "이 서버 최고 기록")
+	recordLabel = statLine(rightPanel, "Record", 8, Lang.t("이 서버 최고 기록"))
 	recordSub = Ui.label(rightPanel, "RecordSub", "", 18, {
 		Position = UDim2.fromOffset(14, 58),
 		Size = UDim2.new(1, -28, 0, 24),
@@ -281,7 +282,7 @@ local function buildFlightPanels()
 	})
 
 	-- 관전 안내는 방향 버튼이 없는 왼쪽 아래 자리에
-	ghostNote = Ui.label(root, "GhostNote", "이번 비행은 관전 중입니다. 다음 판에 탑승하세요.", 22, {
+	ghostNote = Ui.label(root, "GhostNote", Lang.t("이번 비행은 관전 중입니다. 다음 판에 탑승하세요."), 22, {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 24, 1, -24),
 		-- 가운데 아래의 미션 판·거리 판(왼쪽 끝 340)에 가리지 않게 좁게 두 줄로
@@ -327,9 +328,9 @@ local function buildDistanceBar()
 		})
 		return titleLabel, value
 	end
-	local _, km = half("FlightKm", 0, "비행 거리")
+	local _, km = half("FlightKm", 0, Lang.t("비행 거리"))
 	flightKmLabel = km
-	waveTitle, waveKmLabel = half("WaveKm", 0.5, "충격파와의 거리")
+	waveTitle, waveKmLabel = half("WaveKm", 0.5, Lang.t("충격파와의 거리"))
 end
 
 local function buildCrisis()
@@ -365,7 +366,7 @@ local function buildItem()
 		Visible = false,
 	})
 	-- 감사 버튼은 미션 판 바로 위에 뜸
-	thanksButton = Ui.button(root, "ThanksButton", "고마워요!", 30, C.Pink, {
+	thanksButton = Ui.button(root, "ThanksButton", Lang.t("고마워요!"), 30, C.Pink, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -THANKS_BUTTON_BOTTOM),
 		Size = UDim2.fromOffset(320, THANKS_BUTTON_HEIGHT),
@@ -445,7 +446,7 @@ local function buildLaunch()
 		BackgroundTransparency = 0,
 	})
 	Ui.corner(launchMarker, 4)
-	launchButton = Ui.button(launchPanel, "LaunchButton", "발사!", 44, C.Red, {
+	launchButton = Ui.button(launchPanel, "LaunchButton", Lang.t("발사!"), 44, C.Red, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 1),
 		Size = UDim2.fromOffset(320, 104),
@@ -515,15 +516,15 @@ end
 local function onLaunched(info: any)
 	local quality = info.quality
 	if quality == "perfect" then
-		toast(string.format("완벽한 발사! 초반 속도 +%d%%", math.floor(info.bonus * 100 + 0.5)), 4)
+		toast(Lang.f("완벽한 발사! 초반 속도 +%d%%", math.floor(info.bonus * 100 + 0.5)), 4)
 	elseif quality == "good" then
-		toast(string.format("좋은 발사! 초반 속도 +%d%%", math.floor(info.bonus * 100 + 0.5)), 4)
+		toast(Lang.f("좋은 발사! 초반 속도 +%d%%", math.floor(info.bonus * 100 + 0.5)), 4)
 	elseif quality == "early" then
-		toast("발사! 조금 빨랐습니다", 3)
+		toast(Lang.t("발사! 조금 빨랐습니다"), 3)
 	elseif quality == "late" then
-		toast("발사! 조금 늦었습니다", 3)
+		toast(Lang.t("발사! 조금 늦었습니다"), 3)
 	else
-		toast("자동 발사!", 3)
+		toast(Lang.t("자동 발사!"), 3)
 	end
 	flash(C.White, 0.7, 0.8)
 end
@@ -534,13 +535,13 @@ local function onItemUsed(info: any)
 	end
 	local booster = Boosters.get(info.item)
 	local itemName = if booster then booster.Name else "부스터"
-	itemBanner.Text = string.format("%s 님이 %s 썼습니다!", tostring(info.name), Fmt.josa(itemName, "을", "를"))
+	itemBanner.Text = Lang.f("%s 님이 %s 썼습니다!", tostring(info.name), Fmt.josa(itemName, "을", "를"))
 	itemBanner.Visible = true
 	itemBannerUntil = os.clock() + info.thanksSeconds + 1
 	thanksCount.Text = ""
 	thanksCount.Visible = true
 	if booster then
-		toast(string.format("%s: %s", booster.Name, booster.Desc), 4)
+		toast(string.format("%s: %s", Lang.t(booster.Name), Lang.t(booster.Desc)), 4)
 	end
 	if info.item == "Wormhole" then
 		-- 웜홀만의 워프 연출: 길고 밝게
@@ -555,25 +556,25 @@ local function onItemUsed(info: any)
 end
 
 local function onThanksFx(info: any)
-	thanksCount.Text = string.format("감사 %d", info.count)
+	thanksCount.Text = Lang.f("감사 %d", info.count)
 	flyHeart(info.fromSeat, info.toSeat)
 end
 
 local function onFlightEnd(info: any)
 	endLabel.Position = UDim2.fromScale(0.5, 0.4)
 	if info.escaped then
-		endLabel.Text = "폭발권 밖으로 탈출했습니다!"
+		endLabel.Text = Lang.t("폭발권 밖으로 탈출했습니다!")
 		endLabel.TextColor3 = C.Yellow
 		flash(C.White, 0.8, 1.2)
 	elseif State.aboard() then
 		-- 엔딩: 바깥 시점으로 바뀌는 순간은 짧게만 번쩍임 (터지는 순간에 크게 번쩍임: EndingBlast).
 		-- 글자는 위쪽(위쪽 제목 아래)에 띄워 가운데에서 터지는 로켓을 가리지 않게
-		endLabel.Text = "충격파에 따라잡혔습니다"
+		endLabel.Text = Lang.t("충격파에 따라잡혔습니다")
 		endLabel.TextColor3 = C.Red
 		endLabel.Position = UDim2.fromScale(0.5, ENDING_LABEL_Y)
 		flash(C.Orange, 0.35, 0.3)
 	else
-		endLabel.Text = "충격파에 따라잡혔습니다"
+		endLabel.Text = Lang.t("충격파에 따라잡혔습니다")
 		endLabel.TextColor3 = C.Red
 		flash(C.Orange, 0.9, 1.4)
 	end
@@ -600,50 +601,50 @@ local FUEL_COLOR = {
 local function updateBanner(phase: string)
 	if phase == "Join" then
 		local left = State.phaseLeft()
-		bannerTitle.Text = "행성 붕괴까지 " .. Fmt.clock(left)
+		bannerTitle.Text = Lang.f("행성 붕괴까지 %s", Fmt.clock(left))
 		bannerTitle.TextColor3 = if left <= 10 then C.Orange else C.Text
 		local joined = State.number("JoinedCount")
 		local total = State.number("PlayerCount")
 		if State.joined() then
-			bannerSub.Text = string.format("탑승 완료 · %d/%d명 탑승 · 곧 로켓을 조립합니다", joined, total)
+			bannerSub.Text = Lang.f("탑승 완료 · %d/%d명 탑승 · 곧 로켓을 조립합니다", joined, total)
 		else
-			bannerSub.Text = string.format("탑승 버튼을 눌러 로켓에 타세요 · %d/%d명 탑승", joined, total)
+			bannerSub.Text = Lang.f("탑승 버튼을 눌러 로켓에 타세요 · %d/%d명 탑승", joined, total)
 		end
 	elseif phase == "Build" then
-		bannerTitle.Text = "로켓 조립 중 " .. Fmt.clock(State.phaseLeft())
+		bannerTitle.Text = Lang.f("로켓 조립 중 %s", Fmt.clock(State.phaseLeft()))
 		bannerTitle.TextColor3 = C.Text
 		local gear = State.gearName()
 		local captain = State.text("CaptainName")
 		if State.isCaptain() then
-			bannerSub.Text = "당신이 선장입니다! 카운트다운이 0이 될 때 발사 버튼을 누르세요"
+			bannerSub.Text = Lang.t("당신이 선장입니다! 카운트다운이 0이 될 때 발사 버튼을 누르세요")
 			bannerSub.TextColor3 = C.Yellow
 		else
-			bannerSub.Text = string.format("승무원 %d명 · 장비 %s · 예상 거리 %s · 선장 %s", State.number("CrewCount"), gear, Fmt.km(State.number("ExpectedKm")), if captain ~= "" then captain else "없음")
+			bannerSub.Text = Lang.f("승무원 %d명 · 장비 %s · 예상 거리 %s · 선장 %s", State.number("CrewCount"), gear, Fmt.km(State.number("ExpectedKm")), if captain ~= "" then captain else Lang.t("없음"))
 			bannerSub.TextColor3 = C.Dim
 		end
 	elseif phase == "Countdown" then
-		bannerTitle.Text = "발사 카운트다운"
+		bannerTitle.Text = Lang.t("발사 카운트다운")
 		bannerTitle.TextColor3 = C.Text
 		local captain = State.text("CaptainName")
 		if State.isCaptain() then
-			bannerSub.Text = "0이 되는 순간에 발사 버튼!"
+			bannerSub.Text = Lang.t("0이 되는 순간에 발사 버튼!")
 			bannerSub.TextColor3 = C.Yellow
 		else
-			bannerSub.Text = if captain ~= "" then string.format("선장 %s 님이 발사 버튼을 누릅니다", captain) else "자동으로 발사됩니다"
+			bannerSub.Text = if captain ~= "" then Lang.f("선장 %s 님이 발사 버튼을 누릅니다", captain) else Lang.t("자동으로 발사됩니다")
 			bannerSub.TextColor3 = C.Dim
 		end
 	elseif phase == "Flight" then
 		-- 비행 거리는 아래 가운데 거리 판에 (Nick 11-29). 위쪽은 지금 스테이지와 다음 스테이지까지
 		-- (탈출 지점 = 이번 판 행성 규칙의 폭발권 밖이 그 스테이지 안에 있으면 거기까지)
 		local index, _, toNext = Route.progress(State.flight.km, State.rules().EscapeKm)
-		bannerTitle.Text = Route.stage(index).Name
+		bannerTitle.Text = Lang.t(Route.stage(index).Name)
 		bannerTitle.TextColor3 = C.Text
-		bannerSub.Text = "다음 스테이지까지 " .. Fmt.km(toNext)
+		bannerSub.Text = Lang.f("다음 스테이지까지 %s", Fmt.km(toNext))
 		bannerSub.TextColor3 = C.Dim
 	else
-		bannerTitle.Text = "정산"
+		bannerTitle.Text = Lang.t("정산")
 		bannerTitle.TextColor3 = C.Text
-		bannerSub.Text = string.format("다음 판까지 %s", Fmt.clock(State.phaseLeft()))
+		bannerSub.Text = Lang.f("다음 판까지 %s", Fmt.clock(State.phaseLeft()))
 		bannerSub.TextColor3 = C.Dim
 	end
 end
@@ -655,7 +656,7 @@ local function updateFlight()
 	local title = speedTitle
 	if title and feverPercent ~= speedFever then
 		speedFever = feverPercent
-		title.Text = if feverPercent > 0 then string.format("속도 · 피버 +%d%%", feverPercent) else "속도"
+		title.Text = if feverPercent > 0 then Lang.f("속도 · 피버 +%d%%", feverPercent) else Lang.t("속도")
 		title.TextColor3 = if feverPercent > 0 then FeverFx.Gold else C.Dim
 	end
 
@@ -673,7 +674,7 @@ local function updateFlight()
 	elseif phaseName == "sail" then
 		fraction = (fuel + sail - t) / math.max(sail, 0.01)
 	end
-	fuelName.Text = FUEL_TEXT[phaseName] or ""
+	fuelName.Text = Lang.t(FUEL_TEXT[phaseName] or "")
 	fuelFill.BackgroundColor3 = FUEL_COLOR[phaseName] or C.Cyan
 	fuelFill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
 
@@ -691,10 +692,10 @@ local function updateFlight()
 	local eta = State.number("Eta")
 	local crisis = State.flag("Crisis")
 	if eta >= Config.Crisis.EtaLimit then
-		waveTitle.Text = "충격파와의 거리 · 아직 멀리"
+		waveTitle.Text = Lang.t("충격파와의 거리 · 아직 멀리")
 		waveTitle.TextColor3 = C.Dim
 	else
-		waveTitle.Text = string.format("충격파와의 거리 · 약 %d초 뒤 도달", math.ceil(eta))
+		waveTitle.Text = Lang.f("충격파와의 거리 · 약 %d초 뒤 도달", math.ceil(eta))
 		waveTitle.TextColor3 = if crisis then C.Red else C.Orange
 	end
 	waveKmLabel.TextColor3 = if crisis then C.Red else C.Text
@@ -702,16 +703,16 @@ local function updateFlight()
 
 	local best = State.number("BestKm")
 	if best <= 0 then
-		recordLabel.Text = "첫 비행"
-		recordSub.Text = "이번 거리가 첫 기록"
+		recordLabel.Text = Lang.t("첫 비행")
+		recordSub.Text = Lang.t("이번 거리가 첫 기록")
 		recordSub.TextColor3 = C.Dim
 	else
 		recordLabel.Text = Fmt.km(best)
 		if f.km >= best then
-			recordSub.Text = "신기록 갱신 중!"
+			recordSub.Text = Lang.t("신기록 갱신 중!")
 			recordSub.TextColor3 = C.Yellow
 		else
-			recordSub.Text = string.format("기록까지 %s", Fmt.km(best - f.km))
+			recordSub.Text = Lang.f("기록까지 %s", Fmt.km(best - f.km))
 			recordSub.TextColor3 = C.Dim
 		end
 	end
@@ -724,7 +725,7 @@ local function updateFlight()
 		for _, bar in ipairs(crisisEdges) do
 			bar.BackgroundTransparency = 0.15 + 0.5 * pulse
 		end
-		crisisLabel.Text = string.format("충격파 접근! 약 %d초 뒤 도달", math.ceil(eta))
+		crisisLabel.Text = Lang.f("충격파 접근! 약 %d초 뒤 도달", math.ceil(eta))
 	end
 end
 
@@ -736,7 +737,7 @@ local function updateLaunch()
 		countdownLabel.Text = tostring(math.ceil(left))
 		countdownLabel.TextColor3 = if left <= 3 then C.Yellow else C.Text
 	else
-		countdownLabel.Text = "발사!"
+		countdownLabel.Text = Lang.t("발사!")
 		countdownLabel.TextColor3 = C.Orange
 	end
 	local captain = State.isCaptain()
@@ -746,13 +747,13 @@ local function updateLaunch()
 		local x = math.clamp((Config.Captain.GaugeSeconds - left) / total, 0, 1)
 		launchMarker.Position = UDim2.fromScale(x, 0.5)
 		if launchSent then
-			launchHint.Text = "발사 신호를 보냈습니다"
+			launchHint.Text = Lang.t("발사 신호를 보냈습니다")
 			launchButton.BackgroundColor3 = C.PanelLight
 		elseif left > Config.Captain.EarlyLimit then
-			launchHint.Text = "표시가 밝은 칸에 올 때 누르세요"
+			launchHint.Text = Lang.t("표시가 밝은 칸에 올 때 누르세요")
 			launchButton.BackgroundColor3 = C.PanelLight
 		else
-			launchHint.Text = "지금!"
+			launchHint.Text = Lang.t("지금!")
 			launchButton.BackgroundColor3 = C.Red
 		end
 	end
@@ -763,7 +764,7 @@ function Hud.update(dt: number)
 	local clock = os.clock()
 	updateBanner(phase)
 
-	walletLabel.Text = string.format("티켓 %d", State.myNumber("Tickets"))
+	walletLabel.Text = Lang.f("티켓 %d", State.myNumber("Tickets"))
 
 	placeUnderBoard()
 
@@ -772,10 +773,10 @@ function Hud.update(dt: number)
 	joinButton.Visible = showJoin
 	if showJoin then
 		if State.joined() then
-			joinButton.Text = "탑승 취소"
+			joinButton.Text = Lang.t("탑승 취소")
 			joinButton.BackgroundColor3 = C.PanelLight
 		else
-			joinButton.Text = "탑승"
+			joinButton.Text = Lang.t("탑승")
 			joinButton.BackgroundColor3 = C.Green
 		end
 	end
@@ -810,7 +811,7 @@ function Hud.update(dt: number)
 		if clock > thanksUntil or not flying then
 			thanksButton.Visible = false
 		else
-			thanksButton.Text = string.format("고마워요! (%d)", math.ceil(thanksUntil - clock))
+			thanksButton.Text = Lang.f("고마워요! (%d)", math.ceil(thanksUntil - clock))
 		end
 	end
 
@@ -867,9 +868,9 @@ function Hud.init()
 	State.on("EndingBlast", function()
 		flash(C.White, 0.85, 0.9) -- 엔딩에서 로켓이 터지는 순간
 	end)
-	State.on("Announce", function(text: any)
+	State.on("Announce", function(text: any, ...: any)
 		if type(text) == "string" then
-			toast(text, 4)
+			toast(Lang.msg(text, ...), 4) -- 서버는 한국어 틀 + 값을 보냄: 내 언어로
 		end
 	end)
 	State.on("Toast", function(text: any)

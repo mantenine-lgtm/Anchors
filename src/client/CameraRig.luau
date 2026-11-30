@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Cabin = require(Shared:WaitForChild("Cabin"))
 local Config = require(Shared:WaitForChild("Config"))
+local Lang = require(Shared:WaitForChild("Lang"))
 
 local Drift = require(script.Parent:WaitForChild("Drift"))
 local State = require(script.Parent:WaitForChild("State"))
@@ -388,7 +389,7 @@ function CameraRig.init()
 	end)
 	lobbyMaxZoom = player.CameraMaxZoomDistance
 	local _, root = Ui.screen("RoflyCamera", 11)
-	viewButton = Ui.button(root, "ViewButton", "시점: 선실", 18, C.PanelLight, {
+	viewButton = Ui.button(root, "ViewButton", Lang.t("시점: 선실"), 18, C.PanelLight, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -16, 0, 60),
 		Size = UDim2.fromOffset(150, 40),
@@ -398,7 +399,7 @@ function CameraRig.init()
 	Ui.stroke(viewButton, C.Line, 2, 0)
 	viewButton.Activated:Connect(function()
 		view = if view == "Interior" then "Exterior" else "Interior"
-		viewButton.Text = if view == "Interior" then "시점: 선실" else "시점: 바깥"
+		viewButton.Text = if view == "Interior" then Lang.t("시점: 선실") else Lang.t("시점: 바깥")
 		closeupUntil = 0
 		State.emit("Sound", "Press")
 	end)
@@ -410,7 +411,7 @@ function CameraRig.init()
 		elseif phase == "Build" or phase == "Join" then
 			-- 새 판: 선실 시점으로 되돌리고, 지난 판의 클로즈업이 남아 있으면 지움
 			view = "Interior"
-			viewButton.Text = "시점: 선실"
+			viewButton.Text = Lang.t("시점: 선실")
 			closeupUntil = 0
 		end
 	end)

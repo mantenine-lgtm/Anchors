@@ -120,7 +120,8 @@ local function announceRare(session: Session, member: Member, typeId: string)
 	session.announced[member] = true
 	local info = Grid.typeInfo(typeId)
 	local rarityName = Config.Parts.RarityNames[rarity] or ""
-	Net.event("Announce"):FireAllClients(string.format("%s 님, %s %s 장착!", member.name, rarityName, if info then info.Name else typeId))
+	-- 틀 + 값으로 보냄: 받는 화면이 각자 언어로 바꿔 적음 (shared/Lang)
+	Net.event("Announce"):FireAllClients("%s 님, %s %s 장착!", member.name, rarityName, if info then info.Name else typeId)
 end
 
 -- 지난 판의 그리드를 치움

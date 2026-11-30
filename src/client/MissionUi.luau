@@ -23,6 +23,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Net = require(Shared:WaitForChild("Net"))
 local TapMission = require(Shared:WaitForChild("TapMission"))
 
@@ -155,9 +156,9 @@ end
 
 local function promptText(): string
 	if wantsPad() then
-		return "순서대로 누르세요!"
+		return Lang.t("순서대로 누르세요!")
 	end
-	return "순서대로 누르세요! (방향키 · 점프는 스페이스)"
+	return Lang.t("순서대로 누르세요! (방향키 · 점프는 스페이스)")
 end
 
 local SLOT = 80 -- 입력 칸 크기 (기준 화면 픽셀)
@@ -205,7 +206,7 @@ local function buildSlots(sequence: { string }): { Frame }
 		})
 		Ui.corner(slot, math.floor(12 * fit))
 		if key == "Jump" then
-			Ui.label(slot, "Text", "점프", math.floor(26 * fit), {})
+			Ui.label(slot, "Text", Lang.t("점프"), math.floor(26 * fit), {})
 		else
 			Ui.arrow(slot, key, C.Text)
 		end
@@ -223,9 +224,9 @@ end
 local function tapPrompt(): string
 	local alternate = Config.Tap.AlternateSides
 	if wantsPad() then
-		return if alternate then "연타! 양옆 버튼을 번갈아 빠르게!" else "연타! 양옆 버튼을 다 같이 빠르게!"
+		return if alternate then Lang.t("연타! 양옆 버튼을 번갈아 빠르게!") else Lang.t("연타! 양옆 버튼을 다 같이 빠르게!")
 	end
-	return if alternate then "연타! ← → 키나 양옆 버튼을 번갈아 빠르게!" else "연타! ← → 키나 양옆 버튼을 빠르게!"
+	return if alternate then Lang.t("연타! ← → 키나 양옆 버튼을 번갈아 빠르게!") else Lang.t("연타! ← → 키나 양옆 버튼을 빠르게!")
 end
 
 -- 고리 하나를 띄움. mine 이면 버튼 둘레에서 크게 퍼지는 금빛 고리, 아니면 버튼 위 아무 데서나 톡 터지는 하늘색 작은 고리
@@ -300,17 +301,17 @@ local function refreshTap(t: Tap)
 	local total = tapTotal(t)
 	local level = TapMission.level(total)
 	tapFill.Size = UDim2.fromScale(math.clamp(level / Config.Tap.MaxLevel, 0, 1), 1)
-	tapTotalLabel.Text = "합계 " .. Fmt.comma(total) .. "회"
-	tapBoostLabel.Text = string.format("%d단계 · 가속 ×%.2f", math.floor(level), TapMission.factor(total))
+	tapTotalLabel.Text = Lang.f("합계 %s회", Fmt.comma(total))
+	tapBoostLabel.Text = Lang.f("%d단계 · 가속 ×%.2f", math.floor(level), TapMission.factor(total))
 	local mine = tostring(t.count)
 	for _, pad in ipairs(tapPads) do
 		pad.count.Text = mine
 	end
 	if t.count >= t.minTaps then
-		tapMineLabel.Text = string.format("나 %d회 ✓", t.count)
+		tapMineLabel.Text = Lang.f("나 %d회 ✓", t.count)
 		tapMineLabel.TextColor3 = C.Green
 	else
-		tapMineLabel.Text = string.format("나 %d/%d", t.count, t.minTaps)
+		tapMineLabel.Text = Lang.f("나 %d/%d", t.count, t.minTaps)
 		tapMineLabel.TextColor3 = C.Text
 	end
 	local whole = math.floor(level)
@@ -387,7 +388,7 @@ local function press(key: string)
 			m.success = true
 			State.missionInput = false -- 다 눌렀으면 바로 다시 걸을 수 있게
 			Net.event("MissionInput"):FireServer(m.id, "done", m.sequence)
-			titleLabel.Text = "입력 완료! 판정을 기다립니다"
+			titleLabel.Text = Lang.t("입력 완료! 판정을 기다립니다")
 			titleLabel.TextColor3 = C.Green
 		end
 	else
@@ -395,7 +396,7 @@ local function press(key: string)
 		if Config.Mission.WrongInputResets then
 			m.index = 1
 			resetSlots(m)
-			titleLabel.Text = "틀렸습니다! 처음부터 다시"
+			titleLabel.Text = Lang.t("틀렸습니다! 처음부터 다시")
 			titleLabel.TextColor3 = C.Orange
 		end
 	end
@@ -429,7 +430,7 @@ local function startTap(info: any)
 		pad.otherDepth = 0
 		pad.wrong = 0
 		pad.look = "" -- 다음 프레임에 화살표 색을 다시 칠함
-		pad.hint.Text = if wantsPad() then "" else TAP_KEY_HINT[side]
+		pad.hint.Text = if wantsPad() then "" else Lang.t(TAP_KEY_HINT[side])
 	end
 	State.missionInput = true
 	titleLabel.Text = tapPrompt()
@@ -503,25 +504,25 @@ local function onMissionResult(info: any)
 	tapBox.Visible = false
 	timerBack.Visible = false
 
-	local text = "팀 성공률 " .. Fmt.percent(rate)
+	local text = Lang.f("팀 성공률 %s", Fmt.percent(rate))
 	if info.perfect then
-		text = "전원 성공! " .. text
+		text = Lang.f("전원 성공! %s", text)
 	end
 	if combo > 0 then
-		text ..= string.format(" · 콤보 x%d", combo)
+		text ..= Lang.f(" · 콤보 x%d", combo)
 	elseif lastCombo > 0 then
-		text ..= " · 콤보 끊김"
+		text ..= Lang.t(" · 콤보 끊김")
 	end
 	if isTap then
 		-- 연타 미션: 큰 줄은 로켓 전체 연타 합계와 가속 배율, 제목 줄에 팀 성공률·콤보
 		local total = if type(info.tapTotal) == "number" then info.tapTotal else 0
 		local factor = if type(info.tapFactor) == "number" then info.tapFactor else 1
 		local level = if type(info.tapLevel) == "number" then info.tapLevel else 0
-		titleLabel.Text = string.format("연타 %d단계 · %s", math.floor(level), text)
+		titleLabel.Text = Lang.f("연타 %d단계 · %s", math.floor(level), text)
 		titleLabel.TextColor3 = C.Dim
-		resultLabel.Text = string.format("연타 %s회 · 가속 ×%.2f", Fmt.comma(total), factor)
+		resultLabel.Text = Lang.f("연타 %s회 · 가속 ×%.2f", Fmt.comma(total), factor)
 	else
-		titleLabel.Text = "미션 결과"
+		titleLabel.Text = Lang.t("미션 결과")
 		titleLabel.TextColor3 = C.Dim
 		resultLabel.Text = text
 	end
@@ -531,14 +532,14 @@ local function onMissionResult(info: any)
 	local own = info.own
 	local taps = if isTap and type(info.tapMine) == "number" then info.tapMine else nil
 	if own == "success" then
-		ownLabel.Text = "나: 성공" .. (if taps then string.format(" · %d회", taps) else "")
+		ownLabel.Text = Lang.t("나: 성공") .. (if taps then Lang.f(" · %d회", taps) else "")
 		ownLabel.TextColor3 = C.Green
 	elseif own == "fail" then
 		-- 연타 미션은 몇 번 모자랐는지 (성공 기준 = 그 연타 미션이 뜰 때 서버가 알린 횟수, 멀리 갈수록 많음)
-		ownLabel.Text = "나: 실패" .. (if taps then string.format(" · %d/%d회", taps, lastTapNeed) else "")
+		ownLabel.Text = Lang.t("나: 실패") .. (if taps then Lang.f(" · %d/%d회", taps, lastTapNeed) else "")
 		ownLabel.TextColor3 = C.Red
 	elseif own == "excluded" then
-		ownLabel.Text = "입력이 없어 판정에서 빠졌습니다 (코인 절반)"
+		ownLabel.Text = Lang.t("입력이 없어 판정에서 빠졌습니다 (코인 절반)")
 		ownLabel.TextColor3 = C.Orange
 	else
 		ownLabel.Text = ""
@@ -546,7 +547,7 @@ local function onMissionResult(info: any)
 	-- 부품 피버 (Nick 11-28): 이번 판정으로 피버에 들어간 내 부품 수
 	local feverMine = if type(info.feverMine) == "number" then info.feverMine else 0
 	if feverMine > 0 and (own == "success" or own == "fail") then
-		ownLabel.Text ..= string.format(" · 내 부품 %d개 피버!", feverMine)
+		ownLabel.Text ..= Lang.f(" · 내 부품 %d개 피버!", feverMine)
 	end
 	ownLabel.Visible = ownLabel.Text ~= ""
 	showPanel(Config.Mission.ResultShowSeconds)
@@ -575,7 +576,7 @@ local function buildTapPad(name: string, side: number, direction: string, positi
 	local arrow = Ui.arrow(button, direction, C.Yellow)
 	arrow.Position = UDim2.fromScale(0.5, 0.25)
 	arrow.Size = UDim2.fromScale(0.34, 0.34)
-	local word = Ui.label(button, "Word", "연타!", 32, {
+	local word = Ui.label(button, "Word", Lang.t("연타!"), 32, {
 		Position = UDim2.fromScale(0, 0.43),
 		Size = UDim2.fromScale(1, 0.18),
 		TextColor3 = C.Yellow,
@@ -737,7 +738,7 @@ function MissionUi.init()
 	padButton("Key_Right", "Right", UDim2.fromScale(0.83, 0.5))
 	padButton("Key_Down", "Down", UDim2.fromScale(0.5, 0.83))
 
-	jumpButton = Ui.button(root, "Key_Jump", "점프", 30, C.PanelLight, {
+	jumpButton = Ui.button(root, "Key_Jump", Lang.t("점프"), 30, C.PanelLight, {
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -40, 1, -60),
 		Size = UDim2.fromOffset(150, 150),
@@ -853,7 +854,7 @@ local function updateTap(dt: number)
 	if not t.finished and State.now() > t.closeAt then
 		t.finished = true
 		sendTaps(t)
-		titleLabel.Text = "연타 끝! 판정을 기다립니다"
+		titleLabel.Text = Lang.t("연타 끝! 판정을 기다립니다")
 		titleLabel.TextColor3 = C.Green
 	elseif not t.finished and os.clock() - t.sentAt >= Config.Tap.SendInterval then
 		sendTaps(t)
@@ -876,7 +877,7 @@ function MissionUi.update(_dt: number)
 		timerFill.BackgroundColor3 = if left < m.limit * 0.3 then C.Red else C.Yellow
 		if left <= 0 and not m.finished then
 			m.finished = true
-			titleLabel.Text = "시간 초과"
+			titleLabel.Text = Lang.t("시간 초과")
 			titleLabel.TextColor3 = C.Red
 		end
 	end

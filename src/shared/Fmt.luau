@@ -1,6 +1,8 @@
 --!strict
 -- 숫자를 화면 글자로 바꿈
 
+local Lang = require(script.Parent.Lang)
+
 local Fmt = {}
 
 -- 1234567 -> "1,234,567"
@@ -18,7 +20,7 @@ function Fmt.comma(n: number): string
 	return out
 end
 
--- 거리: 850 m / 7.52 km / 432.1 km / 5,230 km / 23.9만 km
+-- 거리: 850 m / 7.52 km / 432.1 km / 5,230 km / 23.9만 km (영어는 239.0K km)
 function Fmt.km(km: number): string
 	if km < 1 then
 		return string.format("%d m", math.floor(km * 1000))
@@ -28,6 +30,9 @@ function Fmt.km(km: number): string
 		return string.format("%.1f km", km)
 	elseif km < 10000 then
 		return Fmt.comma(km) .. " km"
+	end
+	if Lang.Code ~= "ko" then
+		return string.format("%.1fK km", km / 1000)
 	end
 	return string.format("%.1f만 km", km / 10000)
 end
@@ -56,8 +61,11 @@ end
 
 -- 낱말 뒤에 붙는 조사: Fmt.josa("터보 엔진", "을", "를") -> "터보 엔진을", Fmt.josa("구원 연료", "을", "를") -> "구원 연료를".
 -- withFinal 은 마지막 글자에 받침이 있을 때, withoutFinal 은 없을 때. "으로/로" 는 받침이 ㄹ 이어도 "로".
--- 한글로 끝나지 않으면(영문·숫자) 받침 없음으로 봅니다.
+-- 한글로 끝나지 않으면(영문·숫자) 받침 없음으로 봅니다. 영어 화면(Lang)에서는 조사 없이 낱말만 (틀은 Lang 이 영어로 바꿈).
 function Fmt.josa(word: string, withFinal: string, withoutFinal: string): string
+	if Lang.Code ~= "ko" then
+		return word
+	end
 	local last: number? = nil
 	for _, code in utf8.codes(word) do
 		last = code

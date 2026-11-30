@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Route = require(Shared:WaitForChild("Route"))
 
 local ChaseView = require(script.Parent:WaitForChild("ChaseView"))
@@ -113,7 +114,7 @@ local function build(board: BasePart)
 			Position = UDim2.fromOffset((i - 1) * column, 0),
 			Size = UDim2.fromOffset(column - 12, px(104)),
 		})
-		Ui.label(cell, "Name", info.Name, px(28), {
+		Ui.label(cell, "Name", Lang.t(info.Name), px(28), {
 			Size = UDim2.new(1, 0, 0, px(32)),
 			TextColor3 = C.Dim,
 		})
@@ -152,13 +153,13 @@ function Board.update(dt: number)
 	local rightText = ""
 
 	if phase == "Join" then
-		headLabel.Text = "ROFLY · 행성 붕괴까지"
+		headLabel.Text = Lang.t("ROFLY · 행성 붕괴까지")
 		mainLabel.Text = Fmt.clock(State.phaseLeft())
 		mainLabel.TextColor3 = C.Orange
-		subLabel.Text = string.format("탑승 %d/%d명", State.number("JoinedCount"), State.number("PlayerCount"))
+		subLabel.Text = Lang.f("탑승 %d/%d명", State.number("JoinedCount"), State.number("PlayerCount"))
 		subLabel.TextColor3 = C.Text
 	elseif phase == "Build" then
-		headLabel.Text = string.format("로켓 조립 · 승무원 %d명 · %s", State.number("CrewCount"), Fmt.clock(State.phaseLeft()))
+		headLabel.Text = Lang.f("로켓 조립 · 승무원 %d명 · %s", State.number("CrewCount"), Fmt.clock(State.phaseLeft()))
 		for id, bar in pairs(buildBars) do
 			local total = State.buildTotal(id)
 			-- 막대 길이는 자릿수 기준 (파워가 10배가 될 때마다 한 칸). 가장 센 구성(전설 Lv10 50명)이 약 5.8 자리(데모 1은 시너지 없음)라 6 칸으로 나눔
@@ -166,31 +167,31 @@ function Board.update(dt: number)
 			bar.fill.Size = UDim2.fromScale(math.clamp(digits / 6, 0.02, 1), 1)
 			bar.value.Text = Fmt.comma(total)
 		end
-		subLabel.Text = "예상 거리 " .. Fmt.km(State.number("ExpectedKm"))
+		subLabel.Text = Lang.f("예상 거리 %s", Fmt.km(State.number("ExpectedKm")))
 		subLabel.TextColor3 = C.Yellow
 	elseif phase == "Countdown" then
 		local left = State.number("LaunchAt") - State.now()
-		headLabel.Text = "발사 카운트다운"
-		mainLabel.Text = if left > 0 then tostring(math.ceil(left)) else "발사!"
+		headLabel.Text = Lang.t("발사 카운트다운")
+		mainLabel.Text = if left > 0 then tostring(math.ceil(left)) else Lang.t("발사!")
 		mainLabel.TextColor3 = if left <= 3 then C.Yellow else C.Text
 		local captain = State.text("CaptainName")
-		subLabel.Text = if captain ~= "" then "선장 " .. captain else "자동 발사"
+		subLabel.Text = if captain ~= "" then Lang.f("선장 %s", captain) else Lang.t("자동 발사")
 		subLabel.TextColor3 = C.Text
 	elseif phase == "Flight" then
 		local f = State.flight
 		local index = Route.progress(f.km, State.rules().EscapeKm) -- 탈출하는 순간에도 탈출 지점에서 끝나는 스테이지
-		headLabel.Text = Route.stage(index).Name
+		headLabel.Text = Lang.t(Route.stage(index).Name)
 		mainLabel.Text = Fmt.km(f.km)
 		mainLabel.TextColor3 = if State.flag("Crisis") then C.Red else C.Cyan
-		subLabel.Text = "속도 " .. Fmt.speed(f.speed)
+		subLabel.Text = Lang.f("속도 %s", Fmt.speed(f.speed))
 		subLabel.TextColor3 = C.Text
 		local combo = State.number("Combo")
-		leftText = if combo > 0 then string.format("콤보 x%d", combo) else ""
+		leftText = if combo > 0 then Lang.f("콤보 x%d", combo) else ""
 		local eta = State.number("Eta")
-		rightText = if eta < Config.Crisis.EtaLimit then string.format("충격파 %d초", math.ceil(eta)) else ""
+		rightText = if eta < Config.Crisis.EtaLimit then Lang.f("충격파 %d초", math.ceil(eta)) else ""
 	else
 		local km = State.number("Km")
-		headLabel.Text = if State.flag("Escaped") then "탈출 성공" else "비행 종료"
+		headLabel.Text = if State.flag("Escaped") then Lang.t("탈출 성공") else Lang.t("비행 종료")
 		mainLabel.Text = Fmt.km(km)
 		mainLabel.TextColor3 = C.Yellow
 		subLabel.Text = Route.arrivalName(km, State.flag("Escaped"))

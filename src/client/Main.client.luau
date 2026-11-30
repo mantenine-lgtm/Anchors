@@ -14,6 +14,14 @@ local Net = require(Shared:WaitForChild("Net"))
 ReplicatedStorage:WaitForChild(Net.FolderName)
 ReplicatedStorage:WaitForChild(Net.StateName)
 
+-- 화면 언어(내 Roblox 언어)를 먼저 정함: 모듈들이 처음 만드는 글자부터 내 언어로 (Locale·Lang)
+local localeOk, localeError = pcall(function()
+	(require :: any)(script.Parent:WaitForChild("Locale")).start()
+end)
+if not localeOk then
+	warn("[ROFLY] 화면 언어 시작 실패: " .. tostring(localeError))
+end
+
 local State = require(script.Parent:WaitForChild("State"))
 
 -- 매 프레임 이 순서로 update. Ending 은 CameraRig·Backdrop 보다 먼저 (로켓이 터지는 그 프레임에 흔들림과 마찰 열 빛 끄기가 바로 맞게)

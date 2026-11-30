@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
+local Lang = require(Shared:WaitForChild("Lang"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local BuildUi = require(script.Parent:WaitForChild("BuildUi"))
@@ -79,7 +80,7 @@ local function makeCards(size: number)
 		})
 		Ui.corner(frame, 14)
 		Ui.stroke(frame, CARD_LINE, 3, 0)
-		Ui.label(frame, "Title", info.Name, 36, {
+		Ui.label(frame, "Title", Lang.t(info.Name), 36, {
 			Position = UDim2.fromOffset(16, 4),
 			Size = UDim2.new(1, -150, 0, CARD_TITLE - 6),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -158,7 +159,7 @@ local function paint(cell: Cell, look: string, color: Color3?)
 		end
 	end
 	if cell.mark then
-		cell.mark.Text = if look == "mine" then "나" else ""
+		cell.mark.Text = if look == "mine" then Lang.t("나") else ""
 		cell.mark.BackgroundTransparency = if look == "mine" then 0 else 1
 	end
 end
@@ -247,13 +248,13 @@ local function refresh()
 		end
 	end
 	if phase == "Build" then
-		statusLabel.Text = string.format("조립 중 %s · %d/%d개 장착", Fmt.clock(State.phaseLeft()), placedAll, openAll)
+		statusLabel.Text = Lang.f("조립 중 %s · %d/%d개 장착", Fmt.clock(State.phaseLeft()), placedAll, openAll)
 		statusLabel.TextColor3 = C.Yellow
 	elseif feverAll > 0 then
-		statusLabel.Text = string.format("피버 %d개 · 속도 +%s", feverAll, Fmt.percent(State.number("FeverBonus")))
+		statusLabel.Text = Lang.f("피버 %d개 · 속도 +%s", feverAll, Fmt.percent(State.number("FeverBonus")))
 		statusLabel.TextColor3 = FeverFx.Gold
 	else
-		statusLabel.Text = string.format("장착 완료 · %d개", placedAll)
+		statusLabel.Text = Lang.f("장착 완료 · %d개", placedAll)
 		statusLabel.TextColor3 = C.Green
 	end
 end
@@ -278,7 +279,7 @@ local function build(board: BasePart)
 		BackgroundColor3 = Color3.fromRGB(8, 10, 18),
 		BackgroundTransparency = 0,
 	})
-	Ui.label(back, "Title", "부품 장착판", 56, {
+	Ui.label(back, "Title", Lang.t("부품 장착판"), 56, {
 		Position = UDim2.fromOffset(PAD + 8, 10),
 		Size = UDim2.new(0.5, 0, 0, HEADER - 20),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -291,7 +292,7 @@ local function build(board: BasePart)
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = C.Yellow,
 	})
-	idleLabel = Ui.label(back, "Idle", "다음 판 조립을 기다리는 중", 48, {
+	idleLabel = Ui.label(back, "Idle", Lang.t("다음 판 조립을 기다리는 중"), 48, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.55),
 		Size = UDim2.new(1, 0, 0, 64),
