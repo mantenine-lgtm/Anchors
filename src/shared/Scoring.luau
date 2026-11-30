@@ -128,8 +128,8 @@ function Scoring.perKm(coinScale: number?): number
 	return Config.Rewards.CoinsPerKm * scale
 end
 
--- 코인: 거리만큼. 황금 항로를 쓴 뒤로 난 거리(goldenKm)는 goldenMultiplier 배. bonus(미션 보너스 합)를 더하고, 자리 비움이면 합계를 절반.
--- coinScale = 이번 판 행성 규칙의 코인 배율 (안 주면 1). 미션 보너스(bonus)는 받을 때 이미 배율이 들어 있어 그대로 더함
+-- 코인: 거리만큼. 황금 항로를 쓴 뒤로 난 거리(goldenKm)는 goldenMultiplier 배. bonus(미션 보너스 + 부스터 보너스 합)를 더하고,
+-- 자리 비움이면 합계를 절반. coinScale = 이번 판 행성 규칙의 코인 배율 (안 주면 1). 보너스(bonus)는 받을 때 이미 배율이 들어 있어 그대로 더함
 function Scoring.coins(distanceKm: number, afk: boolean, goldenKm: number?, goldenMultiplier: number?, bonus: number?, coinScale: number?): number
 	local km = distanceKm
 	if goldenKm ~= nil and goldenMultiplier ~= nil and goldenKm > 0 then
@@ -145,21 +145,38 @@ function Scoring.coins(distanceKm: number, afk: boolean, goldenKm: number?, gold
 	return coins
 end
 
+-- 보너스 코인을 보기 좋게: 앞 두 자리만 남기고 반올림 (1,234 -> 1,200, 100 아래는 1 단위)
+local function twoDigits(raw: number): number
+	if raw < 100 then
+		return math.floor(raw + 0.5)
+	end
+	local unit = 10 ^ (math.floor(math.log10(raw)) - 1)
+	return math.floor(raw / unit + 0.5) * unit
+end
+
+-- 예상 거리(km) 그대로 쓰되 이상한 값(음수·NaN·숫자가 아님)은 0 km 로 봄
+local function expectedOf(expectedKm: number?): number
+	return if type(expectedKm) == "number" and expectedKm == expectedKm and expectedKm > 0 then expectedKm else 0
+end
+
 -- 미션 보너스: 미션 1번 성공에 받는 코인 = 이번 판 예상 코인(예상 거리 × km 당 코인)의 MissionBonusShare (Config.Rewards).
 -- 보기 좋게 앞 두 자리만 남기고 반올림 (1,234 -> 1,200), 적어도 MissionBonusMin. 이상한 값(음수·NaN)은 0 km 로 봄.
 -- coinScale = 이번 판 행성 규칙의 코인 배율 (안 주면 1): 거리 코인과 같은 비율로 늘거나 줄어듦
 function Scoring.missionBonus(expectedKm: number?, coinScale: number?): number
 	local R = Config.Rewards
-	local km = if type(expectedKm) == "number" and expectedKm == expectedKm and expectedKm > 0 then expectedKm else 0
+	local km = expectedOf(expectedKm)
 	local raw = math.min(km, 1e12) * Scoring.perKm(coinScale) * R.MissionBonusShare
-	local rounded: number
-	if raw < 100 then
-		rounded = math.floor(raw + 0.5)
-	else
-		local unit = 10 ^ (math.floor(math.log10(raw)) - 1)
-		rounded = math.floor(raw / unit + 0.5) * unit
-	end
-	return math.max(rounded, R.MissionBonusMin)
+	return math.max(twoDigits(raw), R.MissionBonusMin)
+end
+
+-- 부스터 보너스 (Nick 11-30 "부스터 1개당 4~5배 보상"): 누가 부스터를 하나 쓸 때마다 탄 사람 모두가 받는 코인
+-- = 이번 판 예상 코인(예상 거리 × km 당 코인)의 BoosterBonusShare 배 (Config.Rewards). 미션 보너스처럼 앞 두 자리만 남기고 반올림,
+-- 적어도 BoosterBonusMin, 이상한 값(음수·NaN)은 0 km. coinScale = 이번 판 행성 규칙의 코인 배율 (안 주면 1)
+function Scoring.boosterBonus(expectedKm: number?, coinScale: number?): number
+	local R = Config.Rewards
+	local km = expectedOf(expectedKm)
+	local raw = math.min(km, 1e12) * Scoring.perKm(coinScale) * R.BoosterBonusShare
+	return math.max(twoDigits(raw), R.BoosterBonusMin)
 end
 
 -- 비행 중 화면에 보여 줄 이번 비행 코인 (정산의 Scoring.coins 와 같은 계산, 자리 비움 반영 전)과 그중 부스터마다의 몫.

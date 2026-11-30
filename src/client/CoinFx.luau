@@ -7,6 +7,9 @@
 --   부스터 색으로 잠깐 모았다가 한꺼번에 크게 튀어오릅니다 (쓴 사람을 비추는 클로즈업이 끝나 카메라가 내 캐릭터로 돌아온 뒤에).
 -- - 미션 보너스 (Nick 11-29): 미션에 성공하면 서버가 보너스 코인(Config.Rewards.MissionBonusShare)을 알려 주고, 그 코인이 부스터 코인처럼
 --   초록 빛무리로 튀어오릅니다.
+-- - 부스터 보너스 (Nick 11-30 "부스터 1개당 4~5배 보상"): 누가 부스터를 쓰면 탄 사람 모두가 예상 코인의 몇 배
+--   (Config.Rewards.BoosterBonusShare)를 받습니다. 서버가 Bonus_<Id> 로 알려 주면 그 부스터의 첫 무더기에 함께 실어 가장 크게
+--   튀어오릅니다 ('+N 터보 엔진'). 거리·부스터 거리 코인(earned·claimed)과는 따로 셈.
 -- - 기본 카메라가 내 캐릭터를 비추면 머리 위에 '+N'(부스터면 '+N 터보 엔진')이 뜨고, 아니면(바깥 시점·클로즈업) '+N'은 이번 비행 칸
 --   아래에 뜹니다. 바깥 시점에서는 로켓 안 내 자리에서, 내 캐릭터가 화면에 없으면 화면 가운데에서 튀어오릅니다.
 -- - 한 번에 들어오는 코인이 많을수록 코인 수·크기·튀어오르는 높이와 폭·글자·고리·반짝임·소리가 커지고, 적으면 작게 들어옵니다.
@@ -94,6 +97,7 @@ type Burst = {
 	serial: number,
 	id: string?, -- 부스터 Id (거리 코인이면 nil, 미션 보너스면 MISSION)
 	amount: number, -- 이 무더기의 코인 (자리 비움 반영 전)
+	bonus: number, -- 그중 부스터 보너스 (없으면 0)
 	power: number, -- 0(가장 작음) ~ 1(가장 화려함)
 	count: number, -- 날린 코인 그림 수
 	left: number, -- 아직 칸에 닿지 않은 그림 수
@@ -107,6 +111,7 @@ type Sprite = {
 	coin: Frame,
 	burst: Burst,
 	value: number, -- 칸에 닿을 때 더할 코인
+	bonus: number, -- 그중 부스터 보너스 (무더기의 보너스를 그림마다 고르게 나눈 것)
 	index: number, -- 무더기 안에서 몇 번째인지
 	age: number,
 	stage: string, -- "out" 튀어올라 떠 있음 | "pill" 이번 비행 칸으로
@@ -219,6 +224,13 @@ local bonusDue = 0 -- 받았지만 아직 날리지 않은 것
 local bonusFrom = 0 -- 그것을 받은 때 (os.clock)
 local bonusClaimed = 0 -- 날려 보낸 것
 local bonusLanded = 0 -- 그중 칸에 닿은 것
+
+-- 이번 비행의 부스터 보너스 (Nick 11-30, 모두 자리 비움 반영 전 값). 누가 부스터를 쓰면 서버가 Bonus_<Id> 로 탄 사람 한 명마다의
+-- 보너스를 알려 주고, 정산 코인에도 들어 있음. 그 부스터의 거리 코인과 한 무더기로 날리지만 셈은 따로
+local boostBonusClaimed: { [string]: number } = {} -- 부스터마다 날려 보낸 보너스
+local boostBonusSeen = 0 -- 받은 보너스 합 (서버가 알린 Bonus_<Id> 의 합)
+local boostBonusSent = 0 -- 날려 보낸 것 합
+local boostBonusLanded = 0 -- 그중 칸에 닿은 것
 
 -- 보유 코인 (칸의 큰 숫자). 서버는 정산 때 한꺼번에 보유 코인을 늘리므로, 비행 중에는 화면에서 따로 셈
 local inFlight = false -- 탄 사람: 비행 시작 ~ 정산 코인이 다 날아와 닿을 때까지 '비행 전 보유 코인 + 닿은 코인'을 보임
@@ -706,10 +718,12 @@ end
 -- 코인 amount 개를 한 무더기로 날림. id 가 있으면 부스터 코인(MISSION 이면 미션 보너스), 없으면 거리 코인.
 -- 코인은 내 머리(popPoint)에서 튀어올라 잠깐 떠 있다가 차례로 이번 비행 칸으로 날아감.
 -- 기본 카메라가 나를 비추면 머리 위에 '+N'을 띄우고, 큰 무더기는 머리에서 고리·반짝이가 터짐
-local function launch(id: string?, amount: number)
+-- bonus = 그중 부스터 보너스 (거리·부스터 거리 코인과 따로 셈. 없으면 0)
+local function launch(id: string?, amount: number, bonus: number?)
 	if amount < 1 then
 		return
 	end
+	local extra = math.clamp(math.floor(bonus or 0), 0, amount)
 	local power = CoinFx.powerOf(amount, expectedCoins())
 	local boost = id ~= nil
 	local maxCount = if boost then FX.MaxPerBurst else FX.DistanceMaxSprites
@@ -722,6 +736,7 @@ local function launch(id: string?, amount: number)
 		serial = burstSerial,
 		id = id,
 		amount = amount,
+		bonus = extra,
 		power = power,
 		count = count,
 		left = count,
@@ -760,6 +775,7 @@ local function launch(id: string?, amount: number)
 	for i = 1, count do
 		-- 코인을 그림마다 고르게 나눔 (그림이 코인보다 많으면 일부는 0)
 		local value = math.floor(amount * i / count) - math.floor(amount * (i - 1) / count)
+		local bonusValue = math.floor(extra * i / count) - math.floor(extra * (i - 1) / count)
 		local fromX = math.clamp(sx + (rng:NextNumber() - 0.5) * (if boost then 18 else 10), left, right)
 		local fromY = math.clamp(sy, top, bottom)
 		local midX = math.clamp(fromX + (rng:NextNumber() * 2 - 1) * spread, left, right)
@@ -774,6 +790,7 @@ local function launch(id: string?, amount: number)
 		holder:SetAttribute("Value", value)
 		holder:SetAttribute("Size", size)
 		holder:SetAttribute("Amount", amount)
+		holder:SetAttribute("Bonus", extra) -- 검사 도구가 봄: 이 무더기 중 부스터 보너스
 		holder:SetAttribute("Power", power)
 		holder:SetAttribute("Wanted", wanted) -- 한도로 줄이기 전 코인 그림 수
 		holder:SetAttribute("Source", source) -- 검사 도구가 봄: Head (내 머리) | Center (화면 가운데)
@@ -783,6 +800,7 @@ local function launch(id: string?, amount: number)
 			coin = coin,
 			burst = burst,
 			value = value,
+			bonus = bonusValue,
 			index = i,
 			age = -rng:NextNumber() * 0.05,
 			stage = "out",
@@ -844,6 +862,10 @@ local function arrive(sprite: Sprite)
 		bonusLanded += sprite.value
 		counter:SetAttribute("MissionLanded", bonusLanded) -- 검사 도구가 봄
 	end
+	if sprite.bonus > 0 then
+		boostBonusLanded += sprite.bonus
+		counter:SetAttribute("BoosterBonusLanded", boostBonusLanded) -- 검사 도구가 봄
+	end
 	arrivedNow = true
 	burst.left -= 1
 	pulse = math.max(pulse, 0.04 + (MAX_PULSE - 0.04) * burst.power)
@@ -895,6 +917,14 @@ local function resetCount()
 	counter:SetAttribute("MissionBonus", 0)
 	counter:SetAttribute("MissionClaimed", 0)
 	counter:SetAttribute("MissionLanded", 0)
+	table.clear(boostBonusClaimed)
+	boostBonusSeen = 0
+	boostBonusSent = 0
+	boostBonusLanded = 0
+	-- 검사 도구가 봄: 이번 비행에 받은·날린·칸에 닿은 부스터 보너스 (이것도 Earned·Claimed 에 안 들어감)
+	counter:SetAttribute("BoosterBonus", 0)
+	counter:SetAttribute("BoosterBonusClaimed", 0)
+	counter:SetAttribute("BoosterBonusLanded", 0)
 	for _, id in ipairs(ORDER) do
 		counter:SetAttribute("Boost_" .. id, 0) -- 검사 도구가 봄: 부스터마다 날려 보낸 코인
 	end
@@ -928,12 +958,18 @@ local function collect(flush: boolean)
 		shares.Golden = math.max(shares.Golden - 1, 0)
 	end
 	local clock = os.clock()
+	local seen = 0
 	for _, info in ipairs(Boosters.List) do
 		if usedAt[info.Id] == nil and State.flag(Boosters.usedAttribute(info.Id)) then
 			usedCount += 1
 			usedAt[info.Id] = usedCount
 			sortOrder()
 		end
+		seen += math.max(math.floor(State.number(Boosters.bonusAttribute(info.Id))), 0)
+	end
+	if seen ~= boostBonusSeen then
+		boostBonusSeen = seen
+		counter:SetAttribute("BoosterBonus", seen) -- 검사 도구가 봄: 받은 부스터 보너스 합
 	end
 	local othersClaimed = 0 -- 황금 항로가 아닌 부스터로 날린 코인
 	for id, amount in pairs(claimedBy) do
@@ -944,7 +980,9 @@ local function collect(flush: boolean)
 	local othersPending = 0 -- 그 부스터들이 모으는 중인 코인 (이 줄에서는 지금 부스터보다 나중에 쓴 것들의 몫)
 	for _, id in ipairs(order) do
 		local due = (shares[id] or 0) - (claimedBy[id] or 0)
-		if due >= 1 then
+		-- 부스터 보너스: 이 부스터를 썼으면 서버가 알린 보너스 중 아직 안 날린 것. 그 부스터의 거리 코인과 한 무더기로 날림
+		local bonus = math.max(math.floor(State.number(Boosters.bonusAttribute(id)) - (boostBonusClaimed[id] or 0)), 0)
+		if due >= 1 or bonus >= 1 then
 			local started = gatherFrom[id]
 			if started == nil then
 				started = clock
@@ -954,13 +992,21 @@ local function collect(flush: boolean)
 			local waited = clock - started
 			local settling = clock - closeupSeen < CAMERA_SETTLE
 			if flush or (waited >= FX.BoostGather and (not settling or waited >= FX.BoostGather + BOOST_WAIT_MAX)) then
-				local room = earned - claimed
-				if id ~= "Golden" then
-					room = math.min(room, plain - distanceClaimed - othersClaimed - othersPending)
+				local give = 0
+				if due >= 1 then
+					local room = earned - claimed
+					if id ~= "Golden" then
+						room = math.min(room, plain - distanceClaimed - othersClaimed - othersPending)
+					end
+					give = math.min(math.floor(due), room)
+					if give < 1 then
+						give = 0
+					end
 				end
-				local give = math.min(math.floor(due), room)
+				if give + bonus >= 1 then
+					launch(id, give + bonus, bonus)
+				end
 				if give >= 1 then
-					launch(id, give)
 					claimedBy[id] = (claimedBy[id] or 0) + give
 					claimed += give
 					due -= give
@@ -968,6 +1014,11 @@ local function collect(flush: boolean)
 						othersClaimed += give
 					end
 					counter:SetAttribute("Boost_" .. id, claimedBy[id])
+				end
+				if bonus >= 1 then
+					boostBonusClaimed[id] = (boostBonusClaimed[id] or 0) + bonus
+					boostBonusSent += bonus
+					counter:SetAttribute("BoosterBonusClaimed", boostBonusSent) -- 검사 도구가 봄
 				end
 				gatherFrom[id] = nil
 			end
