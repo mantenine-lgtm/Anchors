@@ -1,7 +1,7 @@
 -- 사람마다 부품 6종(종류별 1개)의 레어도·레벨·경험치·돌파(★)·모양 (만렙 Config.Progress.MaxLevel). 시작은 6종 모두 일반 Lv1 ★1,
 -- 모양은 그 종류의 첫 일반 부품(Catalog.starter). 뽑은 부품의 이름·모양은 종류마다 도감(owned)에 모입니다.
 -- 서버가 켜져 있는 동안 UserId 로 기억해서 나갔다 들어와도 이어집니다. 저장(DataStore)은 아직 없습니다(코인과 같음).
--- 비행 중 1초마다 탄 사람의 부품 6개가 경험치를 얻습니다 (Round 가 Config.Progress.SendInterval 마다 몰아서 줌).
+-- 비행 중 1초마다 탄 사람의 부품 6개가 경험치를 얻습니다 (멀리 갈수록 스테이지 배율만큼 더. Round 가 Config.Progress.SendInterval 마다 몰아서 줌).
 -- 레벨은 돌파 한도(Leveling.cap)에서 멈추고 남는 경험치는 쌓아 둡니다. 뽑기(GachaService → applyPull)로 돌파하면 한꺼번에 오름.
 -- 그 사람 화면에만 'PartProgress' 신호로 알립니다:
 --   { lv = { 종류 = 레벨 }, exp = { 종류 = 지금 레벨에서 쌓인 경험치 }, rarity = { 종류 = 레어도 }, ups = { 종류 = 이번에 오른 레벨 수 },
