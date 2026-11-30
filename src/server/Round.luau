@@ -15,6 +15,7 @@ local Leveling = require(Shared:WaitForChild("Leveling"))
 local Missions = require(Shared:WaitForChild("Missions"))
 local Net = require(Shared:WaitForChild("Net"))
 local Parts = require(Shared:WaitForChild("Parts"))
+local PlanetRules = require(Shared:WaitForChild("PlanetRules"))
 local Planets = require(Shared:WaitForChild("Planets"))
 local Route = require(Shared:WaitForChild("Route"))
 local Scoring = require(Shared:WaitForChild("Scoring"))
@@ -73,6 +74,7 @@ local options = {
 	gear = Config.Gear.Default,
 	fever = Fever.mode(Config.Fever.Default), -- 부품 피버 시험 방식 (보통 / 전부 피버 / 끄기)
 	tap = TapMission.mode(Config.Tap.Default), -- 연타 미션 시험 방식 (보통 / 전부 연타 / 끄기)
+	planetRules = PlanetRules.mode(Config.PlanetRules.Default), -- 행성마다 다른 규칙 시험 방식 (보통 / 끄기)
 }
 
 local function now(): number
@@ -203,6 +205,7 @@ local function showOptions()
 	state:SetAttribute("OptGear", options.gear)
 	state:SetAttribute("OptFever", options.fever)
 	state:SetAttribute("OptTap", options.tap)
+	state:SetAttribute("OptPlanetRules", options.planetRules)
 end
 
 -- 조립 화면에 쓸 값: 부품 종류별 합계와 이번 판 장비 이름.
@@ -326,6 +329,17 @@ local function pickCaptain(crew: { Member }): Member?
 	return candidates[pick(#candidates)]
 end
 
+-- 이번 판 행성 규칙 (Config.PlanetRules, PlanetRules.luau): 조립이 시작할 때의 발사 행성으로 정하고 정산이 끝날 때까지 그대로.
+-- RoundState 의 RulesPlanet 에 그 행성 Id 를 적어 화면(코인 연출·전광판·위쪽 제목)도 같은 규칙을 씀 (규칙 '끄기'면 빈 글자 = 기본 규칙).
+-- 규칙 숫자는 화면에 보여 주지 않음 (Nick 11-29)
+local function lockRules(round: any)
+	round.planetId = currentPlanetId()
+	local id = PlanetRules.activeId(round.planetId, options.planetRules)
+	round.rulesId = id
+	round.rules = PlanetRules.get(id)
+	state:SetAttribute("RulesPlanet", id)
+end
+
 -- 조립 중 수치: 꽂힌 부품만으로 종류별 합계와 예상 거리를 계산해 알림 (기획서 '장착 연출': 꽂으면 예상 거리가 오름).
 -- 꽂힌 부품이 바뀌었을 때만, RecalcInterval 보다 자주는 하지 않음 (force 면 바로).
 local function refreshAssembly(round: any, force: boolean)
@@ -339,7 +353,8 @@ local function refreshAssembly(round: any, force: boolean)
 	round.totals = totals
 	local rate = Config.Rewards.ExpectedRate
 	round.expectedTap = TapMission.expected(#round.crew, options.tap) -- 연타 미션 평균 배율 (승무원 × 한 사람 평균 횟수)
-	round.expectedKm = FlightSim.predict(totals, 0, rate, Fever.expected(rate, options.fever), round.expectedTap, options.tap)
+	local rules = round.rules
+	round.expectedKm = FlightSim.predict(totals, 0, rate, Fever.expected(rate, options.fever, rules.Fever), round.expectedTap, options.tap, rules)
 	state:SetAttribute("ExpectedKm", round.expectedKm)
 	showBuild(totals :: any, round.gearName)
 end
@@ -465,6 +480,9 @@ local function runBuild(joined: { Player }): any
 		missionCount = 0,
 		missionBonus = 0, -- 미션 1번 성공에 받는 코인 (비행이 시작할 때 예상 거리로 정함, Scoring.missionBonus)
 		expectedTap = 1, -- 연타 미션 평균 배율 (refreshAssembly). 디버그 빨리 감기 때 건너뛴 연타 미션에 씀
+		planetId = "", -- 이번 판 발사 행성 Id (lockRules)
+		rulesId = "", -- 이번 판 규칙을 정한 행성 Id (lockRules. 규칙 '끄기'면 빈 글자)
+		rules = PlanetRules.default(), -- 이번 판 행성 규칙 (lockRules)
 		rateSum = 0,
 		humanAttempts = 0,
 		humanSuccesses = 0,
@@ -472,6 +490,7 @@ local function runBuild(joined: { Player }): any
 		ended = false,
 		fastForward = false, -- 디버그: 위기 구간 직전으로 건너뛰기
 	}
+	lockRules(round)
 	refreshAssembly(round, true)
 	current = round
 	setPhase("Build", Config.Phase.Build)
@@ -762,7 +781,7 @@ local function rollFever(round: any): { [Member]: number }
 	local mine: { [Member]: number } = {}
 	local fevered, placed = 0, 0
 	for _, member: Member in ipairs(round.crew) do
-		local chance = Fever.chance(member.lastResult == "success", options.fever)
+		local chance = Fever.chance(member.lastResult == "success", options.fever, round.rules.Fever)
 		local count = 0
 		for _, info in ipairs(Config.Parts.Types) do
 			if Assembly.hasPart(session, member, info.Id) then
@@ -853,6 +872,7 @@ local function awardPartExp(round: any, force: boolean)
 	if not (gain > 0) then
 		return
 	end
+	gain *= round.rules.Exp -- 행성 규칙의 경험치 배율
 	for _, member in ipairs(round.crew) do
 		local player = member.player
 		if player and not member.left and player.Parent == Players then
@@ -862,10 +882,10 @@ local function awardPartExp(round: any, force: boolean)
 end
 
 local function runFlight(round: any)
-	local sim = FlightSim.new(round.totals, round.captainBonus)
+	local sim = FlightSim.new(round.totals, round.captainBonus, round.rules)
 	round.sim = sim
-	-- 미션 보너스: 이번 판 예상 코인으로 한 번 정해서 이 비행의 미션은 모두 같은 값 (Config.Rewards.MissionBonusShare)
-	round.missionBonus = Scoring.missionBonus(round.expectedKm)
+	-- 미션 보너스: 이번 판 예상 코인으로 한 번 정해서 이 비행의 미션은 모두 같은 값 (Config.Rewards.MissionBonusShare, 행성 코인 배율 포함)
+	round.missionBonus = Scoring.missionBonus(round.expectedKm, round.rules.Coins)
 	state:SetAttribute("MissionBonus", round.missionBonus)
 	state:SetAttribute("HotTime", sim.stats.hot)
 	state:SetAttribute("FuelTime", sim.stats.fuel)
@@ -1247,14 +1267,15 @@ local function runResults(round: any)
 	local goldenKm = if round.goldenFromKm ~= nil then math.max(0, distance - round.goldenFromKm) else 0
 	local goldenInfo = Boosters.get("Golden")
 	local goldenMultiplier = if goldenInfo then goldenInfo.Value else 1
+	local coinScale = round.rules.Coins -- 행성 규칙의 코인 배율 (화면의 이번 비행 코인도 같은 값으로 셈)
 
 	for _, player in ipairs(Players:GetPlayers()) do
 		local member: Member? = round.byPlayer[player]
 		local me: any = nil
 		if member and not member.left then
-			local coins = Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus)
-			local goldenCoins = coins - Scoring.coins(distance, member.afk, nil, nil, member.bonus)
-			local bonusCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier)
+			local coins = Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus, coinScale)
+			local goldenCoins = coins - Scoring.coins(distance, member.afk, nil, nil, member.bonus, coinScale)
+			local bonusCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, nil, coinScale)
 			local tickets = awardTickets[member.id] or 0
 			local newBest = distance > getNumber(player, "BestKm")
 			if newBest then
@@ -1301,6 +1322,8 @@ local function runResults(round: any)
 		ticketsUsed = round.ticketsUsed,
 		thanks = humanThanks,
 		launch = round.launchQuality,
+		planet = Planets.get(round.planetId).Name,
+		rules = round.rulesId ~= "", -- 행성 규칙이 켜진 판인지 (디버그 '끄기'면 false)
 	})
 
 	lastKingUserId = if kingId then memberById[kingId].userId else 0
@@ -1331,6 +1354,7 @@ local function cleanup()
 	state:SetAttribute("CaptainUserId", 0)
 	state:SetAttribute("CaptainName", "")
 	state:SetAttribute("CaptainSeat", 0)
+	state:SetAttribute("RulesPlanet", "")
 	resetFlightState()
 	Seating.releaseAll()
 	-- 다음 판은 정산 때 슬롯으로 뽑은 행성에서 (모두 발사장으로 돌아간 뒤에 바꿈).
@@ -1548,6 +1572,7 @@ function Round.start()
 	state:SetAttribute("ExpectedKm", 0)
 	state:SetAttribute("BestKm", 0)
 	state:SetAttribute("LaunchAt", 0)
+	state:SetAttribute("RulesPlanet", "") -- 이번 판 규칙을 정한 행성 (판이 없으면 빈 글자)
 	showBuild(nil, "")
 	resetFlightState()
 	showOptions()
@@ -1578,11 +1603,30 @@ function Round.skip()
 	skipRequested = true
 end
 
+-- 발사 전(조립·카운트다운)이면 지금 행성·규칙 방식으로 이번 판 규칙을 다시 정하고 예상 거리도 다시 셈 (디버그로 바꿨을 때).
+-- 비행이 시작된 뒤에는 그 판 규칙을 그대로 둠 (다음 판부터)
+local function relockRules()
+	local round = current
+	if round == nil or round.sim ~= nil then
+		return
+	end
+	lockRules(round)
+	refreshAssembly(round, true)
+end
+
 -- 목록 순서대로 다음 행성으로 바꾸고 그 이름을 돌려줌 (디버그 패널에서 행성을 하나씩 넘겨 볼 때)
 function Round.nextPlanet(): string
 	local planet = Planets.after(currentPlanetId())
 	setPlanet(planet)
+	relockRules()
 	return planet.Name
+end
+
+-- 행성 규칙 시험 방식 (보통 / 끄기). 발사 전이면 이번 판부터, 비행 중이면 다음 판부터
+function Round.setPlanetRules(id: string)
+	options.planetRules = PlanetRules.mode(id)
+	showOptions()
+	relockRules()
 end
 
 function Round.setBotFill(count: number)

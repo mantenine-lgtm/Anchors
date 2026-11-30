@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Fever = require(Shared:WaitForChild("Fever"))
 local Net = require(Shared:WaitForChild("Net"))
+local PlanetRules = require(Shared:WaitForChild("PlanetRules"))
 local TapMission = require(Shared:WaitForChild("TapMission"))
 
 local Metrics = require(script.Parent.Metrics)
@@ -78,6 +79,9 @@ local function handle(player: Player, command: any, value: any)
 		end
 	elseif command == "Planet" then
 		reply(player, "행성을 바꿨습니다: " .. Round.nextPlanet())
+	elseif command == "PlanetRules" and typeof(value) == "string" then
+		Round.setPlanetRules(value)
+		reply(player, "행성 규칙: " .. PlanetRules.modeName(value) .. " (발사 전이면 이번 판부터)")
 	elseif command == "Metrics" then
 		Metrics.print()
 		reply(player, Metrics.summary())

@@ -78,21 +78,37 @@ function Route.heat(km: number, speedKmPerSecond: number): number
 	return fast * air
 end
 
--- 스테이지 번호, 그 스테이지 안에서의 진행(0~1), 다음 스테이지까지 남은 km
-function Route.progress(km: number): (number, number, number)
+-- 스테이지 번호, 그 스테이지 안에서의 진행(0~1), 다음 스테이지까지 남은 km.
+-- routeEnd = 이번 판 탈출 지점(폭발권 밖, 행성 규칙 EscapeKm. 안 주면 Config.Flight.RouteEnd): 그 스테이지가 탈출 지점 너머에서
+-- 끝나면 탈출 지점까지, 마지막 스테이지는 탈출 지점이 더 멀면 거기까지 (폭발권 밖이 마지막 도착 지점)
+function Route.progress(km: number, routeEnd: number?): (number, number, number)
+	if routeEnd ~= nil and km >= routeEnd then
+		-- 이미 탈출함: 탈출 지점에서 끝나는 스테이지 (탈출 지점이 스테이지 경계여도 다음 스테이지로 넘기지 않음)
+		for i, stage in ipairs(stages) do
+			if routeEnd <= stage.EndKm then
+				return i, 1, 0
+			end
+		end
+		return #stages, 1, 0
+	end
 	local index = Route.stageIndex(km)
 	local startKm = Route.stageStartKm(index)
 	local endKm = Route.stage(index).EndKm
+	if routeEnd ~= nil and routeEnd > startKm then
+		endKm = if index >= #stages then math.max(endKm, routeEnd) else math.min(endKm, routeEnd)
+	end
 	local span = math.max(endKm - startKm, 1e-9)
 	local fraction = math.clamp((km - startKm) / span, 0, 1)
 	return index, fraction, math.max(endKm - km, 0)
 end
 
--- 전광판 추격 화면의 가로 위치: 0 (출발) ~ 1 (루트 끝). 로그 눈금이라 초반 스테이지도 보임.
+-- 전광판 추격 화면의 가로 위치: 0 (출발) ~ 1 (루트 끝 = 폭발권 밖). 로그 눈금이라 초반 스테이지도 보임.
 -- LOG_REF_KM(50 m)보다 짧은 거리는 거의 고른 눈금이라, 발사 직후부터 로켓이 움직여 보입니다.
+-- routeEnd = 이번 판 탈출 지점 (행성 규칙 EscapeKm, 안 주면 Config.Flight.RouteEnd): 탈출하는 순간 결승선에 닿음
 local LOG_REF_KM = 0.05
-function Route.logPosition(km: number): number
-	local total = math.log10(1 + Config.Flight.RouteEnd / LOG_REF_KM)
+function Route.logPosition(km: number, routeEnd: number?): number
+	local finish = if routeEnd ~= nil and routeEnd > 0 then routeEnd else Config.Flight.RouteEnd
+	local total = math.log10(1 + finish / LOG_REF_KM)
 	return math.clamp(math.log10(1 + math.max(km, 0) / LOG_REF_KM) / total, 0, 1)
 end
 
