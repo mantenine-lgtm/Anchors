@@ -1,6 +1,8 @@
 -- 부스터 메뉴: 비행 중 화면 왼쪽에 떠 있는 부스터 6종 버튼. 누르면 바로 씁니다.
 -- 종류마다 한 비행에 로켓 전체에서 1번 (먼저 누른 사람이 씀). 티켓을 1장씩 씁니다.
--- 버튼 칸 아래 줄에 지금 상태를 적습니다: 티켓 1 / 위기 때만 / 티켓 없음 / 사용 중… / 12초(효과 남은 시간) / 적용 중 / 사용됨.
+-- 버튼 칸 아래 줄에 지금 상태를 적습니다: 티켓 1 / 위기 때만 / 값(티켓이 없을 때) / 사용 중… / 12초(효과 남은 시간) / 적용 중 / 사용됨.
+-- 티켓이 없을 때 누르면 티켓 1장 구매 창(Roblox)을 띄우고, 사면 그 부스터를 바로 씁니다 (Nick 12-04, 값·구매는 ShopUi).
+-- 머리글 오른쪽의 + 는 상점 창(티켓 6장 묶음도 있음)을 엽니다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
@@ -12,6 +14,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Lang = require(Shared:WaitForChild("Lang"))
 local Net = require(Shared:WaitForChild("Net"))
 
+local ShopUi = require(script.Parent:WaitForChild("ShopUi"))
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
@@ -40,6 +43,7 @@ local STATUS_SIZE = if TOUCH_ONLY then 14 else 13
 local GAP = 6
 local COLS = 2
 local HEADER = 26
+local SHOP_WIDTH = if TOUCH_ONLY then 40 else 30 -- 머리글 오른쪽 끝의 + (상점 창 열기)
 BoosterMenu.Left = 16
 BoosterMenu.Width = COLS * TILE + (COLS - 1) * GAP
 
@@ -59,6 +63,9 @@ local tooltip: TextLabel
 local tooltipUntil = 0
 local tiles: { Tile } = {}
 local pendingUntil: { [string]: number } = {} -- 누른 뒤 서버 답을 기다리는 동안 (os.clock 기준)
+-- 티켓 없이 눌러 구매 창을 띄운 부스터: 티켓이 들어오면 바로 씀 (wantUntil 까지만 기억, os.clock 기준)
+local wantId: string? = nil
+local wantUntil = 0
 
 -- 부스터의 색 (사용 알림의 화면 번쩍임도 같은 색)
 function BoosterMenu.colorOf(id: string): Color3
@@ -89,9 +96,18 @@ local function status(tile: Tile): (boolean, string, string)
 		return false, Lang.t("위기 때만"), "locked"
 	end
 	if State.myNumber("Tickets") < tile.info.Cost then
+		if ShopUi.canBuy(Config.Shop.QuickBuy) then
+			return false, ShopUi.priceText(Config.Shop.QuickBuy), "buy" -- 누르면 구매 창
+		end
 		return false, Lang.t("티켓 없음"), "locked"
 	end
 	return true, Lang.f("티켓 %d", tile.info.Cost), "ready"
+end
+
+-- 서버에 부스터 사용을 보냄
+local function use(id: string)
+	pendingUntil[id] = os.clock() + Config.Boosters.PendingSeconds
+	Net.event("UseItem"):FireServer(id)
 end
 
 local function press(tile: Tile)
@@ -115,13 +131,40 @@ local function press(tile: Tile)
 		return
 	end
 	if State.myNumber("Tickets") < info.Cost then
-		toast(Lang.t("티켓이 없습니다. 티켓은 시상으로 받습니다"))
-		State.emit("Sound", "Wrong")
+		-- 티켓 1장 구매 창을 띄우고, 사면 이 부스터를 바로 쓰도록 기억해 둠
+		if ShopUi.buy(Config.Shop.QuickBuy) then
+			wantId = id
+			wantUntil = os.clock() + Config.Shop.WantSeconds
+			State.emit("Sound", "Press")
+		else
+			toast(Lang.t("티켓이 없습니다"))
+			State.emit("Sound", "Wrong")
+		end
 		return
 	end
-	pendingUntil[id] = os.clock() + Config.Boosters.PendingSeconds
 	State.emit("Sound", "Press")
-	Net.event("UseItem"):FireServer(id)
+	use(id)
+end
+
+-- 구매 창을 띄워 둔 부스터: 티켓이 들어왔으면 바로 씀. 비행이 끝났거나(다음 판으로 넘어가지 않게 바로 잊음) 그사이 못 쓰게 됐으면 티켓만 남김
+local function useWanted()
+	local id = wantId
+	if id == nil then
+		return
+	end
+	local info = Boosters.get(id)
+	if info == nil or os.clock() > wantUntil or not State.flying() or State.role() ~= "Crew" then
+		wantId = nil
+		return
+	end
+	if State.myNumber("Tickets") < info.Cost then
+		return -- 아직 결제 중
+	end
+	wantId = nil
+	if State.flag(Boosters.usedAttribute(id)) or (id == "RescueFuel" and not State.flag("Crisis")) then
+		return
+	end
+	use(id)
 end
 
 -- 마우스를 올리면 버튼 오른쪽에 설명 (터치 기기는 쓰고 나면 위쪽 알림으로 알 수 있음)
@@ -196,12 +239,27 @@ function BoosterMenu.init()
 		Size = UDim2.fromOffset(BoosterMenu.Width, HEADER + rows * TILE + (rows - 1) * GAP),
 		Visible = false,
 	})
+	-- 머리글은 + 버튼 왼쪽까지만: 티켓 수가 길어지면(두 자리·다른 언어) 글자를 줄여서 + 를 가리지 않게
 	header = Ui.label(menu, "Header", Lang.t("부스터"), 16, {
-		Size = UDim2.new(1, 0, 0, HEADER - 4),
+		Size = UDim2.new(1, -(SHOP_WIDTH + 4), 0, HEADER - 4),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.Dim,
 		TextStrokeTransparency = 0.3,
+		TextScaled = true,
 	})
+	Ui.make("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 10, Parent = header })
+	-- 상점 창 열기 (티켓 6장 묶음). 머리글 오른쪽 끝
+	local shopButton = Ui.button(menu, "BoosterShop", "+", 20, C.Green:Lerp(C.Panel, 0.35), {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.fromOffset(SHOP_WIDTH, HEADER - 4),
+	})
+	Ui.corner(shopButton, 7)
+	Ui.stroke(shopButton, C.Green, 1, 0)
+	shopButton.Activated:Connect(function()
+		State.emit("Sound", "Press")
+		State.emit("ShopOpen")
+	end)
 	tooltip = Ui.label(menu, "BoosterTip", "", TIP_SIZE, {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Size = UDim2.fromOffset(360, 34),
@@ -220,11 +278,18 @@ function BoosterMenu.init()
 			table.clear(pendingUntil)
 		end
 	end)
+	-- 구매 창을 사지 않고 닫았으면 기억해 둔 부스터를 잊음 (나중에 상점에서 산 티켓으로 갑자기 쓰이지 않게)
+	State.on("ShopPrompt", function(_id: any, purchased: any)
+		if purchased ~= true then
+			wantId = nil
+		end
+	end)
 end
 
 function BoosterMenu.update(_dt: number)
 	local show = State.flying() and State.role() == "Crew" -- 충격파에 잡히면(엔딩) 바로 숨김
 	menu.Visible = show
+	useWanted()
 	if not show then
 		tooltip.Visible = false
 		return
@@ -267,6 +332,14 @@ function BoosterMenu.update(_dt: number)
 			tile.statusLabel.TextColor3 = C.Text
 			tile.stroke.Color = C.White
 			tile.stroke.Thickness = 2
+		elseif kind == "buy" then
+			-- 티켓이 없음: 누르면 살 수 있으니 어둡게 하지 않고 값을 금색으로
+			button.BackgroundColor3 = C.PanelLight
+			button.BackgroundTransparency = 0.1
+			tile.nameLabel.TextColor3 = C.Text
+			tile.statusLabel.TextColor3 = C.Yellow
+			tile.stroke.Color = tile.color
+			tile.stroke.Thickness = 1
 		else
 			-- 못 씀 (위기 때만·티켓 없음·사용 중·사용됨): 어둡게
 			button.BackgroundColor3 = if kind == "used" then C.Panel else C.PanelLight

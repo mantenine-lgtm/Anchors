@@ -199,14 +199,34 @@ local function buildBanner()
 	})
 end
 
--- 티켓 (보유 코인은 이 칸 왼쪽의 '보유 코인' 칸, CoinFx.luau)
+-- 티켓 (보유 코인은 이 칸 왼쪽의 '보유 코인' 칸, CoinFx.luau). 누르면 상점 창이 열림 (ShopUi, Nick 12-04): 오른쪽 끝에 초록 +
 local function buildWallet()
-	local wallet = Ui.panel(root, "Wallet", {
+	local wallet = Ui.button(root, "Wallet", "", 19, C.Panel, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -16, 0, 12),
 		Size = UDim2.fromOffset(130, 40),
+		BackgroundTransparency = 0.25,
 	})
-	walletLabel = Ui.label(wallet, "Text", "", 19, {})
+	-- 글자는 + 왼쪽까지만: 길어지면(티켓 수가 많거나 다른 언어) 줄여서 + 를 가리지 않게
+	walletLabel = Ui.label(wallet, "Text", "", 19, {
+		Position = UDim2.fromOffset(6, 0),
+		Size = UDim2.new(1, -42, 1, 0),
+		TextScaled = true,
+	})
+	Ui.make("UITextSizeConstraint", { MaxTextSize = 19, MinTextSize = 11, Parent = walletLabel })
+	local plus = Ui.label(wallet, "Plus", "+", 22, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -6, 0.5, 0),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = C.Green:Lerp(C.Panel, 0.35),
+		BackgroundTransparency = 0,
+		TextStrokeTransparency = 1,
+	})
+	Ui.corner(plus, 8)
+	wallet.Activated:Connect(function()
+		State.emit("Sound", "Press")
+		State.emit("ShopOpen")
+	end)
 end
 
 local function buildJoin()
@@ -764,7 +784,8 @@ function Hud.update(dt: number)
 	local clock = os.clock()
 	updateBanner(phase)
 
-	walletLabel.Text = Lang.f("티켓 %d", State.myNumber("Tickets"))
+	-- 서버가 내 티켓을 저장소에서 읽기 전에는 수를 적지 않음 (0 장으로 보이지 않게)
+	walletLabel.Text = if player:GetAttribute("TicketsReady") == false then Lang.t("티켓 …") else Lang.f("티켓 %d", State.myNumber("Tickets"))
 
 	placeUnderBoard()
 

@@ -33,6 +33,7 @@ Net.Events = {
 	"GachaNews", -- 서버 -> 모두: 누가 전설을 뽑았음 (축하 버튼)
 	"GachaCheer", -- 클라 -> 서버: 축하 버튼 (알림 번호)
 	"GachaCheered", -- 서버 -> 모두: 축하 수가 늘었음
+	"ShopBought", -- 서버 -> 그 사람: 결제를 확인하고 티켓을 넣었음 (상품 Id, 티켓 수). 구매 창은 화면이 Roblox 에 바로 띄움
 }
 
 local cache: { [string]: RemoteEvent } = {}

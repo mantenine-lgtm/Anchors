@@ -223,7 +223,7 @@ Config.Rescue = {
 }
 
 -- 부스터: 비행 중에 쓰는 현질 아이템 6종. 화면 왼쪽 메뉴에 떠 있고, 누르면 바로 씁니다.
--- 종류마다 한 비행에 로켓 전체에서 1번 (먼저 누른 사람이 씀). 데모는 Robux 대신 티켓을 씁니다.
+-- 종류마다 한 비행에 로켓 전체에서 1번 (먼저 누른 사람이 씀). 쓸 때마다 티켓이 Cost 장 들고, 티켓은 Robux 로 삽니다 (Config.Shop).
 -- 효과는 기획서 표 그대로이고, 수치(Seconds, Value)는 임시입니다 (기획서에 수치 없음).
 -- 모든 줄이 같은 칸을 갖게 해서 타입 검사가 편하도록, 안 쓰는 칸은 0 입니다.
 Config.Boosters = {
@@ -448,8 +448,7 @@ Config.Rewards = {
 	CoinsPerKm = 100, -- 코인 = 거리(km) × 이 값 (버림). 경제 v9 (Nick 11-28 "코인 얻는 양도 늘리고 소모량도 늘릴 것"): 10 → 100
 	StartCoins = 10000, -- 서버에 들어올 때 받는 코인 (처음 값으로 뽑기 두 번)
 	AfkCoinFactor = 0.5,
-	AwardTickets = 1, -- 시상 1개당 티켓
-	StartTickets = 3, -- 임시: 서버에 들어올 때 받는 티켓 (첫 판부터 부스터를 눌러 볼 수 있게)
+	AwardTickets = 0, -- 시상 1개당 티켓. Nick 12-04: 티켓을 Robux 로 팔면서 시상 티켓은 없앰 (전에는 1장이라 혼자 해도 판마다 2~3장이 생겼음)
 	ExpectedRate = 0.85, -- 빌드 페이즈 예상 거리에 쓰는 미션 성공률
 	-- 미션 보너스 (Nick 11-29 "미션 성공하면 코인을 보너스로 더 넣어주고", 수치는 임시): 방향·연타 미션에 성공할 때마다 그 사람만
 	-- 이번 판 예상 코인(조립 때 예상 거리 × CoinsPerKm)의 MissionBonusShare 만큼 더 받음 (앞 두 자리만 남기고 반올림, 적어도
@@ -682,10 +681,34 @@ Config.EngineSound = {
 	MaxLevel = 1.6, -- 크기 비율 상한
 }
 
--- 디버그 패널을 쓸 수 있는 사람
+-- 상점 (Nick 12-04 "79로벅스 기준, 6종팩 5000원"): 부스터 티켓을 Robux 로 팝니다 (Roblox 개발자 상품, server/Shop·client/ShopUi).
+-- 티켓 1장 = 부스터 1번 (종류 아무거나, Config.Boosters 의 Cost). 6장 묶음이면 한 비행에 6종을 모두 쓸 수 있습니다.
+-- ProductId 는 Roblox 에 만든 상품 번호 (Creator Hub › Monetization › Developer Products). 실제로 받는 값은 Roblox 에 적은 값이고,
+-- Robux 는 화면이 그 값을 아직 못 읽었을 때 보여 주는 값이라 Roblox 쪽 값을 바꾸면 여기도 같이 바꿉니다. ProductId 가 0 이면 안 팖.
+-- 티켓은 계정마다 저장합니다 (DataStore StoreName, 키 "u" .. UserId): 산 티켓은 나갔다 와도·다른 서버에서도 그대로.
+-- 코인·부품·최고 기록은 아직 저장하지 않습니다 (나가면 처음으로)
+Config.Shop = {
+	Products = {
+		{ Id = "Ticket1", ProductId = 3739508467, Robux = 79, Tickets = 1, Name = "티켓 1장", Desc = "부스터 1번" },
+		{ Id = "Ticket6", ProductId = 3739508540, Robux = 299, Tickets = 6, Name = "티켓 6장", Desc = "6종 모두 한 번씩" },
+	},
+	QuickBuy = "Ticket1", -- 티켓 없이 부스터 버튼을 누르면 바로 사는 상품
+	FirstGift = 3, -- 처음 온 계정에 한 번만 주는 티켓 (저장됨. 전에는 서버에 들어올 때마다 3장)
+	StoreName = "RoflyWallet",
+	SaveInStudio = false, -- Studio 테스트는 저장소를 건드리지 않고 그 접속 동안만 기억 (실서버 티켓이 섞이지 않게). 저장까지 시험할 때만 true
+	LoadTries = 3, -- 들어올 때 저장소 읽기를 이만큼 다시 해 봄 (그래도 안 되면 RetrySeconds 마다 계속)
+	RetrySeconds = 15, -- 저장소 읽기·쓰기가 실패했을 때 다시 해 보는 간격(초)
+	ReceiptsKept = 60, -- 계정마다 기억하는 지난 구매 번호 수 (같은 구매를 두 번 주지 않게. 오래된 것부터 지움)
+	OpsKept = 20, -- 계정마다 기억하는 지난 티켓 변화 번호 수 (답을 못 받아 다시 보낸 저장을 두 번 적용하지 않게. 오래된 것부터 지움)
+	CloseSeconds = 20, -- 서버가 꺼질 때 못 쓴 티켓 변화를 저장하려고 기다리는 최대 시간(초)
+	RejoinSeconds = 30, -- 같은 계정이 나가자마자 다시 들어오면, 나갈 때의 저장이 끝나기를 이만큼까지 기다렸다가 읽음(초)
+	WantSeconds = 90, -- 부스터 버튼으로 구매 창을 띄운 뒤 이 시간 안에 티켓이 들어오면 그 부스터를 바로 씀
+}
+
+-- 디버그 패널을 쓸 수 있는 사람. Nick 12-04 "디버그 메뉴도 없애줘야함": 공개 서버에서는 게임 주인에게도 안 보이게 (Studio 테스트에서만)
 Config.Debug = {
 	AllowInStudio = true,
-	AllowCreator = true,
+	AllowCreator = false,
 	CoinGrant = 100000000, -- 디버그 패널의 "코인 +" 버튼 한 번에 주는 코인 (뽑기를 많이 눌러 보기)
 }
 

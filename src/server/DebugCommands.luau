@@ -1,4 +1,4 @@
--- 디버그 패널 명령 (데모 전용). Studio 에서 실행 중이거나 게임 주인만 쓸 수 있습니다.
+-- 디버그 패널 명령 (데모 전용). Studio 테스트에서만 쓸 수 있습니다 (Config.Debug. 공개 서버에서는 게임 주인도 못 씀: Nick 12-04).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +14,7 @@ local TapMission = require(Shared:WaitForChild("TapMission"))
 local Metrics = require(script.Parent.Metrics)
 local PartProgress = require(script.Parent.PartProgress)
 local Round = require(script.Parent.Round)
+local Shop = require(script.Parent.Shop)
 
 local DebugCommands = {}
 
@@ -39,8 +40,7 @@ local function handle(player: Player, command: any, value: any)
 		Round.skip()
 		reply(player, "다음 단계로 넘어갑니다")
 	elseif command == "Ticket" then
-		local tickets = player:GetAttribute("Tickets")
-		player:SetAttribute("Tickets", (if typeof(tickets) == "number" then tickets else 0) + 1)
+		Shop.add(player, 1)
 		reply(player, "티켓 +1")
 	elseif command == "Coins" then
 		local coins = player:GetAttribute("Coins")
