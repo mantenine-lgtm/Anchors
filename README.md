@@ -201,6 +201,8 @@ ROFLY(로블록스FLY) 게임 저장소. [Rojo](https://rojo.space)로 VS Code�
   코인·부품·최고 기록은 아직 저장하지 않습니다(나가면 처음으로).
 - **구매 처리:** 서버(`src/server/Shop.luau`)가 Roblox 결제 알림(`ProcessReceipt`)을 받아 티켓을 저장한 뒤에만 '줬다'고 답합니다.
   저장이 안 되면 Robux는 보류되고 Roblox가 나중에 다시 알립니다. 같은 결제를 여러 번 알려도 한 번만 줍니다.
+- **저장이 실패했을 때:** 쓴 티켓은 화면에서 바로 줄고, 저장은 될 때까지 다시 합니다(나갈 때·서버가 꺼질 때는 바로).
+  저장 요청은 실패로 답이 와도 실제로는 적혔을 수 있어서, 변화마다 번호를 붙여 같은 번호로 다시 보냅니다(한 번만 적용 → 티켓이 두 번 깎이지 않음).
 - **Studio 테스트:** 저장소를 건드리지 않고 그 접속 동안만 기억합니다(들어올 때마다 3장). 구매 창은 테스트 구매라 Robux가 들지 않습니다.
   저장까지 시험하려면 Game Settings › Security › Enable Studio Access to API Services를 켜고 `Config.Shop.SaveInStudio = true`로
   돌립니다(실서버 티켓과 같은 저장소를 쓰니 시험 뒤에는 되돌립니다).
