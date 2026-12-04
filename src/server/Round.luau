@@ -26,6 +26,7 @@ local Bots = require(script.Parent.Bots)
 local Metrics = require(script.Parent.Metrics)
 local PartProgress = require(script.Parent.PartProgress)
 local Seating = require(script.Parent.Seating)
+local Shop = require(script.Parent.Shop)
 local World = require(script.Parent.World)
 
 local Round = {}
@@ -1060,11 +1061,10 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 	end
 	local player = member.player
 	if player then
-		local tickets = getNumber(player, "Tickets")
-		if tickets < info.Cost then
-			return false, { "티켓이 없습니다. 티켓은 시상으로 받습니다" }
+		-- 티켓은 상점(Shop)이 계정마다 저장함. 모자라면 화면이 구매 창을 띄우므로 여기까지 오는 일은 드묾
+		if not Shop.spend(player, info.Cost) then
+			return false, { "티켓이 없습니다" }
 		end
-		player:SetAttribute("Tickets", tickets - info.Cost)
 		round.ticketsUsed += info.Cost
 	end
 
@@ -1304,7 +1304,7 @@ local function runResults(round: any)
 			end
 			player:SetAttribute("Coins", getNumber(player, "Coins") + coins)
 			if tickets > 0 then
-				player:SetAttribute("Tickets", getNumber(player, "Tickets") + tickets)
+				Shop.add(player, tickets)
 			end
 			local rank, people = Scoring.rank(member.id, contributions, entries)
 			me = {
@@ -1408,7 +1408,7 @@ end
 
 -- ------------------------------------------------------------ 플레이어
 local function onPlayerAdded(player: Player)
-	player:SetAttribute("Tickets", Config.Rewards.StartTickets)
+	-- 티켓(속성 Tickets)은 상점(Shop)이 저장소에서 읽어 넣음
 	player:SetAttribute("Coins", Config.Rewards.StartCoins) -- 처음 값으로 뽑기 두 번 (경제 v9·v10)
 	player:SetAttribute("BestKm", 0)
 	player:SetAttribute("Joined", false)

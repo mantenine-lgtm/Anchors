@@ -1,4 +1,4 @@
--- 디버그 패널 (데모 전용). Studio 에서 실행 중이거나 게임 주인에게만 보입니다.
+-- 디버그 패널 (데모 전용). Studio 테스트에서만 보입니다 (Config.Debug. 공개 서버에서는 게임 주인에게도 안 보임: Nick 12-04).
 -- 버튼을 누르면 서버에 명령을 보내고, 서버가 권한을 다시 확인합니다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
