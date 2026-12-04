@@ -72,11 +72,13 @@ local MAX_PULSE = 0.18
 local POPUP_SECONDS = 1.4
 -- 이번 비행 '+N' 글자 (Nick 12-04: 상자 없이 + 숫자만, 대신 잘 보이게). 보유 코인 숫자(24)보다 크고 굵은 노란 글자에
 -- 어두운 외곽선을 둘러 밝은 하늘·어두운 선실 어디서나 또렷하고, 코인이 닿을 때마다 커졌다 돌아오며 하얗게 번쩍임
+-- (많이 들어올수록 크게 커지고 더 하얗게. 자주 들어오는 작은 거리 코인에는 살짝만)
 local GAIN_WIDTH = CoinFx.Width - TEXT_X -- 보유 코인 숫자의 왼쪽 끝 ~ 칸 오른쪽 끝
 local GAIN_SIZE = 32 -- 평소 글자 크기
 local GAIN_MIN = 16 -- 숫자가 아주 길어 줄일 때의 한도
 local GAIN_POP = 0.2 -- 코인이 닿을 때 글자가 커지는 최대 비율 (가장 큰 무더기)
 local GAIN_POP_MIN = 0.07 -- 가장 작은 코인이 닿을 때
+local GAIN_FLASH_MIN = 0.35 -- 가장 작은 코인이 닿을 때의 번쩍임 (0.3초마다 들어오는 거리 코인에는 은은하게, 큰 무더기는 1 = 가장 하얗게)
 local GAIN_TINTS = 6 -- 번쩍임 색 단계 수 (하양 -> 노랑)
 local GAIN_STROKE = 2.5 -- 외곽선 두께
 local GAIN_OUTLINE = Color3.fromRGB(34, 22, 6) -- 외곽선 색 (아주 어두운 갈색)
@@ -885,7 +887,7 @@ local function arrive(sprite: Sprite)
 	pulse = math.max(pulse, 0.04 + (MAX_PULSE - 0.04) * burst.power)
 	glow = math.max(glow, burst.power)
 	gainPop = math.max(gainPop, GAIN_POP_MIN + (GAIN_POP - GAIN_POP_MIN) * burst.power)
-	gainFlash = 1
+	gainFlash = math.max(gainFlash, GAIN_FLASH_MIN + (1 - GAIN_FLASH_MIN) * burst.power)
 	coinSound(sprite)
 	if not burst.landed then
 		burst.landed = true
