@@ -134,7 +134,6 @@ return {
 	["신기록!"] = "New record!",
 	["최고 기록"] = "Best",
 	["보유 코인"] = "Coins",
-	["이번 비행"] = "This flight",
 	["미션 보너스"] = "Mission Bonus",
 	-- 부스터 (BoosterMenu)
 	["%d초"] = "%ds",

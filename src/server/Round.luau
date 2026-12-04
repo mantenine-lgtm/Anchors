@@ -1099,7 +1099,7 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 	round.used[boosterId] = item
 	round.lastItem = item
 	-- 부스터 보너스 (Nick 11-30 "부스터 1개당 4~5배 보상"): 쓴 사람만이 아니라 탄 사람 모두(봇 빼고)가 받음. 정산 코인에 더하고,
-	-- 화면은 Bonus_<Id> 를 보고 그 부스터 색 코인으로 크게 터뜨려 '이번 비행' 칸에 넣음 (CoinFx)
+	-- 화면은 Bonus_<Id> 를 보고 그 부스터 색 코인으로 크게 터뜨려 이번 비행 코인('+N')에 넣음 (CoinFx)
 	for _, other: Member in ipairs(round.crew) do
 		if not other.isBot and not other.left then
 			other.bonus += round.boosterBonus
