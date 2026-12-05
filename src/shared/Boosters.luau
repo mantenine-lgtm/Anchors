@@ -52,7 +52,7 @@ function Boosters.extraAttribute(id: string): string
 end
 
 -- 이 부스터를 써서 탄 사람 모두가 한 명마다 받은 부스터 보너스 코인 (Scoring.boosterBonus, 안 썼으면 0).
--- 화면의 코인 연출이 그 부스터 색 코인으로 크게 터뜨려 '이번 비행' 칸에 넣고, 정산 코인에도 들어 있음
+-- 화면의 코인 연출이 그 부스터 색 코인으로 크게 터뜨려 이번 비행 코인('+N')에 넣고, 정산 코인에도 들어 있음
 function Boosters.bonusAttribute(id: string): string
 	return "Bonus_" .. id
 end

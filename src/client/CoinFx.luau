@@ -1,7 +1,8 @@
--- 보유 코인 칸과 비행 중 코인 연출: 화면 오른쪽 위 티켓 칸 옆에 '보유 코인' 칸을 늘 두고, 그 바로 아래에 같은 크기의
--- '이번 비행' 칸(이번 비행으로 번 코인 +N)을 둡니다 (Nick 11-29). 이번 비행 칸은 탄 사람에게 비행 ~ 정산 동안 보임.
--- - 코인이 늘 때마다(거리·부스터·미션 보너스) 코인이 내 캐릭터 머리에서 튀어올라 잠깐 떠 있다가 이번 비행 칸으로 날아가
---   쌓입니다. 칸 숫자는 코인이 칸에 닿을 때 오르고, 보유 코인 숫자도 같이 오름 (비행 전 보유 코인 + 이번 비행).
+-- 보유 코인 칸과 비행 중 코인 연출: 화면 오른쪽 위 티켓 칸 옆에 '보유 코인' 칸을 늘 두고, 그 바로 아래에 이번 비행으로
+-- 번 코인을 상자 없이 '+N' 글자로만 둡니다 (Nick 12-04: 보유 코인 칸과 같은 칸으로 두지 말고 그 밑에 + 숫자만, 대신 잘 보이게
+-- -> 보유 코인 숫자보다 큰 굵은 글자 + 어두운 외곽선, 코인이 닿을 때마다 커졌다 돌아오며 번쩍임). 탄 사람에게 비행 ~ 정산 동안 보임.
+-- - 코인이 늘 때마다(거리·부스터·미션 보너스) 코인이 내 캐릭터 머리에서 튀어올라 잠깐 떠 있다가 보유 코인 칸의 코인 그림으로
+--   날아가 쌓입니다. '+N' 숫자는 코인이 칸에 닿을 때 오르고, 보유 코인 숫자도 같이 오름 (비행 전 보유 코인 + 이번 비행).
 -- - 거리 코인: 거리만큼 쌓이는 코인은 0.3초마다 모아 작게(1~4개) 튀어오릅니다.
 -- - 부스터 코인: 부스터로 더 번 코인(서버가 알려 주는 '그 부스터 하나만 안 쓴 비행'과의 거리 차이, 황금 항로는 늘어난 코인)은
 --   부스터 색으로 잠깐 모았다가 한꺼번에 크게 튀어오릅니다 (쓴 사람을 비추는 클로즈업이 끝나 카메라가 내 캐릭터로 돌아온 뒤에).
@@ -10,16 +11,17 @@
 -- - 부스터 보너스 (Nick 11-30 "부스터 1개당 4~5배 보상"): 누가 부스터를 쓰면 탄 사람 모두가 예상 코인의 몇 배
 --   (Config.Rewards.BoosterBonusShare)를 받습니다. 서버가 Bonus_<Id> 로 알려 주면 그 부스터의 첫 무더기에 함께 실어 가장 크게
 --   튀어오릅니다 ('+N 터보 엔진'). 거리·부스터 거리 코인(earned·claimed)과는 따로 셈.
--- - 기본 카메라가 내 캐릭터를 비추면 머리 위에 '+N'(부스터면 '+N 터보 엔진')이 뜨고, 아니면(바깥 시점·클로즈업) '+N'은 이번 비행 칸
---   아래에 뜹니다. 바깥 시점에서는 로켓 안 내 자리에서, 내 캐릭터가 화면에 없으면 화면 가운데에서 튀어오릅니다.
+-- - 기본 카메라가 내 캐릭터를 비추면 머리 위에 '+N'(부스터면 '+N 터보 엔진')이 뜨고, 아니면(바깥 시점·클로즈업) 그 '+N'은
+--   이번 비행 '+N' 아래에 뜹니다. 바깥 시점에서는 로켓 안 내 자리에서, 내 캐릭터가 화면에 없으면 화면 가운데에서 튀어오릅니다.
 -- - 한 번에 들어오는 코인이 많을수록 코인 수·크기·튀어오르는 높이와 폭·글자·고리·반짝임·소리가 커지고, 적으면 작게 들어옵니다.
 --   크기는 이번 판 예상 코인(조립 때 예상 거리 × CoinsPerKm)에 대한 비율이라 장비가 좋아져도 같은 비율이면 같은 느낌입니다.
 -- - 숫자는 정산과 같은 계산(Scoring.liveCoins, 자리 비움이면 절반, 이번 판 행성 규칙의 코인 배율 State.rules().Coins)이라
---   비행이 끝나면 이번 비행 칸은 정산 화면의 '코인 +N'과, 보유 코인은 서버의 보유 코인과 같아집니다 (정산 코인을 두 번 세지 않음).
+--   비행이 끝나면 이번 비행 '+N'은 정산 화면의 '코인 +N'과, 보유 코인은 서버의 보유 코인과 같아집니다 (정산 코인을 두 번 세지 않음).
 --   효과 크기의 기준(예상 코인)에는 행성 코인 배율을 넣지 않아서, 코인이 많은 행성에서는 같은 거리에도 코인이 더 크게 튀어오름
 --   (행성마다 다른 규칙은 숫자로 보여 주지 않고 이렇게 느껴지게, Nick 11-29).
--- 수치는 Config.CoinFx. 보유 코인 칸은 모두에게 보이고, 이번 비행 칸과 날아오는 코인은 탄 사람에게만 (관전자는 코인을 받지 않음).
+-- 수치는 Config.CoinFx. 보유 코인 칸은 모두에게 보이고, 이번 비행 '+N'과 날아오는 코인은 탄 사람에게만 (관전자는 코인을 받지 않음).
 -- 코인 그림은 3D 화면 위의 평면 그림이라 가볍고(폰), 내 머리 자리는 매 프레임 카메라로 화면 자리로 바꿔 씀.
+-- 이번 비행 '+N'은 글자 하나 + 외곽선 하나뿐이고, 커지는 효과는 글자 크기를 정수 몇 단계로만 바꿈 (폰에서 글자를 매번 새로 그리지 않게).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -48,14 +50,16 @@ local rng = Random.new()
 
 -- 칸 배치 (기준 화면 1280x720 단위, 화면 폭은 1280 이상). 오른쪽 위 티켓 칸(오른쪽 끝에서 146) 왼쪽에 붙여 두어
 -- 위쪽 가운데 제목(스테이지 이름·'행성 붕괴까지 0:30'·'로켓 조립 중' 등, 가운데에서 좌우 170 안쪽)과 떨어지고,
--- 보유 코인 칸 아래 끝(48)이 그 밑의 안내 글자(52쯤부터)에 닿지 않습니다. 이번 비행 칸은 그 바로 아래(54~94)에 같은 크기로
--- 두어 안내 글자(가운데 좁은 줄)의 오른쪽, 시점·디버그 버튼(오른쪽 끝에서 166 안쪽)의 왼쪽에 들어갑니다.
+-- 보유 코인 칸 아래 끝(48)이 그 밑의 안내 글자(52쯤부터)에 닿지 않습니다. 이번 비행 '+N' 글자는 그 바로 아래 줄(56~94)에
+-- 보유 코인 숫자와 왼쪽 끝을 맞춰 두어 (칸 너비 안), 안내 글자(가운데 좁은 줄)의 오른쪽, 시점·디버그 버튼(오른쪽 끝에서 166 안쪽)의
+-- 왼쪽에 들어갑니다.
 CoinFx.Right = 176 -- 화면 오른쪽 끝에서 칸 오른쪽 끝까지 (커져도 티켓 칸과 10 띄움)
 CoinFx.Top = 8
 CoinFx.Width = 220
 CoinFx.Height = 40
-CoinFx.Gap = 6 -- 보유 코인 칸과 이번 비행 칸 사이
-CoinFx.FlightTop = CoinFx.Top + CoinFx.Height + CoinFx.Gap -- 이번 비행 칸 위 끝
+CoinFx.Gap = 8 -- 보유 코인 칸과 이번 비행 '+N' 줄 사이 (칸이 18% 커지고 테두리가 빛날 때도 커진 글자의 외곽선에 안 닿게)
+CoinFx.GainTop = CoinFx.Top + CoinFx.Height + CoinFx.Gap -- 이번 비행 '+N' 줄의 위 끝
+CoinFx.GainHeight = 38 -- 그 줄의 높이 (글자가 가장 커졌을 때도 이 안)
 local ICON = 30
 local ICON_X = 8 -- 칸 왼쪽 끝에서 코인 그림 왼쪽 끝까지
 local TEXT_X = ICON_X + ICON + 8
@@ -63,10 +67,21 @@ local TEXT_WIDTH = CoinFx.Width - TEXT_X - 8
 local NUMBER_SIZE = 24
 local NUMBER_MIN = 14
 local CAPTION_SIZE = 11
--- 코인이 들어올 때 칸이 커지는 최대 비율. 보유 코인 칸은 가운데를 두고 커져도 티켓 칸에 닿지 않고, 이번 비행 칸은
--- 오른쪽 끝을 두고 왼쪽·위아래로만 커져 오른쪽 시점 버튼에 닿지 않음
+-- 코인이 들어올 때 보유 코인 칸이 커지는 최대 비율 (가운데를 두고 커져도 티켓 칸에 닿지 않음)
 local MAX_PULSE = 0.18
 local POPUP_SECONDS = 1.4
+-- 이번 비행 '+N' 글자 (Nick 12-04: 상자 없이 + 숫자만, 대신 잘 보이게). 보유 코인 숫자(24)보다 크고 굵은 노란 글자에
+-- 어두운 외곽선을 둘러 밝은 하늘·어두운 선실 어디서나 또렷하고, 코인이 닿을 때마다 커졌다 돌아오며 하얗게 번쩍임
+-- (많이 들어올수록 크게 커지고 더 하얗게. 자주 들어오는 작은 거리 코인에는 살짝만)
+local GAIN_WIDTH = CoinFx.Width - TEXT_X -- 보유 코인 숫자의 왼쪽 끝 ~ 칸 오른쪽 끝
+local GAIN_SIZE = 32 -- 평소 글자 크기
+local GAIN_MIN = 16 -- 숫자가 아주 길어 줄일 때의 한도
+local GAIN_POP = 0.2 -- 코인이 닿을 때 글자가 커지는 최대 비율 (가장 큰 무더기)
+local GAIN_POP_MIN = 0.07 -- 가장 작은 코인이 닿을 때
+local GAIN_FLASH_MIN = 0.35 -- 가장 작은 코인이 닿을 때의 번쩍임 (0.3초마다 들어오는 거리 코인에는 은은하게, 큰 무더기는 1 = 가장 하얗게)
+local GAIN_TINTS = 6 -- 번쩍임 색 단계 수 (하양 -> 노랑)
+local GAIN_STROKE = 2.5 -- 외곽선 두께
+local GAIN_OUTLINE = Color3.fromRGB(34, 22, 6) -- 외곽선 색 (아주 어두운 갈색)
 
 -- 코인이 다니는 곳·내 머리 (기준 단위)
 local EDGE = 28 -- 코인이 다닐 수 있는 곳의 좌우 가장자리 여백
@@ -114,7 +129,7 @@ type Sprite = {
 	bonus: number, -- 그중 부스터 보너스 (무더기의 보너스를 그림마다 고르게 나눈 것)
 	index: number, -- 무더기 안에서 몇 번째인지
 	age: number,
-	stage: string, -- "out" 튀어올라 떠 있음 | "pill" 이번 비행 칸으로
+	stage: string, -- "out" 튀어올라 떠 있음 | "pill" 보유 코인 칸으로
 	stageAt: number, -- 지금 단계를 시작한 때 (age 기준)
 	scatter: number, -- 튀어오르는 시간
 	flyAt: number, -- 떠 있다가 날아가기 시작하는 때 (age 기준)
@@ -173,10 +188,7 @@ local counter: Frame -- 보유 코인 칸 (검사 도구가 보는 속성도 여
 local counterScale: UIScale
 local counterStroke: UIStroke
 local numberLabel: TextLabel
-local flightPill: Frame -- 이번 비행 칸 (코인이 날아 들어가는 곳)
-local flightScale: UIScale
-local flightStroke: UIStroke
-local flightNumber: TextLabel -- '+N'
+local gainLabel: TextLabel -- 이번 비행 '+N' (보유 코인 칸 바로 아래, 상자 없이 글자만)
 local layer: Frame -- 칸 위의 효과 (root 안)
 local flyLayer: Frame -- 날아가는 코인 (flyRoot 안)
 local gleamFrame: Frame
@@ -187,13 +199,17 @@ local lastSound = 0
 local sprites: { Sprite } = {}
 local effects: { Effect } = {}
 local headLabels: { HeadLabel } = {}
-local pulse = 0 -- 이번 비행 칸 (코인이 닿을 때)
+local pulse = 0 -- 보유 코인 칸이 커지는 정도 (코인이 닿을 때, 또는 날아온 코인이 아닌 것으로 늘 때: 감사·디버그)
 local glow = 0
-local walletPulse = 0 -- 보유 코인 칸 (날아온 코인이 아닌 것으로 늘 때: 감사·디버그)
-local walletGlow = 0
+local gainPop = 0 -- 이번 비행 '+N' 글자가 커지는 정도 (코인이 닿을 때)
+local gainFlash = 0 -- 그 글자가 하얗게 번쩍이는 정도
+local gainBase = GAIN_SIZE -- 그 글자의 평소 크기 (숫자가 아주 길면 줄임)
+local gainLimit = GAIN_SIZE -- 그 글자가 커질 수 있는 가장 큰 크기 (줄 너비에 들어가는 만큼)
+local gainSize = -1 -- 지금 적어 둔 글자 크기 (바뀔 때만 다시 적음)
+local gainTint = 0 -- 지금 적어 둔 번쩍임 단계 (0 = 평소 노랑)
 local burstSerial = 0
 local fittedLength = -1
-local fittedFlight = -1
+local fittedGain = -1
 
 -- 이번 비행의 코인 셈 (모두 자리 비움 반영 전 값)
 local counting = false -- 승무원으로 비행 중이라 코인을 세는 중
@@ -239,7 +255,7 @@ local flightOver = false -- 비행 끝 신호를 받음: 이 뒤로 늘어나는
 local lastWallet = 0
 local walletAfter: number? = nil -- 정산 뒤 보유 코인 (서버가 정산 신호에 같이 보냄)
 local lastValue = -1 -- 지난 프레임에 칸에 적은 보유 코인
-local arrivedNow = false -- 이번 프레임에 코인이 이번 비행 칸에 닿았는지
+local arrivedNow = false -- 이번 프레임에 코인이 보유 코인 칸에 닿았는지
 
 -- 부스터 코인을 나눠 줄 순서: 황금 항로가 먼저 (정산의 '황금 항로 +N'과 끝까지 같게), 다른 부스터는 나중에 쓴 것부터.
 -- 부스터끼리 겹쳐 세는 거리(터보 중에 쓴 웜홀은 터보 덕에 더 멀리 감: 두 부스터 몫에 다 들어감)는 먼저 쓴 부스터가
@@ -402,9 +418,9 @@ local function refSize(): (number, number)
 	return w, h
 end
 
--- 이번 비행 칸의 코인 그림 가운데 (코인이 날아가는 곳)
+-- 보유 코인 칸의 코인 그림 가운데 (코인이 날아가는 곳)
 local function target(refW: number): (number, number)
-	return refW - CoinFx.Right - CoinFx.Width + ICON_X + ICON / 2, CoinFx.FlightTop + CoinFx.Height / 2
+	return refW - CoinFx.Right - CoinFx.Width + ICON_X + ICON / 2, CoinFx.Top + CoinFx.Height / 2
 end
 
 -- 코인이 다닐 수 있는 곳 (왼쪽, 오른쪽, 위, 아래): 좌우 가장자리 여백 안, 위쪽 제목·칸 줄 아래, 아래쪽 미션 판 위
@@ -564,7 +580,7 @@ local function addEffect(effect: Effect)
 	table.insert(effects, effect)
 end
 
--- 이번 비행 칸 아래에 뜨는 '+N' (부스터면 '+N 부스터 이름'). 머리 위에 '+N'을 띄우지 않은 무더기만.
+-- 이번 비행 '+N' 줄 아래에 뜨는 '+N 부스터 이름'. 머리 위에 '+N'을 띄우지 않은 무더기만.
 -- 거리 코인은 아주 많이 들어올 때만 (평소에는 숫자만 오름)
 local function popup(burst: Burst)
 	local amount = math.floor(burst.amount * afkFactor())
@@ -585,7 +601,7 @@ local function popup(burst: Burst)
 	end
 	local refW = refSize()
 	local x = refW - CoinFx.Right
-	local y = CoinFx.FlightTop + CoinFx.Height + 4 + below
+	local y = CoinFx.GainTop + CoinFx.GainHeight + 2 + below
 	local label = Ui.label(layer, "CoinPopup", text, size, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromOffset(x, y),
@@ -601,7 +617,7 @@ local function popup(burst: Burst)
 	addEffect({ frame = label, age = 0, life = POPUP_SECONDS, kind = "popup", x = x, y = y, vx = 0, vy = 10, size = size, grow = 0, stroke = nil })
 end
 
--- 이번 비행 칸(또는 코인이 튀어오르는 내 머리)에서 퍼지는 고리 (조금 큰 무더기부터). at: "Pill" | "Head"
+-- 보유 코인 칸의 코인 그림(또는 코인이 튀어오르는 내 머리)에서 퍼지는 고리 (조금 큰 무더기부터). at: "Pill" | "Head"
 local function ring(burst: Burst, x: number, y: number, parent: Instance, at: string)
 	local frame = Ui.frame(parent, "CoinRing", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -615,7 +631,7 @@ local function ring(burst: Burst, x: number, y: number, parent: Instance, at: st
 	addEffect({ frame = frame, age = 0, life = 0.35 + 0.3 * burst.power, kind = "ring", x = x, y = y, vx = 0, vy = 0, size = ICON, grow = 50 + 170 * burst.power, stroke = stroke })
 end
 
--- 이번 비행 칸(또는 코인이 튀어오르는 내 머리)에서 튀어 나가는 반짝이 (큰 무더기)
+-- 보유 코인 칸의 코인 그림(또는 코인이 튀어오르는 내 머리)에서 튀어 나가는 반짝이 (큰 무더기)
 local function sparks(burst: Burst, x: number, y: number, parent: Instance, at: string)
 	local count = math.floor(4 + 10 * burst.power)
 	for i = 1, count do
@@ -716,7 +732,7 @@ end
 
 -- ------------------------------------------------------------ 날리기
 -- 코인 amount 개를 한 무더기로 날림. id 가 있으면 부스터 코인(MISSION 이면 미션 보너스), 없으면 거리 코인.
--- 코인은 내 머리(popPoint)에서 튀어올라 잠깐 떠 있다가 차례로 이번 비행 칸으로 날아감.
+-- 코인은 내 머리(popPoint)에서 튀어올라 잠깐 떠 있다가 차례로 보유 코인 칸으로 날아감.
 -- 기본 카메라가 나를 비추면 머리 위에 '+N'을 띄우고, 큰 무더기는 머리에서 고리·반짝이가 터짐
 -- bonus = 그중 부스터 보너스 (거리·부스터 거리 코인과 따로 셈. 없으면 0)
 local function launch(id: string?, amount: number, bonus: number?)
@@ -826,7 +842,7 @@ local function launch(id: string?, amount: number, bonus: number?)
 	end
 end
 
--- 떠 있던 코인이 (x, y) 에서 이번 비행 칸(gx, gy)으로 날아가기 시작함
+-- 떠 있던 코인이 (x, y) 에서 보유 코인 칸의 코인 그림(gx, gy)으로 날아가기 시작함
 local function beginLeg(s: Sprite, x: number, y: number, gx: number, gy: number)
 	s.stage = "pill"
 	s.stageAt = s.age
@@ -854,7 +870,7 @@ local function coinSound(sprite: Sprite)
 	end
 end
 
--- 코인 그림 하나가 이번 비행 칸에 닿음
+-- 코인 그림 하나가 보유 코인 칸에 닿음: 칸이 커졌다 돌아오고, 그 아래 이번 비행 '+N' 글자도 커졌다 돌아오며 번쩍임
 local function arrive(sprite: Sprite)
 	local burst = sprite.burst
 	landed += sprite.value
@@ -870,6 +886,8 @@ local function arrive(sprite: Sprite)
 	burst.left -= 1
 	pulse = math.max(pulse, 0.04 + (MAX_PULSE - 0.04) * burst.power)
 	glow = math.max(glow, burst.power)
+	gainPop = math.max(gainPop, GAIN_POP_MIN + (GAIN_POP - GAIN_POP_MIN) * burst.power)
+	gainFlash = math.max(gainFlash, GAIN_FLASH_MIN + (1 - GAIN_FLASH_MIN) * burst.power)
 	coinSound(sprite)
 	if not burst.landed then
 		burst.landed = true
@@ -1074,7 +1092,7 @@ local function animateSprites(dt: number)
 	for i = #sprites, 1, -1 do
 		local s = sprites[i]
 		s.age += dt
-		-- 단계 넘기기: 튀어올라 떠 있다가 -> 이번 비행 칸으로
+		-- 단계 넘기기: 튀어올라 떠 있다가 -> 보유 코인 칸으로
 		if s.stage == "out" and s.age >= s.flyAt then
 			beginLeg(s, s.x, s.y, tx, ty)
 		end
@@ -1101,7 +1119,7 @@ local function animateSprites(dt: number)
 				scale = 1
 			end
 		else
-			-- 이번 비행 칸으로 빨려 들어감 (가까울수록 빨라짐)
+			-- 보유 코인 칸으로 빨려 들어감 (가까울수록 빨라짐)
 			local u = math.clamp((s.age - s.stageAt) / s.fly, 0, 1)
 			local e = u ^ 1.8
 			local cx = (s.legX + tx) * 0.5 + s.bendX
@@ -1253,57 +1271,71 @@ local function animateEffects(dt: number)
 	end
 end
 
--- 숫자가 칸에 들어가는 가장 큰 글자 크기 (TextScaled 는 화면 전체 UIScale 아래에서 어떻게 되는지 확인되지 않아 직접 잼).
--- 글자 수가 바뀔 때만 다시 잼. 돌려줌: 이번에 잰 글자 수
-local function fitNumber(label: TextLabel, text: string, fitted: number): number
-	if #text == fitted then
-		return fitted
-	end
-	local fit = NUMBER_SIZE
-	while fit > NUMBER_MIN do
+-- 글자가 width 안에 들어가는 가장 큰 글자 크기 (maxSize 에서 minSize 까지 줄여 봄). TextScaled 는 화면 전체 UIScale 아래에서
+-- 어떻게 되는지 확인되지 않아 직접 잼. 글자 수가 바뀔 때만 부름
+local function fitSize(text: string, maxSize: number, minSize: number, width: number): number
+	local fit = maxSize
+	while fit > minSize do
 		local ok, bounds = pcall(function()
 			return TextService:GetTextSize(text, fit, Ui.Font, Vector2.new(100000, 1000))
 		end)
-		if not ok or bounds.X <= TEXT_WIDTH then
+		if not ok or bounds.X <= width then
 			break
 		end
 		fit -= 1
 	end
-	label.TextSize = fit
-	return #text
+	return fit
 end
 
 local function updateCounter(dt: number)
-	-- 이번 비행 칸: 코인이 닿을 때 커졌다 돌아오고 테두리가 빛남
+	-- 보유 코인 칸: 코인이 닿을 때 커졌다 돌아오고 테두리가 빛남. 날아온 코인이 아닌 것으로 늘 때도 (감사 코인·디버그) 살짝
 	pulse *= math.exp(-dt * 9)
 	glow *= math.exp(-dt * 4)
-	flightScale.Scale = 1 + math.min(pulse, MAX_PULSE)
-	flightStroke.Thickness = 2 + 3 * glow
-	flightStroke.Transparency = 0.35 * (1 - glow)
-	-- 보유 코인 칸: 날아온 코인이 아닌 것으로 늘어날 때만 (감사 코인·디버그) 살짝 커졌다 돌아옴
-	walletPulse *= math.exp(-dt * 9)
-	walletGlow *= math.exp(-dt * 4)
 	local value = walletCoins()
 	if lastValue >= 0 and value > lastValue and not arrivedNow then
-		walletPulse = math.max(walletPulse, 0.08)
-		walletGlow = math.max(walletGlow, 0.4)
+		pulse = math.max(pulse, 0.08)
+		glow = math.max(glow, 0.4)
 	end
-	counterScale.Scale = 1 + math.min(walletPulse, MAX_PULSE)
-	counterStroke.Thickness = 2 + 3 * walletGlow
-	counterStroke.Transparency = 0.35 * (1 - walletGlow)
+	counterScale.Scale = 1 + math.min(pulse, MAX_PULSE)
+	counterStroke.Thickness = 2 + 3 * glow
+	counterStroke.Transparency = 0.35 * (1 - glow)
 	lastValue = value
 	arrivedNow = false
 	local text = Fmt.comma(value)
 	numberLabel.Text = text
-	fittedLength = fitNumber(numberLabel, text, fittedLength)
-	-- 이번 비행으로 번 코인: 탄 사람에게 비행 ~ 정산 동안 보유 코인 칸 아래 칸에
+	if #text ~= fittedLength then
+		fittedLength = #text
+		numberLabel.TextSize = fitSize(text, NUMBER_SIZE, NUMBER_MIN, TEXT_WIDTH)
+	end
+	-- 이번 비행으로 번 코인: 탄 사람에게 비행 ~ 정산 동안 보유 코인 칸 바로 아래에 '+N' 글자로만
 	local flight = shownCoins()
 	local showFlight = inFlight or (official ~= nil and State.phase() == "Results")
-	flightPill.Visible = showFlight
+	gainLabel.Visible = showFlight
 	if showFlight then
 		local flightText = "+" .. Fmt.comma(flight)
-		flightNumber.Text = flightText
-		fittedFlight = fitNumber(flightNumber, flightText, fittedFlight)
+		gainLabel.Text = flightText
+		if #flightText ~= fittedGain then
+			-- 줄 너비에 들어가는 가장 큰 크기까지만 커짐. 숫자가 아주 길면 평소 크기도 그만큼 줄어듦 (그때는 번쩍임만)
+			fittedGain = #flightText
+			gainLimit = fitSize(flightText, math.floor(GAIN_SIZE * (1 + GAIN_POP) + 0.5), GAIN_MIN, GAIN_WIDTH)
+			gainBase = math.min(GAIN_SIZE, gainLimit)
+			gainLabel:SetAttribute("Base", gainBase) -- 검사 도구가 봄: 커졌다 돌아오기 전 글자 크기
+		end
+		-- 코인이 닿을 때 커졌다 돌아오며 하얗게 번쩍임. 글자 크기·색은 몇 단계로만 바꿈 (평소 32 -> 가장 클 때 38)
+		gainPop *= math.exp(-dt * 9)
+		gainFlash *= math.exp(-dt * 6)
+		local size = math.min(math.floor(gainBase * (1 + math.min(gainPop, GAIN_POP)) + 0.5), gainLimit)
+		local tint = math.floor(gainFlash * GAIN_TINTS + 0.5)
+		if size ~= gainSize then
+			gainSize = size
+			gainLabel.TextSize = size
+		end
+		if tint ~= gainTint then
+			gainTint = tint
+			gainLabel.TextColor3 = C.Yellow:Lerp(C.White, 0.85 * tint / GAIN_TINTS)
+		end
+	else
+		gainPop, gainFlash = 0, 0
 	end
 	counter:SetAttribute("Wallet", value) -- 검사 도구가 봄
 	counter:SetAttribute("Shown", flight)
@@ -1409,33 +1441,23 @@ function CoinFx.init()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextStrokeTransparency = 0.3,
 	})
-	-- 이번 비행 칸: 보유 코인 칸 바로 아래 같은 크기 (코인이 날아 들어가는 곳). 오른쪽 끝을 기준으로 두어 커져도
-	-- 왼쪽·위아래로만 커짐 (오른쪽 시점 버튼과 10 띄움)
-	flightPill = Ui.panel(root, "CoinFlightPill", {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -CoinFx.Right, 0, CoinFx.FlightTop + CoinFx.Height / 2),
-		Size = UDim2.fromOffset(CoinFx.Width, CoinFx.Height),
-		BackgroundTransparency = 0.3,
-		Visible = false,
-	})
-	flightStroke = Ui.stroke(flightPill, GOLD, 2, 0.35)
-	flightScale = Ui.make("UIScale", { Parent = flightPill })
-	local flightIcon = makeCoin(flightPill, "CoinFlightIcon", ICON, nil, nil)
-	flightIcon.Position = UDim2.fromOffset(ICON_X + ICON / 2, CoinFx.Height / 2)
-	Ui.label(flightPill, "CoinFlightCaption", Lang.t("이번 비행"), CAPTION_SIZE, {
-		Position = UDim2.fromOffset(TEXT_X, 3),
-		Size = UDim2.fromOffset(TEXT_WIDTH, 13),
-		Font = Ui.FontLight,
-		TextColor3 = C.Dim,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextStrokeTransparency = 0.5,
-	})
-	flightNumber = Ui.label(flightPill, "CoinFlightCount", "+0", NUMBER_SIZE, {
-		Position = UDim2.fromOffset(TEXT_X, 14),
-		Size = UDim2.fromOffset(TEXT_WIDTH, 24),
+	-- 이번 비행 '+N': 보유 코인 칸 바로 아래 줄에 상자·그림 없이 글자만 (Nick 12-04). 보유 코인 숫자와 왼쪽 끝을 맞추고,
+	-- 굵은 노란 글자에 어두운 외곽선을 둘러 어떤 배경에서도 잘 보이게. 글자는 왼쪽 끝·줄 가운데를 두고 커짐
+	gainLabel = Ui.label(root, "CoinFlightGain", "+0", GAIN_SIZE, {
+		Position = UDim2.new(1, -(CoinFx.Right + CoinFx.Width) + TEXT_X, 0, CoinFx.GainTop),
+		Size = UDim2.fromOffset(GAIN_WIDTH, CoinFx.GainHeight),
 		TextColor3 = C.Yellow,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextStrokeTransparency = 0.3,
+		TextStrokeColor3 = GAIN_OUTLINE,
+		TextStrokeTransparency = 0,
+		Visible = false,
+	})
+	Ui.make("UIStroke", {
+		Color = GAIN_OUTLINE,
+		Thickness = GAIN_STROKE,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, -- 글자 둘레에
+		LineJoinMode = Enum.LineJoinMode.Round,
+		Parent = gainLabel,
 	})
 	layer = Ui.frame(root, "CoinLayer", { Size = UDim2.fromScale(1, 1) })
 	resetCount()
