@@ -4,7 +4,8 @@
 --  · 충격파: 아래에서 올라오는 빛나는 판. 도달 예상 시간이 줄수록 가까이 옴. 잡힌 뒤(엔딩·정산)에는 로켓 꼬리 높이에 머묾
 --  · 대기권(100 km까지): 마찰로 코와 외창 바깥면이 빨갛게 달아오름(빠를수록 셈). 화면 흔들림은 CameraRig
 --  · 별빛 줄기: 대기권을 벗어난 뒤에만, 속도가 빠를수록 빠르게 아래로 흐름 (발사 전에는 천천히 떠오르는 불티)
---  · 하늘: 스테이지마다 빛과 안개 색이 바뀜, 폭풍 구름층에서는 번개
+--  · 하늘: 스테이지마다 빛과 안개 색이 바뀜, 폭풍 구름층에서는 번개. 우주에서는 구역마다 빛깔이 조금씩 다르고
+--    안정권(폭발권 밖 근처)에 다가가면 새벽빛으로 바뀜 (SpaceZones.luau. 창밖 풍경은 Cosmos.luau)
 --  · 위기: 경보등이 깜박이고 화면이 붉어짐
 --  · 엔진 불꽃과 추진운은 Exhaust.luau
 -- 전부 내 화면에서만 바꾸는 것이라 다른 사람에게 영향이 없습니다.
@@ -17,10 +18,14 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Planets = require(Shared:WaitForChild("Planets"))
 local Route = require(Shared:WaitForChild("Route"))
+local SpaceZones = require(Shared:WaitForChild("SpaceZones"))
 
 local State = require(script.Parent:WaitForChild("State"))
 
 local Backdrop = {}
+
+-- 지금 배경이 아래로 흐르는 빠르기(스터드/초, 별빛 줄기 기준). 우주 풍경(Cosmos)의 떠내려가는 물체가 같은 값을 씀
+Backdrop.flow = 0
 
 local W = Config.World
 local random = Random.new()
@@ -295,6 +300,33 @@ local function homeSky(): Sky
 	return Planets.get(State.text("Planet")).Sky
 end
 
+-- 우주 하늘(5번째): 구역마다 빛깔이 조금씩 다르고, 안정권에 다가갈수록 새벽빛이 섞임 (값은 SpaceZones.luau).
+-- 탈출한 판의 정산에서는 새벽빛 그대로. 매 프레임 같은 표를 고쳐 씀
+type Tint = { Brightness: number, Ambient: Color3, Outdoor: Color3, Color: Color3, Streak: Color3 }
+local function toTint(tint: SpaceZones.Tint): Tint
+	local function color(c: { number }): Color3
+		return Color3.fromRGB(c[1], c[2], c[3])
+	end
+	return { Brightness = tint.Brightness, Ambient = color(tint.Ambient), Outdoor = color(tint.Outdoor), Color = color(tint.Color), Streak = color(tint.Streak) }
+end
+local zoneTints: { Tint } = {}
+for i, zone in ipairs(SpaceZones.zones()) do
+	zoneTints[i] = toTint(zone.Tint)
+end
+local safeTint = toTint(SpaceZones.safeTint())
+local spaceSky: Sky = table.clone(SKIES[#SKIES])
+
+local function spaceSkyAt(km: number): Sky
+	local tint = zoneTints[math.max(SpaceZones.zoneIndex(km), 1)]
+	local glow = if State.flag("Escaped") then 1 else SpaceZones.safeGlow(km, State.rules().EscapeKm)
+	spaceSky.Brightness = lerpNumber(tint.Brightness, safeTint.Brightness, glow)
+	spaceSky.Ambient = tint.Ambient:Lerp(safeTint.Ambient, glow)
+	spaceSky.Outdoor = tint.Outdoor:Lerp(safeTint.Outdoor, glow)
+	spaceSky.Color = tint.Color:Lerp(safeTint.Color, glow)
+	spaceSky.Streak = tint.Streak:Lerp(safeTint.Streak, glow)
+	return spaceSky
+end
+
 local function blendSky(target: Sky, t: number)
 	-- 시각은 24시간이 한 바퀴이므로 가까운 쪽으로 돌려 섞음 (21시에서 0시로 갈 때 낮을 거치지 않게)
 	local hours = (target.ClockTime - sky.ClockTime + 12) % 24 - 12
@@ -429,7 +461,7 @@ function Backdrop.update(dt: number)
 
 	-- 하늘
 	local stage = if flying or phase == "Results" then math.min(Route.stageIndex(f.km), #SKIES) else 1
-	blendSky(if stage == 1 then homeSky() else SKIES[stage], math.min(1, dt * 0.9))
+	blendSky(if stage == 1 then homeSky() elseif stage == #SKIES then spaceSkyAt(f.km) else SKIES[stage], math.min(1, dt * 0.9))
 	local flashBoost = 0
 	if moving and stage == 2 then
 		if clock >= nextLightning then
@@ -470,6 +502,7 @@ function Backdrop.update(dt: number)
 		speedStuds = -9
 		length = 1.6
 	end
+	Backdrop.flow = speedStuds
 
 	-- 별빛 줄기: 대기권을 벗어난 뒤에만. 대기권 안(비행·정산)에서는 숨기고, 발사장에서는 불티
 	local mode = "ember"
