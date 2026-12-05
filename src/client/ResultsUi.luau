@@ -299,6 +299,12 @@ local function buildBadge(spec: Spec, x: number, y: number): (Frame, UIScale)
 end
 
 -- ------------------------------------------------------------ 시상 내용
+-- 구원자 줄의 부스터 이름. 한국어는 "터보 엔진으로". 영어는 짧은 이름 (Rescue Fuel → Rescue, 영어 표의 "short|…"):
+-- 시상 칸이 좁아서 긴 이름이면 줄이 가장 작은 글자가 되고, 'Resonance Core +123.4K km · Thanks 49' 는 그러고도 끝이 잘림
+local function itemText(item: string): string
+	return if Lang.Code == "ko" then Fmt.josa(item, "으로", "로") else Lang.t(item, "short")
+end
+
 -- 받은 사람(없으면 nil), 이름 줄, 내용 줄
 local function awardText(spec: Spec, common: any): (any, string, string)
 	if spec.key == "Hero" then
@@ -315,11 +321,11 @@ local function awardText(spec: Spec, common: any): (any, string, string)
 		local savior = common.savior
 		if type(savior) == "table" then
 			local item = if type(common.saviorItem) == "string" and common.saviorItem ~= "" then common.saviorItem else "부스터"
-			return savior, Lang.name(savior.name), Lang.f("%s +%s · 감사 %d", Fmt.josa(item, "으로", "로"), Fmt.km(savior.extra), savior.value)
+			return savior, Lang.name(savior.name), Lang.f("%s +%s · 감사 %d", itemText(item), Fmt.km(savior.extra), savior.value)
 		end
 		local botSave = common.botSave
 		if type(botSave) == "table" and type(botSave.km) == "number" and botSave.km > 0 then
-			return nil, Lang.t("없음"), Lang.f("봇의 %s +%s", Fmt.josa(tostring(botSave.item), "으로", "로"), Fmt.km(botSave.km))
+			return nil, Lang.t("없음"), Lang.f("봇의 %s +%s", itemText(tostring(botSave.item)), Fmt.km(botSave.km))
 		end
 	end
 	return nil, Lang.t("없음"), ""

@@ -305,6 +305,8 @@ end
 --   height 있음: TextWrapped 칸. 낱말 사이에서 줄을 바꿔 width x height 안에 (낱말 하나는 안 쪼갬).
 -- 한국어 화면은 size 그대로 (칸이 한글에 맞춰져 있어 예전과 똑같이 보임). minSize 로도 안 들어가면 minSize (칸의 TextTruncate 가 자름).
 -- 폰 사양: 낱말마다 크기 100 으로 한 번만 재서(TextService) 크기에 비례해 셈. 같은 낱말은 다시 재지 않고, 화면에 글자를 그려 보지 않음.
+-- Ui.fitAny 는 같은 일을 한국어 화면에서도 합니다: 숫자처럼 언어와 상관없이 길어지는 글자용 (경험치 '1,500,000 / 2,178,400').
+--   계속 바뀌는 숫자는 Ui.digitShape 로 꼴만 넘김 → 자릿수가 바뀔 때만 새로 재고, 글자 크기도 그때만 바뀜.
 local FIT_SLACK = 0.97 -- 칸 너비의 이만큼만 씀 (작은 글자는 폭이 크기에 딱 비례하지 않을 수 있어 여유를 둠)
 local wordWidths: { [Enum.Font]: { [string]: number } } = {}
 
@@ -329,10 +331,7 @@ local function measure(text: string, font: Enum.Font): number?
 	return width
 end
 
-function Ui.fitText(text: string, size: number, minSize: number, width: number, height: number?, font: Enum.Font?): number
-	if Lang.Code == "ko" or text == "" or size <= minSize then
-		return size
-	end
+local function fit(text: string, size: number, minSize: number, width: number, height: number?, font: Enum.Font?): number
 	local useFont = font or Ui.Font
 	local letter = measure("x", useFont)
 	local spaced = measure("x x", useFont)
@@ -386,6 +385,50 @@ function Ui.fitText(text: string, size: number, minSize: number, width: number, 
 		end
 	end
 	return minSize
+end
+
+function Ui.fitText(text: string, size: number, minSize: number, width: number, height: number?, font: Enum.Font?): number
+	if Lang.Code == "ko" or text == "" or size <= minSize then
+		return size
+	end
+	return fit(text, size, minSize, width, height, font)
+end
+
+function Ui.fitAny(text: string, size: number, minSize: number, width: number, height: number?, font: Enum.Font?): number
+	if text == "" or size <= minSize then
+		return size
+	end
+	return fit(text, size, minSize, width, height, font)
+end
+
+-- 숫자는 글자마다 폭이 다릅니다 (1 은 좁고 4·0 은 넓음). 값이 바뀔 때마다 글자 크기가 흔들리지 않게,
+-- 숫자를 모두 그 글꼴의 가장 넓은 숫자로 바꾼 꼴을 돌려줍니다 ("1,500,000 / 2,178,400" → "4,444,444 / 4,444,444").
+-- 이 꼴로 Ui.fitAny 를 부르면 같은 자릿수의 숫자는 늘 같은 크기이고, 어떤 숫자가 와도 칸 안에 들어갑니다.
+local widestDigit: { [Enum.Font]: string } = {}
+
+function Ui.digitShape(text: string, font: Enum.Font?): string
+	local useFont = font or Ui.Font
+	local digit = widestDigit[useFont]
+	if digit == nil then
+		digit = "0"
+		local widest = -1
+		for value = 0, 9 do
+			local digitWidth = measure(tostring(value), useFont)
+			if digitWidth ~= nil and digitWidth > widest then
+				widest = digitWidth
+				digit = tostring(value)
+			end
+		end
+		if widest >= 0 then
+			widestDigit[useFont] = digit -- 못 쟀으면 다음에 다시 잼
+		end
+	end
+	local parts = table.create(#text)
+	for index = 1, #text do
+		local byte = string.byte(text, index)
+		parts[index] = if byte >= 48 and byte <= 57 then digit else string.sub(text, index, index)
+	end
+	return table.concat(parts)
 end
 
 return Ui
