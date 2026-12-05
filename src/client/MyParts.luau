@@ -41,6 +41,8 @@ local POP_BIG = 1.5 -- 한동안 안 오르다 오른 큰 레벨업은 이 배�
 local POP_GAP = 0.45 -- 레벨업 소리 사이 최소 간격(초). 초반엔 비행 내내 레벨이 오르므로 시끄럽지 않게
 local BIG_QUIET = 1.5 -- 이만큼(초) 안 오르다 오르면 크게 터뜨림 (갈수록 레벨업이 드물어져 한 번 한 번이 큼)
 local RETRY = 5 -- 값을 못 받으면 이 간격(초)으로 다시 요청
+local VARIANT_SIZE = 20 -- 부품 이름 글자 크기. 영어 이름이 칸보다 길면 VARIANT_MIN_SIZE 까지 줄임
+local VARIANT_MIN_SIZE = 13
 local FEVER_CHECK = 0.1 -- 내 부품 피버를 다시 읽는 간격(초)
 local FEVER_RATE = 8 -- 피버 중인 내 부품 하나에서 피어나는 반짝이 수(초당). 6개 모두여도 한꺼번에 60개쯤 (휴대폰 사양)
 local FEVER_POP = 14 -- 피버에 들어가는 순간 한 번에 터지는 반짝이 수
@@ -79,6 +81,7 @@ local gui: SurfaceGui? = nil
 local columns: { Column } = {}
 local byType: { [string]: Column } = {}
 local latest: any = nil -- 화면이 생기기 전에 받은 값
+local variantWidth = 171 -- 부품 이름 칸 너비(픽셀). 화면을 만들 때 패널 크기로 다시 셈
 local received = false -- 서버 값을 한 번이라도 받음 (첫 값은 폭죽 없이)
 local nextRequest = 0
 local pops: { Sound } = {}
@@ -254,7 +257,9 @@ local function showText(column: Column)
 		variant = Catalog.ofRarity(column.typeId, rarity)[1]
 	end
 	-- 부품 이름만 (레어도는 글자 색으로): 칸이 좁아서 레어도 글자까지 넣으면 잘림
-	column.variant.Text = Lang.t(if variant then variant.Name else Config.Parts.RarityNames[rarity])
+	local variantName = Lang.t(if variant then variant.Name else Config.Parts.RarityNames[rarity])
+	column.variant.Text = variantName
+	column.variant.TextSize = Ui.fitText(variantName, VARIANT_SIZE, VARIANT_MIN_SIZE, variantWidth)
 	column.variant.TextColor3 = Catalog.rarityText(rarity)
 	tint(column)
 end
@@ -350,6 +355,7 @@ local function build(board: BasePart)
 		Size = UDim2.new(1, -2 * PAD, 1, -58 - PAD),
 	})
 	local count = #Config.Parts.Types
+	variantWidth = (board.Size.X * PIXELS_PER_STUD - 2 * PAD) / count - 12 - 12 -- 패널 너비에서 칸·글자 여백을 뺀 것
 	for index, info in ipairs(Config.Parts.Types) do
 		local color = BuildUi.rarityColor(1) -- 처음엔 일반. 서버 값이 오면 tint 가 그 부품 희귀도 색으로 바꿈
 		local frame = Ui.frame(list, "MyPart_" .. info.Id, {
@@ -367,7 +373,7 @@ local function build(board: BasePart)
 			TextScaled = true, -- 영어 이름("Solar Sail ★3")처럼 길면 칸 안에 들게 줄임. 들어가면 26 그대로
 		})
 		Ui.make("UITextSizeConstraint", { MaxTextSize = 26, Parent = title })
-		local variant = Ui.label(frame, "Variant", "", 20, {
+		local variant = Ui.label(frame, "Variant", "", VARIANT_SIZE, {
 			Position = UDim2.new(0, 6, 0.18, 0),
 			Size = UDim2.new(1, -12, 0.13, 0),
 			TextTruncate = Enum.TextTruncate.AtEnd,

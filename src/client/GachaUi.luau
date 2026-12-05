@@ -59,6 +59,12 @@ local INFO_TOP = PANEL_HEIGHT - PAD - INFO_HEIGHT -- 내 장비 창: '현재 장
 local FOOT_HEIGHT = INFO_TOP - FOOT_TOP - 6 -- 내 장비 창 안내 글은 도감과 맨 아래 줄 사이
 local EXP_WIDTH = 210 -- '현재 장착 중' 줄 오른쪽 경험치 막대
 local NEWS_TOP = 84 -- 위쪽 가운데 안내 두 줄(0~76) 바로 아래
+local NEWS_WIDTH = 700 -- 다른 사람이 뽑은 알림 (오른쪽에 축하 버튼)
+local NEWS_WIDTH_MINE = 560 -- 내가 뽑은 알림 (축하 버튼 없음)
+local NEWS_TEXT_LEFT = 64 -- 아이콘 오른쪽
+local NEWS_CHEER_SPACE = 150 -- 축하 버튼 자리
+local NEWS_TEXT_SIZE = 20
+local NEWS_TEXT_MIN_SIZE = 13
 local PENDING_TIMEOUT = 3 -- 결과가 이만큼(초) 안 오면 버튼을 다시 풂
 local REVEAL_GAP = 0.09 -- 10회 뽑기 카드가 하나씩 날아 나오는 간격(초)
 -- 뽑기 연출 (Nick 11-28 "한번 흔들 하고 뽑히는거 말고 좀 더 효과 넣어서"): 상자가 튀어나와 세 번 점점 세게 흔들리고(흔들릴 때마다
@@ -436,7 +442,8 @@ local function dexDetail(item: Catalog.Variant, have: boolean, wearing: boolean,
 		TextColor3 = rarityText(item.Rarity),
 		Font = Ui.FontLight,
 	})
-	Ui.label(detail, "DetailName", if have then Lang.t(item.Name) else "???", 22, {
+	local detailName = if have then Lang.t(item.Name) else "???"
+	Ui.label(detail, "DetailName", detailName, Ui.fitText(detailName, 22, 14, textWidth, 56), {
 		Position = UDim2.fromOffset(textLeft, 36),
 		Size = UDim2.fromOffset(textWidth, 56),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -575,9 +582,12 @@ local function refreshDex()
 			Font = Ui.FontLight,
 			ZIndex = 3,
 		})
-		Ui.label(cell, "Name", if have then Lang.t(item.Name) else "???", if big then 18 else 13, {
+		-- 영어 이름은 길어서 (Cotton Candy Ramjet) 두 줄에 안 들어가면 글자를 줄임
+		local nameText = if have then Lang.t(item.Name) else "???"
+		local nameHeight = if big then 50 else 30
+		Ui.label(cell, "Name", nameText, Ui.fitText(nameText, if big then 18 else 13, if big then 12 else 9, cellWidth - 6, nameHeight), {
 			Position = UDim2.new(0, 3, 0, iconTop + iconSize + 2),
-			Size = UDim2.new(1, -6, 0, if big then 50 else 30),
+			Size = UDim2.new(1, -6, 0, nameHeight),
 			TextColor3 = if have then rarityText(item.Rarity) else C.Dim,
 			TextWrapped = true,
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -807,7 +817,8 @@ local function resultCard(parent: Instance, result: any, x: number, y: number, w
 		TextColor3 = rarityText(rarity),
 		ZIndex = 3,
 	})
-	Ui.label(card, "Name", if variant then Lang.t(variant.Name) else tostring(result.id), if big then 26 else 14, {
+	local cardName = if variant then Lang.t(variant.Name) else tostring(result.id)
+	Ui.label(card, "Name", cardName, Ui.fitText(cardName, if big then 26 else 14, if big then 16 else 10, w - 8), {
 		Position = UDim2.new(0, 4, 0, textTop + (if big then 24 else 15)),
 		Size = UDim2.new(1, -8, 0, if big then 32 else 18),
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1105,9 +1116,15 @@ local function showNews(data: any)
 	clear(newsIconSlot)
 	PartIcon.make(newsIconSlot, variant, 48)
 	local particle = string.sub(Fmt.josa(variant.Name, "을", "를"), #variant.Name + 1)
-	newsText.Text = if mine
+	local news = if mine
 		then Lang.f("내가 %s '%s'%s 뽑았어요!", RARITY_NAMES[variant.Rarity], variant.Name, particle)
 		else Lang.f("%s 님이 %s '%s'%s 뽑았어요!", Lang.name(data.name), RARITY_NAMES[variant.Rarity], variant.Name, particle)
+	-- 글자 칸: 내 알림은 축하 버튼이 없어 오른쪽 끝까지. 영어는 이름이 길면 글자를 줄임 (잘리지 않게)
+	local newsWidth = if mine then NEWS_WIDTH_MINE else NEWS_WIDTH
+	local textWidth = newsWidth - NEWS_TEXT_LEFT - (if mine then 12 else NEWS_CHEER_SPACE)
+	newsText.Text = news
+	newsText.TextSize = Ui.fitText(news, NEWS_TEXT_SIZE, NEWS_TEXT_MIN_SIZE, textWidth)
+	newsText.Size = UDim2.fromOffset(textWidth, 30)
 	newsText.TextColor3 = rarityText(variant.Rarity)
 	newsCount.Text = Lang.f("축하 %s", "0")
 	newsCheer.Visible = not mine
@@ -1115,7 +1132,7 @@ local function showNews(data: any)
 	newsCheer.AutoButtonColor = true
 	newsCheer.BackgroundColor3 = GOLD:Lerp(C.Orange, 0.3)
 	newsFrame.Visible = true
-	newsFrame.Size = UDim2.fromOffset(if mine then 560 else 700, 64)
+	newsFrame.Size = UDim2.fromOffset(newsWidth, 64)
 	local pop = newsFrame:FindFirstChildOfClass("UIScale")
 	if pop then
 		pop.Scale = 0.6
@@ -1454,7 +1471,7 @@ local function buildNews()
 	newsFrame = Ui.panel(root, "GachaNews", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, NEWS_TOP),
-		Size = UDim2.fromOffset(700, 64),
+		Size = UDim2.fromOffset(NEWS_WIDTH, 64),
 		BackgroundTransparency = 0.1,
 		Visible = false,
 	})
@@ -1464,9 +1481,9 @@ local function buildNews()
 		Position = UDim2.fromOffset(8, 8),
 		Size = UDim2.fromOffset(48, 48),
 	})
-	newsText = Ui.label(newsFrame, "NewsText", "", 20, {
-		Position = UDim2.fromOffset(64, 6),
-		Size = UDim2.new(1, -64 - 150, 0, 30),
+	newsText = Ui.label(newsFrame, "NewsText", "", NEWS_TEXT_SIZE, {
+		Position = UDim2.fromOffset(NEWS_TEXT_LEFT, 6),
+		Size = UDim2.fromOffset(NEWS_WIDTH - NEWS_TEXT_LEFT - NEWS_CHEER_SPACE, 30),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})

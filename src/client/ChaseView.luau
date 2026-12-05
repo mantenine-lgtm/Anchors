@@ -373,7 +373,7 @@ local function buildRecord(font: number)
 	})
 	recordLabel = Ui.label(shaker, "ChaseRecordName", "", font, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(font * 5, strip),
+		Size = UDim2.fromOffset(font * 6, strip), -- 영어 "New record!" (글자 크기의 5.3배) 도 칸 안에
 		TextColor3 = C.Yellow,
 		ZIndex = 4,
 		Visible = false,

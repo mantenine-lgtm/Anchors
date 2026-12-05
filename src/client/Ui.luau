@@ -1,7 +1,11 @@
 -- 화면(UI)을 코드로 만들 때 쓰는 도구 모음. 이미지 없이 Frame 과 글자만으로 그립니다.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
+
+local Lang = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Lang"))
 
 local Ui = {}
 
@@ -292,6 +296,96 @@ function Ui.bar(parent: Instance, name: string, color: Color3, props: { [string]
 	})
 	Ui.corner(fill, 6)
 	return back, fill
+end
+
+-- ------------------------------------------------------------ 영어 글자를 칸에 맞추기 (Nick 12-05 "UI/UX도 영문도")
+-- 영어는 같은 뜻이어도 한글보다 길어서 (공명 → Resonance, 나 → Me) 한글에 맞춘 칸에서 넘치거나 잘립니다.
+-- Ui.fitText 는 영어 화면에서만 글자가 칸에 들어가는 가장 큰 글자 크기(size ~ minSize)를 돌려줍니다.
+--   height 없음: 줄마다(줄바꿈 글자 기준) 한 줄로 width 안에.
+--   height 있음: TextWrapped 칸. 낱말 사이에서 줄을 바꿔 width x height 안에 (낱말 하나는 안 쪼갬).
+-- 한국어 화면은 size 그대로 (칸이 한글에 맞춰져 있어 예전과 똑같이 보임). minSize 로도 안 들어가면 minSize (칸의 TextTruncate 가 자름).
+-- 폰 사양: 낱말마다 크기 100 으로 한 번만 재서(TextService) 크기에 비례해 셈. 같은 낱말은 다시 재지 않고, 화면에 글자를 그려 보지 않음.
+local FIT_SLACK = 0.97 -- 칸 너비의 이만큼만 씀 (작은 글자는 폭이 크기에 딱 비례하지 않을 수 있어 여유를 둠)
+local wordWidths: { [Enum.Font]: { [string]: number } } = {}
+
+-- 글자 한 덩이의 폭 (크기 100 기준). 못 재면 nil
+local function measure(text: string, font: Enum.Font): number?
+	local known = wordWidths[font]
+	if known == nil then
+		known = {}
+		wordWidths[font] = known
+	end
+	local width = known[text]
+	if width == nil then
+		local ok, bounds = pcall(function()
+			return TextService:GetTextSize(text, 100, font, Vector2.new(100000, 1000))
+		end)
+		if not ok then
+			return nil
+		end
+		width = bounds.X
+		known[text] = width
+	end
+	return width
+end
+
+function Ui.fitText(text: string, size: number, minSize: number, width: number, height: number?, font: Enum.Font?): number
+	if Lang.Code == "ko" or text == "" or size <= minSize then
+		return size
+	end
+	local useFont = font or Ui.Font
+	local letter = measure("x", useFont)
+	local spaced = measure("x x", useFont)
+	if letter == nil or spaced == nil then
+		return size
+	end
+	local space = spaced - 2 * letter -- 낱말 사이 한 칸
+	local lines: { { number } } = {} -- 줄마다 낱말 폭
+	local widestWord = 0
+	local widestLine = 0 -- 줄을 안 바꿨을 때 가장 긴 줄
+	for _, line in ipairs(string.split(text, "\n")) do
+		local widths: { number } = {}
+		local total = 0
+		for _, word in ipairs(string.split(line, " ")) do
+			if word ~= "" then
+				local wordWidth = measure(word, useFont)
+				if wordWidth == nil then
+					return size
+				end
+				total += wordWidth + (if #widths > 0 then space else 0)
+				table.insert(widths, wordWidth)
+				widestWord = math.max(widestWord, wordWidth)
+			end
+		end
+		table.insert(lines, widths)
+		widestLine = math.max(widestLine, total)
+	end
+	for fit = size, minSize + 1, -1 do
+		local limit = width * FIT_SLACK * 100 / fit -- 이 크기일 때 칸 너비를 크기 100 기준으로
+		if height == nil then
+			if widestLine <= limit then
+				return fit
+			end
+		elseif widestWord <= limit then
+			local count = 0
+			for _, widths in ipairs(lines) do
+				count += 1
+				local used = 0
+				for index, wordWidth in ipairs(widths) do
+					if index > 1 and used + space + wordWidth > limit then
+						count += 1 -- 다음 줄로
+						used = wordWidth
+					else
+						used += wordWidth + (if index > 1 then space else 0)
+					end
+				end
+			end
+			if count * fit <= height then
+				return fit
+			end
+		end
+	end
+	return minSize
 end
 
 return Ui

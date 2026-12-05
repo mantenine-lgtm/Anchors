@@ -39,6 +39,9 @@ local COLORS: { [string]: Color3 } = {
 local TOUCH_ONLY = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local TILE = if TOUCH_ONLY then 80 else 66
 local NAME_SIZE = if TOUCH_ONLY then 19 else 17
+local NAME_MIN_SIZE = 11 -- 영어 이름이 칸보다 길 때 여기까지 줄임 (Resonance·Wormhole)
+local NAME_PAD = 2 -- 이름 글자와 칸 양옆 테두리 사이
+local NAME_SPREAD = 2 -- 가장 작은 이름보다 이만큼까지만 크게 (칸마다 글자 크기가 들쭉날쭉하지 않게)
 local STATUS_SIZE = if TOUCH_ONLY then 14 else 13
 local GAP = 6
 local COLS = 2
@@ -101,7 +104,8 @@ local function status(tile: Tile): (boolean, string, string)
 		end
 		return false, Lang.t("티켓 없음"), "locked"
 	end
-	return true, Lang.f("티켓 %d", tile.info.Cost), "ready"
+	-- 쓰는 값: 한국어 "티켓 1", 영어 "Ticket ×1" (화면 위 보유 티켓 "Tickets 3" 과 헷갈리지 않게 뜻 구분 cost)
+	return true, Lang.format(Lang.t("티켓 %d", "cost"), { tile.info.Cost }), "ready"
 end
 
 -- 서버에 부스터 사용을 보냄
@@ -186,6 +190,26 @@ local function showTooltip(tile: Tile, index: number)
 	tooltipUntil = os.clock() + 4
 end
 
+-- 이름은 두 줄로 ("터보 엔진" -> "터보" / "엔진")
+local function nameText(info: any): string
+	return (string.gsub(Lang.t(info.Name), " ", "\n"))
+end
+
+-- 이름 글자와 크기를 지금 언어로. 영어는 낱말이 칸보다 길면 줄이고, 다른 칸도 그와 비슷한 크기로 맞춤 (한국어는 NAME_SIZE 그대로)
+local function fitNames()
+	local smallest = NAME_SIZE
+	local sizes: { number } = {}
+	for index, tile in ipairs(tiles) do
+		local text = nameText(tile.info)
+		tile.nameLabel.Text = text
+		sizes[index] = Ui.fitText(text, NAME_SIZE, NAME_MIN_SIZE, TILE - 2 * NAME_PAD)
+		smallest = math.min(smallest, sizes[index])
+	end
+	for index, tile in ipairs(tiles) do
+		tile.nameLabel.TextSize = math.min(sizes[index], smallest + NAME_SPREAD)
+	end
+end
+
 local function buildTile(info: any, index: number): Tile
 	local col = (index - 1) % COLS
 	local row = math.floor((index - 1) / COLS)
@@ -196,8 +220,7 @@ local function buildTile(info: any, index: number): Tile
 		AutoButtonColor = true,
 	})
 	local stroke = Ui.stroke(button, color, 2, 0)
-	-- 이름은 두 줄로 ("터보 엔진" -> "터보" / "엔진")
-	local nameLabel = Ui.label(button, "Name", (string.gsub(Lang.t(info.Name), " ", "\n")), NAME_SIZE, {
+	local nameLabel = Ui.label(button, "Name", nameText(info), NAME_SIZE, {
 		Position = UDim2.fromOffset(0, 5),
 		Size = UDim2.new(1, 0, 1, -(STATUS_SIZE + 12)),
 		TextStrokeTransparency = 0.3,
@@ -273,6 +296,8 @@ function BoosterMenu.init()
 	for index, info in ipairs(Boosters.List) do
 		table.insert(tiles, buildTile(info, index))
 	end
+	fitNames()
+	Lang.onChanged(fitNames) -- 게임 도중에 언어를 바꾸면 이름도 다시 (줄을 나눈 이름은 Locale 이 못 되돌림)
 	State.on("Phase", function(phase: string)
 		if phase == "Flight" then
 			table.clear(pendingUntil)

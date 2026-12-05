@@ -62,6 +62,7 @@ local ROW_TITLE_X = 56
 local ROW_TEXT_LEFT = 176
 local ROW_TEXT_WIDTH = W - ROW_TEXT_LEFT - 56
 local ROW_MIN_SIZE = 14
+local ROW_MIN_SIZE_EN = 11 -- 영어는 같은 줄이 더 길어서 (보상 줄의 코인 내역) 14 로도 넘치면 여기까지 줄임
 
 -- 영웅 색종이: 아바타 가운데에서 위로 터져 나풀나풀 떨어짐 (기준 단위/초)
 local CONFETTI_GRAVITY = 900
@@ -191,7 +192,8 @@ end
 ResultsUi.fitSize = fitSize
 
 local function rowTextSize(text: string, size: number): number
-	return fitSize(text, size, ROW_TEXT_WIDTH, ROW_MIN_SIZE)
+	local fit = fitSize(text, size, ROW_TEXT_WIDTH, ROW_MIN_SIZE)
+	return math.min(fit, Ui.fitText(text, fit, ROW_MIN_SIZE_EN, ROW_TEXT_WIDTH)) -- 한국어는 fit 그대로
 end
 
 -- 이름 첫 글자 (실루엣 머리에)

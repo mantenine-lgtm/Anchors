@@ -418,7 +418,7 @@ local function buildLaunch()
 	countdownLabel = Ui.bigLabel(root, "Countdown", "", 130, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.42),
-		Size = UDim2.fromOffset(400, 150),
+		Size = UDim2.fromOffset(600, 150), -- 영어 "Launch!" (약 450) 도 칸 안에
 		TextStrokeTransparency = 0.1,
 		Visible = false,
 	})
