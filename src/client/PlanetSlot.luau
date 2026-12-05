@@ -278,7 +278,9 @@ local function makeChip(index: number, count: number, entry: Planets.Odds): Fram
 	local stroke = Ui.stroke(chip, C.Yellow, 3, 1)
 	stroke.Name = "Pick"
 	drawPlanet(chip, planet, 44, { Position = UDim2.fromOffset(6, 8) })
-	Ui.label(chip, "Name", Lang.t(planet.Name), 15, {
+	-- 좁은 칸이라 영어는 짧은 이름 (뜻 구분 short: "Crystal Planet" → "Crystal". 한국어는 그대로), 그래도 넘치면 글자를 줄임
+	local chipName = Lang.t(planet.Name, "short")
+	Ui.label(chip, "Name", chipName, Ui.fitText(chipName, 15, 11, width - 58), {
 		Position = UDim2.fromOffset(54, 7),
 		Size = UDim2.new(1, -58, 0, 22),
 		TextXAlignment = Enum.TextXAlignment.Left,

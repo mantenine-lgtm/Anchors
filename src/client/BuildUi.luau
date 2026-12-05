@@ -72,6 +72,12 @@ local CARD_GAP = 10
 local CARD_PAD = 8
 local CARD_TITLE = 26
 local CELL_GAP = 4
+-- 그리드 한 변 (기준 화면 높이 720 일 때: 카드에서 제목 줄을 뺀 높이. 화면이 더 높으면 그리드도 커짐). 칸 글자 크기를 정할 때 씀
+local GRID_SIDE = math.min(
+	(PANEL_WIDTH - 4 * CARD_GAP) / 3 - 2 * CARD_PAD,
+	(Ui.RefHeight - PANEL_TOP - PANEL_BOTTOM - CARDS_TOP - 2 * CARD_GAP) / 2 - (CARD_TITLE + CARD_PAD)
+)
+local SUB_MIN_SIZE = 8 -- 칸의 희귀도 이름: 영어(Legendary)가 칸보다 넓으면 여기까지 줄임
 
 type Cell = {
 	button: TextButton,
@@ -262,8 +268,8 @@ local function paint(cell: Cell, look: string, value: number, rarity: number, le
 	end
 end
 
--- 칸 하나 (TextButton). mode: "big"(이름까지) | "mid"(레벨·별) | "small"(색만)
-local function makeCell(parent: Instance, typeId: string, index: number, size: number, mode: string): Cell
+-- 칸 하나 (TextButton). mode: "big"(이름까지) | "mid"(레벨·별) | "small"(색만). subSize = 희귀도 이름 글자 크기
+local function makeCell(parent: Instance, typeId: string, index: number, size: number, mode: string, subSize: number): Cell
 	local row = math.floor((index - 1) / size)
 	local col = (index - 1) % size
 	local button = Ui.make("TextButton", {
@@ -294,7 +300,7 @@ local function makeCell(parent: Instance, typeId: string, index: number, size: n
 			TextScaled = true, -- "Lv9999" 처럼 길어지면 칸 안에 들게 줄임
 		})
 		Ui.make("UITextSizeConstraint", { MaxTextSize = mainSize, Parent = cell.main })
-		cell.sub = Ui.label(button, "Sub", "", if big then 12 else 10, {
+		cell.sub = Ui.label(button, "Sub", "", subSize, {
 			Position = UDim2.fromScale(0, if big then 0.46 else 0.6),
 			Size = UDim2.fromScale(1, if big then 0.22 else 0.3),
 			TextColor3 = INK,
@@ -322,6 +328,12 @@ local function makeCards(size: number)
 	cardsFrame:ClearAllChildren()
 	table.clear(cards)
 	local mode = if size <= 4 then "big" elseif size <= 5 then "mid" else "small"
+	-- 희귀도 이름 글자: 가장 긴 이름이 칸에 들어가는 크기로 칸마다 같게 (한국어는 그대로 12·10)
+	local subSize = if mode == "big" then 12 else 10
+	local cellSide = GRID_SIDE / size - CELL_GAP
+	for _, rarityName in ipairs(Config.Parts.RarityNames) do
+		subSize = math.min(subSize, Ui.fitText(Lang.t(rarityName), subSize, SUB_MIN_SIZE, cellSide - 2))
+	end
 	for index, info in ipairs(Config.Parts.Types) do
 		local col = math.ceil(index / 2)
 		local row = (index - 1) % 2 + 1
@@ -362,7 +374,7 @@ local function makeCards(size: number)
 		Ui.make("UIAspectRatioConstraint", { AspectRatio = 1, Parent = gridFrame })
 		local card: Card = { frame = frame, stroke = stroke, count = count, check = check, cells = {} }
 		for cellIndex = 1, size * size do
-			local cell = makeCell(gridFrame, info.Id, cellIndex, size, mode)
+			local cell = makeCell(gridFrame, info.Id, cellIndex, size, mode, subSize)
 			card.cells[cellIndex] = cell
 			local typeId = info.Id
 			cell.button.Activated:Connect(function()

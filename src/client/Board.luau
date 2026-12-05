@@ -194,7 +194,7 @@ function Board.update(dt: number)
 		headLabel.Text = if State.flag("Escaped") then Lang.t("탈출 성공") else Lang.t("비행 종료")
 		mainLabel.Text = Fmt.km(km)
 		mainLabel.TextColor3 = C.Yellow
-		subLabel.Text = Route.arrivalName(km, State.flag("Escaped"))
+		subLabel.Text = Lang.t(Route.arrivalName(km, State.flag("Escaped"))) -- 도착 지점 이름도 내 언어로
 		subLabel.TextColor3 = C.Text
 	end
 	leftLabel.Text = leftText

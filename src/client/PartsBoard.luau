@@ -32,6 +32,11 @@ local PAD = 18
 local GAP = 16
 local CARD_TITLE = 50
 local CELL_GAP = 4
+-- 그리드 한 변(픽셀): 카드에서 제목 줄을 뺀 높이 (너비보다 작아서 UIAspectRatioConstraint 가 이 높이로 정사각형을 만듦)
+local GRID_SIDE = math.min((WIDTH - 2 * PAD - 2 * GAP) / 3 - 24, (HEIGHT - (HEADER + PAD) - GAP) / 2 - (CARD_TITLE + 12))
+local MARK_WIDE = 0.7 -- 내 칸 '나' 딱지 너비 (칸 너비 대비)
+local MARK_WIDER = 0.9 -- 글자가 딱지보다 넓은 언어(영어 Me)는 딱지를 넓히고 글자도 칸에 맞춰 줄임
+local MARK_MIN_SIZE = 10
 local REFRESH = 0.15 -- 칸을 다시 읽는 간격(초)
 local CELL_CLOSED = Color3.fromRGB(16, 19, 30)
 local CELL_OPEN = Color3.fromRGB(30, 36, 54)
@@ -69,6 +74,15 @@ local function makeCards(size: number)
 	cardsFrame:ClearAllChildren()
 	table.clear(cards)
 	local marks = size <= 6 -- 칸이 크면 내 칸에 '나'를 씀
+	local cellSide = GRID_SIDE / size - CELL_GAP
+	local markText = Lang.t("나")
+	local markBase = if size <= 4 then 34 else 24
+	local markWide = MARK_WIDE
+	local markSize = Ui.fitText(markText, markBase, MARK_MIN_SIZE, cellSide * MARK_WIDE)
+	if markSize < markBase then
+		markWide = MARK_WIDER
+		markSize = Ui.fitText(markText, markBase, MARK_MIN_SIZE, cellSide * MARK_WIDER)
+	end
 	for index, info in ipairs(Config.Parts.Types) do
 		local col = math.ceil(index / 2)
 		local row = (index - 1) % 2 + 1
@@ -115,10 +129,10 @@ local function makeCards(size: number)
 			local mark: TextLabel? = nil
 			if marks then
 				-- 내 칸 가운데의 분홍 '나' 딱지 (남의 칸에서는 숨김)
-				mark = Ui.label(cellFrame, "Mark", "", if size <= 4 then 34 else 24, {
+				mark = Ui.label(cellFrame, "Mark", "", markSize, {
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.fromScale(0.7, 0.55),
+					Size = UDim2.fromScale(markWide, 0.55),
 					BackgroundColor3 = MINE,
 					BackgroundTransparency = 1,
 					TextColor3 = C.White,
@@ -303,6 +317,10 @@ local function build(board: BasePart)
 		Size = UDim2.new(1, -2 * PAD, 1, -(HEADER + PAD)),
 		Visible = false,
 	})
+	-- 게임 도중에 언어를 바꾸면 카드를 다시 만듦 (제목·'나' 딱지 크기를 그 언어에 맞게)
+	Lang.onChanged(function()
+		builtSize = 0
+	end)
 	refresh()
 end
 
