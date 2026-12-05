@@ -5,8 +5,10 @@
 --  · 안정권: 폭발권 밖(이번 판 탈출 지점, 행성 규칙 EscapeKm)에 다가가는 구간. 위에서 빛의 막이 내려오고 빛깔이 새벽빛으로 바뀜.
 --    탈출하면 그 막을 뚫고 올라온 것이라, 막은 발아래 빛의 바다가 되고 새벽별이 뜸
 -- 값은 숫자뿐입니다 (색은 0~255 { R, G, B }). 그리는 것은 client/Cosmos.luau, 하늘빛·별빛 줄기 색은 client/Backdrop.luau.
--- 방위(도)는 선실 가운데에서 본 방향: 0 = +Z 외창(고향 행성이 보이는 쪽), 180 = -Z 외창(바깥 시점 카메라가 비추는 쪽), 90 = +X.
+-- 방위(도)는 카메라에서 본 방향: 0 = +Z 외창(고향 행성이 보이는 쪽), 180 = -Z 외창(바깥 시점 카메라가 비추는 쪽), 90 = +X.
 -- 높이각(도)은 위가 +. 선실 가운데에서 외창으로 보이는 범위는 방위 ±40, 높이각 -9 ~ +36 쯤입니다.
+-- 하늘의 것(성운·은하·별·큰 천체)은 아주 멀리 있는 것이라 카메라를 따라다니므로, 선실 어디에 서 있든 바깥 시점이든 같은 방향에 보입니다.
+-- 바깥 시점 카메라는 방위 212 쪽의 로켓을 비추므로(좌우 161~263), 하늘의 것은 로켓이 있는 방위 203~222 를 비켜 둡니다.
 
 local Config = require(script.Parent.Config)
 
@@ -66,16 +68,16 @@ local ZONES: { Zone } = {
 local SAFE_TINT: Tint = {
 	Brightness = 1.1, Ambient = { 43, 49, 50 }, Outdoor = { 112, 128, 132 }, Color = { 40, 70, 80 }, Streak = { 255, 240, 200 },
 }
-local SAFE_DRIFT = "light" -- 안정권에서 떠다니는 빛 알갱이
-local SAFE_DRIFT_COUNT = 14
+local SAFE_DRIFT = "light" -- 안정권에서 떠다니는 빛 알갱이: 진입 정도만큼 늘어 구역 물체 자리를 차지함
+local SAFE_DRIFT_COUNT = 14 -- 탈출 지점에서의 개수 (Config.Space.Drifters 이하)
 
 local BODIES: { Body } = {
-	{ -- 버려진 궤도 정거장 (-Z 쪽): 위에서 나타나 커지며 아래로 지나감
+	{ -- 버려진 궤도 정거장 (-Z 쪽, 바깥 시점에서는 로켓 오른쪽): 위에서 나타나 커지며 아래로 지나감
 		Id = "station", FromKm = 400, ToKm = 2000, FadeIn = 0.1, FadeOut = 0.12,
 		Path = {
-			{ U = 0, Az = 197, El = 31, Size = 2.5 },
-			{ U = 0.5, Az = 201, El = 14, Size = 7 },
-			{ U = 1, Az = 208, El = -14, Size = 5.5 },
+			{ U = 0, Az = 190, El = 31, Size = 2.5 },
+			{ U = 0.5, Az = 187, El = 14, Size = 7 },
+			{ U = 1, Az = 182, El = -14, Size = 5.5 },
 		},
 	},
 	{ -- 오로라 장막 (양쪽 외창 위): Az 는 쓰지 않음. El = 빛살 아래 끝의 높이각: 위에서 내려와 창 가운데 높이를 지나 사라짐. Size = 높이 배율
@@ -188,24 +190,34 @@ function SpaceZones.safeGlow(km: number, escapeKm: number): number
 end
 
 -- 빛의 막(안정권 경계)의 높이(스터드): 진입이 시작될 때 Config.Space.VeilFarY 에서 내려오기 시작해,
--- 탈출 지점에 닿는 순간 선실 천장 바로 위(VeilNearY). 막 가장자리는 진입 정도 0.25 쯤부터 화면 위쪽에 보이기 시작함.
+-- 탈출 지점에 닿는 순간 선실 천장 바로 위(VeilNearY). 막 가장자리는 진입이 시작될 때부터 외창 위쪽에 걸쳐 보이고 점점 아래로 넓어짐.
 -- (막은 여러 겹이고 이 값은 맨 아래 겹의 높이)
 function SpaceZones.veilY(safety: number): number
 	local S = Config.Space
 	return S.VeilFarY + (S.VeilNearY - S.VeilFarY) * math.clamp(safety, 0, 1)
 end
 
--- 그 거리에서 떠내려가는 물체의 종류와 개수. 안정권에 들어서면(진입 정도 0 초과) 빛 알갱이로 바뀜
-function SpaceZones.drift(km: number, escapeKm: number): (string, number)
+-- 그 거리에서 떠내려가는 물체: 구역 물체의 종류와 개수, 그리고 안정권 빛 알갱이 개수.
+-- 안정권에 들어서면 빛 알갱이가 진입 정도만큼 늘고(탈출 지점에서 SAFE_DRIFT_COUNT 개), 구역 물체는 남은 칸만큼만 뜸
+function SpaceZones.drift(km: number, escapeKm: number): (string, number, number)
 	local index = SpaceZones.zoneIndex(km)
 	if index == 0 then
-		return "", 0
-	end
-	if SpaceZones.safety(km, escapeKm) > 0 then
-		return SAFE_DRIFT, SAFE_DRIFT_COUNT
+		return "", 0, 0
 	end
 	local zone = ZONES[index]
-	return zone.Drift, zone.Count
+	local lights = math.floor(SAFE_DRIFT_COUNT * SpaceZones.safety(km, escapeKm) + 0.5)
+	return zone.Drift, math.min(zone.Count, Config.Space.Drifters - lights), lights
+end
+
+-- 물체 칸(1부터)마다 그 거리에서 무엇이 뜨는지: 앞 칸부터 빛 알갱이, 그다음 구역 물체, 남는 칸은 쉼("")
+function SpaceZones.driftKind(slot: number, km: number, escapeKm: number): string
+	local kind, count, lights = SpaceZones.drift(km, escapeKm)
+	if slot <= lights then
+		return SAFE_DRIFT
+	elseif slot <= lights + count then
+		return kind
+	end
+	return ""
 end
 
 -- 큰 천체의 지금 모습: 보이는 정도(0~1), 방위(도), 높이각(도), 크기.
