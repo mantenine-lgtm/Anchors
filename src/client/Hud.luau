@@ -628,7 +628,7 @@ local function updateBanner(phase: string)
 		if State.joined() then
 			bannerSub.Text = Lang.f("탑승 완료 · %d/%d명 탑승 · 곧 로켓을 조립합니다", joined, total)
 		else
-			bannerSub.Text = Lang.f("탑승 버튼을 눌러 로켓에 타세요 · %d/%d명 탑승", joined, total)
+			bannerSub.Text = Lang.f("탑승 버튼을 누르거나 엘리베이터로 올라가 로켓에 타세요 · %d/%d명 탑승", joined, total)
 		end
 	elseif phase == "Build" then
 		bannerTitle.Text = Lang.f("로켓 조립 중 %s", Fmt.clock(State.phaseLeft()))
