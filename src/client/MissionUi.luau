@@ -1,5 +1,5 @@
 -- 방향 미션: 화면에 뜬 순서대로 방향 버튼(+점프)을 누릅니다. 멀리 갈수록 입력이 많아지고(Config.Mission.ByStage, 3 → 8개),
--- 입력 칸은 미션 판 너비에 맞춰 줄어듭니다. 연타 미션의 성공 기준(10 → 20번)도 서버가 미션마다 알려 줍니다.
+-- 입력 칸은 미션 판 너비에 맞춰 줄어듭니다. 연타 미션의 성공 기준(10 → 20번)은 서버가 정하고 판정합니다(화면에는 안 보임).
 -- 입력: 화면 버튼(터치·마우스), 키보드(방향키·WASD·스페이스), 게임패드(십자키·A).
 -- 결과는 팀 전체 성공률만 보여 주고, 내 결과는 나에게만 보입니다.
 -- 승무원은 선실을 걸어다니다가, 미션이 뜨면 입력을 끝낼 때까지(또는 시간이 끝날 때까지) 그 자리에 멈춥니다
@@ -12,8 +12,10 @@
 -- 내가 누르면 그 버튼이 눌려 들어가며 금빛 고리가 퍼지고, 다른 사람이 누른 만큼
 -- (서버가 알리는 합계가 오른 만큼)은 두 버튼 위에 하늘색 작은 고리가 톡톡 터지며 버튼이 들썩입니다.
 -- 미션 입력 중에는 ← → 키가 기본 카메라를 돌리지 않게 막습니다(연타로 마구 누르면 화면이 흔들리므로).
--- 누른 횟수는 바로 화면에 올리고, 서버에는 모아서 SendInterval 초마다 누적 횟수만 보냅니다(원격 호출이 몰리지 않게).
--- 아래 미션 판의 게이지는 로켓 전체 연타 합계의 단계(합계가 두 배가 될 때마다 1단계)이고, 단계가 높을수록 그 미션의 가속이 커집니다.
+-- 누른 횟수는 서버에 모아서 SendInterval 초마다 누적 횟수만 보냅니다(원격 호출이 몰리지 않게).
+-- 아래 미션 판에는 채워지는 게이지 하나만 있습니다(Nick 12-09: 전원의 클릭 수 같은 숫자는 안 보여 주고 바만). 게이지는 로켓 전체
+-- 연타 합계의 단계(합계가 두 배가 될 때마다 1단계)이고, 단계가 높을수록 그 미션의 가속이 커집니다. 합계·내 횟수·단계·가속 숫자는
+-- 미션 중에도, 결과 줄에도 안 띄웁니다(결과는 방향 미션과 같은 팀 성공률·콤보·내 성공/실패). 계산은 서버가 예전 그대로 합니다.
 -- 이펙트는 고리 Frame 몇 개를 돌려 쓰고 트윈 없이 매 프레임 크기만 바꿔서 폰에서도 가볍습니다.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -68,8 +70,7 @@ type Tap = {
 	id: number,
 	limit: number,
 	closeAt: number,
-	minTaps: number,
-	count: number, -- 내가 누른 횟수 (누르면 바로 늘어남)
+	count: number, -- 내가 누른 횟수 (누르면 바로 늘어남. 화면에는 안 띄우고 서버에만 보냄)
 	sent: number, -- 서버에 마지막으로 보낸 누적 횟수
 	sentAt: number, -- 마지막으로 보낸 때 (os.clock)
 	finished: boolean, -- 시간이 끝남
@@ -102,9 +103,6 @@ local jumpButton: TextButton
 local tapBox: Frame
 local tapFill: Frame
 local tapGaugeStroke: UIStroke
-local tapTotalLabel: TextLabel
-local tapMineLabel: TextLabel
-local tapBoostLabel: TextLabel
 -- 연타 버튼 하나 (양옆에 두 개)
 type TapPad = {
 	button: TextButton,
@@ -112,7 +110,6 @@ type TapPad = {
 	stroke: UIStroke,
 	arrow: Frame,
 	word: TextLabel,
-	count: TextLabel,
 	hint: TextLabel,
 	rings: { Ring },
 	ringNext: number,
@@ -130,7 +127,6 @@ local sinkingKeys = false
 
 local mission: Mission? = nil
 local tap: Tap? = nil
-local lastTapNeed = Config.Mission.ByStage[1].Taps -- 마지막 연타 미션의 성공 기준 (결과 줄 '나: 실패 · N/기준회')
 local hideAt = 0 -- 이 시각(os.clock)이 지나면 판을 숨김
 local lastCombo = 0
 local usedTouch = false -- 화면을 한 번이라도 터치했는지
@@ -165,6 +161,8 @@ local SLOT = 80 -- 입력 칸 크기 (기준 화면 픽셀)
 local GAP = 12
 local SLOT_MARGIN = 20 -- 입력이 많으면 칸 줄이 미션 판 양옆에서 이만큼 안쪽에 들어가게 칸을 줄임 (8개면 칸 62·틈 9)
 local TAP_BUTTON = 200 -- 양옆 연타 버튼 지름 (기준 화면 픽셀)
+local TAP_GAUGE_HEIGHT = 44 -- 연타 게이지 높이 (미션 판 안, 기준 화면 픽셀)
+local TAP_GAUGE_Y = 86 -- 연타 게이지 가운데의 높이 (미션 판 위 끝에서): 제목 줄(아래 끝 32)과 남은 시간 막대(위 끝 140) 사이 가운데
 local TAP_BASE = Color3.fromRGB(44, 36, 16) -- 연타 버튼 바탕 (어두운 금색)
 
 local function slotColor(slot: Frame, color: Color3, mark: Color3)
@@ -297,23 +295,10 @@ local function tapTotal(t: Tap): number
 	return t.shown
 end
 
+-- 게이지만 채움 (숫자 글자 없음): 로켓 전체 합계의 단계 / 최대 단계. 단계가 오르면 테두리가 번쩍이고 소리
 local function refreshTap(t: Tap)
-	local total = tapTotal(t)
-	local level = TapMission.level(total)
+	local level = TapMission.level(tapTotal(t))
 	tapFill.Size = UDim2.fromScale(math.clamp(level / Config.Tap.MaxLevel, 0, 1), 1)
-	tapTotalLabel.Text = Lang.f("합계 %s회", Fmt.comma(total))
-	tapBoostLabel.Text = Lang.f("%d단계 · 가속 ×%.2f", math.floor(level), TapMission.factor(total))
-	local mine = tostring(t.count)
-	for _, pad in ipairs(tapPads) do
-		pad.count.Text = mine
-	end
-	if t.count >= t.minTaps then
-		tapMineLabel.Text = Lang.f("나 %d회 ✓", t.count)
-		tapMineLabel.TextColor3 = C.Green
-	else
-		tapMineLabel.Text = Lang.f("나 %d/%d", t.count, t.minTaps)
-		tapMineLabel.TextColor3 = C.Text
-	end
 	local whole = math.floor(level)
 	if whole > t.level then
 		t.level = whole
@@ -410,7 +395,6 @@ local function startTap(info: any)
 		id = info.id,
 		limit = info.limit,
 		closeAt = info.closeAt,
-		minTaps = if type(info.minTaps) == "number" then info.minTaps else Config.Mission.ByStage[1].Taps,
 		count = 0,
 		sent = 0,
 		sentAt = os.clock(),
@@ -421,7 +405,6 @@ local function startTap(info: any)
 		lastSide = 0,
 	}
 	tap = t
-	lastTapNeed = t.minTaps
 	otherQueue = 0
 	otherFrac = 0
 	appear = 0
@@ -497,7 +480,6 @@ local function onMissionResult(info: any)
 	end
 	local rate: number = info.rate
 	local combo: number = info.combo
-	local isTap = info.kind == "tap"
 	mission = nil
 	tap = nil
 	slotRow.Visible = false
@@ -513,30 +495,19 @@ local function onMissionResult(info: any)
 	elseif lastCombo > 0 then
 		text ..= Lang.t(" · 콤보 끊김")
 	end
-	if isTap then
-		-- 연타 미션: 큰 줄은 로켓 전체 연타 합계와 가속 배율, 제목 줄에 팀 성공률·콤보
-		local total = if type(info.tapTotal) == "number" then info.tapTotal else 0
-		local factor = if type(info.tapFactor) == "number" then info.tapFactor else 1
-		local level = if type(info.tapLevel) == "number" then info.tapLevel else 0
-		titleLabel.Text = Lang.f("연타 %d단계 · %s", math.floor(level), text)
-		titleLabel.TextColor3 = C.Dim
-		resultLabel.Text = Lang.f("연타 %s회 · 가속 ×%.2f", Fmt.comma(total), factor)
-	else
-		titleLabel.Text = Lang.t("미션 결과")
-		titleLabel.TextColor3 = C.Dim
-		resultLabel.Text = text
-	end
+	-- 연타 미션도 방향 미션과 같은 결과 줄 (Nick 12-09: 연타 합계·내 횟수·단계·가속 숫자는 안 띄움)
+	titleLabel.Text = Lang.t("미션 결과")
+	titleLabel.TextColor3 = C.Dim
+	resultLabel.Text = text
 	resultLabel.TextColor3 = if rate >= Config.Mission.ComboRule then C.Green else C.Orange
 	resultLabel.Visible = true
 
 	local own = info.own
-	local taps = if isTap and type(info.tapMine) == "number" then info.tapMine else nil
 	if own == "success" then
-		ownLabel.Text = Lang.t("나: 성공") .. (if taps then Lang.f(" · %d회", taps) else "")
+		ownLabel.Text = Lang.t("나: 성공")
 		ownLabel.TextColor3 = C.Green
 	elseif own == "fail" then
-		-- 연타 미션은 몇 번 모자랐는지 (성공 기준 = 그 연타 미션이 뜰 때 서버가 알린 횟수, 멀리 갈수록 많음)
-		ownLabel.Text = Lang.t("나: 실패") .. (if taps then Lang.f(" · %d/%d회", taps, lastTapNeed) else "")
+		ownLabel.Text = Lang.t("나: 실패")
 		ownLabel.TextColor3 = C.Red
 	elseif own == "excluded" then
 		ownLabel.Text = Lang.t("입력이 없어 판정에서 빠졌습니다 (코인 절반)")
@@ -559,7 +530,7 @@ local function onMissionResult(info: any)
 end
 
 -- 연타 버튼 하나: 둥글고 큼. 여러 손가락이 따로 눌러도 하나하나 세도록 버튼의 InputBegan(누를 때마다 따로 옴)을 씀.
--- 글자·숫자·고리는 모두 버튼의 자식이라 누르는 것을 막지 않음
+-- 화살표·글자·고리는 모두 버튼의 자식이라 누르는 것을 막지 않음. 누른 횟수 숫자는 안 띄움 (Nick 12-09)
 local function buildTapPad(name: string, side: number, direction: string, position: UDim2): TapPad
 	local button = Ui.button(root, name, "", 20, TAP_BASE, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -572,22 +543,18 @@ local function buildTapPad(name: string, side: number, direction: string, positi
 	Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = button })
 	local stroke = Ui.stroke(button, C.Yellow, 4, 0)
 	local scale = Ui.make("UIScale", { Parent = button })
-	-- 위쪽에 큰 화살표(왼쪽 버튼 ←, 오른쪽 버튼 →: 키보드 ← → 키와 같은 쪽), 그 아래 '연타!'·내 횟수·키 안내
+	-- 큰 화살표(왼쪽 버튼 ←, 오른쪽 버튼 →: 키보드 ← → 키와 같은 쪽), 그 아래 '연타!'·키 안내(PC 만)
 	local arrow = Ui.arrow(button, direction, C.Yellow)
-	arrow.Position = UDim2.fromScale(0.5, 0.25)
-	arrow.Size = UDim2.fromScale(0.34, 0.34)
+	arrow.Position = UDim2.fromScale(0.5, 0.36)
+	arrow.Size = UDim2.fromScale(0.38, 0.38)
 	local word = Ui.label(button, "Word", Lang.t("연타!"), 32, {
-		Position = UDim2.fromScale(0, 0.43),
+		Position = UDim2.fromScale(0, 0.56),
 		Size = UDim2.fromScale(1, 0.18),
 		TextColor3 = C.Yellow,
 		TextStrokeTransparency = 0.3,
 	})
-	local count = Ui.label(button, "Count", "0", 28, {
-		Position = UDim2.fromScale(0, 0.61),
-		Size = UDim2.fromScale(1, 0.15),
-	})
 	local hint = Ui.label(button, "Hint", "", 15, {
-		Position = UDim2.fromScale(0, 0.77),
+		Position = UDim2.fromScale(0, 0.75),
 		Size = UDim2.fromScale(1, 0.09),
 		TextColor3 = C.Dim,
 	})
@@ -597,7 +564,6 @@ local function buildTapPad(name: string, side: number, direction: string, positi
 		stroke = stroke,
 		arrow = arrow,
 		word = word,
-		count = count,
 		hint = hint,
 		rings = {},
 		ringNext = 1,
@@ -687,16 +653,17 @@ function MissionUi.init()
 		Visible = false,
 	})
 
-	-- 연타 미션: 로켓 전체 합계의 단계 게이지(눈금 = 단계) + 합계·내 횟수·가속 배율
+	-- 연타 미션: 로켓 전체 합계의 단계 게이지(눈금 = 단계) 하나만, 제목 줄과 남은 시간 막대 사이 가운데에 크게.
+	-- 합계·내 횟수·단계·가속 숫자는 안 띄움 (Nick 12-09 "채워지는 바만")
 	tapBox = Ui.frame(panel, "TapBox", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 38),
-		Size = UDim2.new(1, -40, 0, 84),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, TAP_GAUGE_Y),
+		Size = UDim2.new(1, -40, 0, TAP_GAUGE_HEIGHT),
 		Visible = false,
 	})
 	local gauge, gaugeFill = Ui.bar(tapBox, "TapGauge", C.Yellow, {
 		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.new(1, 0, 0, 26),
+		Size = UDim2.fromScale(1, 1),
 	})
 	tapFill = gaugeFill
 	tapGaugeStroke = Ui.stroke(gauge, C.Yellow, 2, 0.4)
@@ -710,21 +677,6 @@ function MissionUi.init()
 			ZIndex = 2,
 		})
 	end
-	tapTotalLabel = Ui.label(tapBox, "TapTotal", "", 30, {
-		Position = UDim2.fromOffset(0, 34),
-		Size = UDim2.new(0.42, 0, 0, 44),
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	tapMineLabel = Ui.label(tapBox, "TapMine", "", 22, {
-		Position = UDim2.new(0.42, 0, 0, 34),
-		Size = UDim2.new(0.22, 0, 0, 44),
-	})
-	tapBoostLabel = Ui.label(tapBox, "TapBoost", "", 22, {
-		Position = UDim2.new(0.64, 0, 0, 34),
-		Size = UDim2.new(0.36, 0, 0, 44),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextColor3 = C.Cyan,
-	})
 
 	-- 방향 버튼 (왼쪽 아래)과 점프 버튼 (오른쪽 아래)
 	padFrame = Ui.frame(root, "Pad", {
