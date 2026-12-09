@@ -123,7 +123,7 @@ local function round3(x: number): number
 	return math.floor(x / unit + 0.5) * unit
 end
 
--- 1회 값: 내 최고 기록(km) × PricePerKm, 적어도 BasePrice (코인을 km 만큼 받으므로 늘 한 판에 2번쯤)
+-- 1회 값: 내 최고 기록(km) × PricePerKm, 적어도 BasePrice (코인을 km 만큼 받으므로 늘 한 판에 50번쯤)
 function Gacha.unitPrice(bestKm: number?): number
 	local km = if type(bestKm) == "number" and bestKm == bestKm and bestKm > 0 then bestKm else 0
 	return math.max(G.BasePrice, round3(km * G.PricePerKm))
