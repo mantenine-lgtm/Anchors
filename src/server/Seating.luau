@@ -65,18 +65,22 @@ local function hold(character: Model, cframe: CFrame): Humanoid?
 	return humanoid
 end
 
--- 캐릭터를 cframe 으로 옮기고 자유롭게 움직이게 함 (승무원)
-local function free(character: Model, cframe: CFrame): Humanoid?
+-- 캐릭터를 cframe 으로 옮기고 자유롭게 움직이게 함 (승무원).
+-- stayInside 면 이미 선실 안에 걸어 들어와 있는 캐릭터는 옮기지 않음 (탑승 해치로 들어온 사람, Hatch.luau)
+local function free(character: Model, cframe: CFrame, stayInside: boolean?): Humanoid?
 	local rootPart, humanoid = getParts(character)
 	if not rootPart or not humanoid then
 		return nil
 	end
+	local walkedIn = stayInside == true and not rootPart.Anchored and Cabin.contains(rootPart.Position, 0)
 	humanoid.PlatformStand = false
 	humanoid.AutoRotate = true
 	rootPart.Anchored = false
-	rootPart.AssemblyLinearVelocity = Vector3.zero
-	rootPart.AssemblyAngularVelocity = Vector3.zero
-	character:PivotTo(cframe)
+	if not walkedIn then
+		rootPart.AssemblyLinearVelocity = Vector3.zero
+		rootPart.AssemblyAngularVelocity = Vector3.zero
+		character:PivotTo(cframe)
+	end
 	return humanoid
 end
 
@@ -224,7 +228,7 @@ function Seating.apply(player: Player)
 			end
 			return
 		end
-		local humanoid = free(character, target)
+		local humanoid = free(character, target, true) -- 해치로 걸어 들어와 선실 안에 있으면 그 자리 그대로
 		if humanoid then
 			local entry: Placement = { character = character, key = key }
 			placed[player] = entry

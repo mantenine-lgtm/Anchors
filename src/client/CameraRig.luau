@@ -6,8 +6,9 @@
 --  · 엔딩: 충격파에 잡히면 정산이 끝날 때까지 모두 바깥 엔딩 카메라로 강제로 옮김 (시점 버튼 숨김, 조작 잠금. 폭발은 Ending.luau)
 --    로켓이 터진 뒤에는 로켓 둘레를 돌며 내 캐릭터 쪽으로 다가가, 우주로 둥둥 떠가는 나를 비춤 (Drift.luau, Nick 11-29).
 --    정산 판이 뜨면 내가 판 왼쪽 빈 곳에 보이게 카메라를 살짝 돌림
+--  · 시작 화면 (Nick 12-09, TitleScreen.luau): 들어오면 로켓 바깥을 도는 카메라. 넘기면 화면이 어두워진 사이에 내 캐릭터 뒤 기본 카메라로
 -- 승무원은 내 미션 입력을 받는 동안만 걷기·점프가 잠기고(방향키·스페이스가 미션 입력이 되도록), 관전자는 늘 잠깁니다.
--- 타 있는 동안은 캐릭터 초기화 버튼을 막습니다.
+-- 시작 화면이 떠 있는 동안도 잠깁니다 (아무 키나 눌러 넘기므로). 타 있는 동안은 캐릭터 초기화 버튼을 막습니다.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -22,6 +23,7 @@ local Lang = require(Shared:WaitForChild("Lang"))
 
 local Drift = require(script.Parent:WaitForChild("Drift"))
 local State = require(script.Parent:WaitForChild("State"))
+local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local CameraRig = {}
@@ -39,6 +41,8 @@ local ROCKET_CENTER = Vector3.new(0, 128, 0) -- 바깥 시점에서 조명 초�
 local ENDING_SHAKE = 1.5 -- 엔딩에서 로켓이 터지는 순간의 흔들림
 local DRIFT_LOOK_LEAD = 1.3 -- 내 캐릭터로 다가갈 때 바라보는 곳은 카메라 자리보다 이만큼 빨리 옮겨감
 local SHIFT_SPEED = 3 -- 정산 판을 피해 카메라를 돌리는 빠르기 (1/초)
+local RELEASE_DISTANCE = 12.5 -- 시작 화면을 넘긴 뒤 카메라가 내 캐릭터 머리에서 떨어진 거리 (Roblox 기본 카메라의 처음 거리)
+local RELEASE_PITCH = math.rad(12) -- 그때 내려다보는 각도
 -- 엔딩·정산 동안 화면 가운데를 덮는 판: (ScreenGui 이름, 판 이름). 정산 판(Hud)과 다음 행성 슬롯 판(PlanetSlot)
 local CENTER_PANELS = { { "RoflyHud", "Results" }, { "RoflyPlanetSlot", "SlotPanel" } }
 
@@ -66,6 +70,7 @@ local panelsAt = 0 -- 판을 마지막으로 찾은 os.clock()
 local shiftWeight = 0 -- 정산 판을 피해 카메라를 돌린 정도 (0~1)
 local shiftX = 0.5 -- 그때 내 캐릭터를 둘 화면 가로 자리 (비율)
 local swoopTurn: number? = nil -- 내 캐릭터로 다가가며 로켓 축 둘레를 도는 각도 (지난 프레임. 반대편에 있어도 도는 쪽이 바뀌지 않게)
+local titleHeld = false -- 시작 화면이 카메라를 쓰고 있음 (끝나는 프레임에 한 번 기본 카메라로 돌려줌)
 
 -- ------------------------------------------------------------ 조작과 기본 UI 켜고 끄기
 local function getControls(): any
@@ -288,9 +293,16 @@ local function endingView(camera: Camera, clock: number, dt: number): (CFrame, V
 	return view, if s > 0.5 then mine.position else ROCKET_CENTER, s
 end
 
--- 발사장 리스폰 지점을 뒤에서 비추는 자리 (새 캐릭터가 나타났을 때 기본 카메라가 잡는 구도와 비슷하게)
+-- 발사장 리스폰 지점(탑승 팔 아래, 엘리베이터를 바라봄)과 그곳을 뒤에서 비추는 자리 (새 캐릭터가 나타났을 때 기본 카메라가 잡는 구도와 비슷하게)
+local function padSpot(): Vector3
+	return Vector3.new(W.LobbySpawn[1], 5, W.LobbySpawn[2])
+end
+
 local function padCFrame(): CFrame
-	return CFrame.lookAt(Vector3.new(0, 9, W.SpawnDistance + 12), Vector3.new(0, 5, W.SpawnDistance))
+	local spot = padSpot()
+	local facing = Vector3.new(W.LobbyFace[1] - spot.X, 0, W.LobbyFace[2] - spot.Z)
+	local back = if facing.Magnitude > 0.01 then facing.Unit else Vector3.new(1, 0, 0)
+	return CFrame.lookAt(spot - back * 12 + Vector3.new(0, 4, 0), spot)
 end
 
 -- 승무원 번호 seat 인 사람(봇)을 앞에서 비추는 자리와 그 사람 머리 위치. 그 사람이 벽을 보고 있으면 선실 가운데 쪽에서 비춤.
@@ -379,7 +391,34 @@ end
 -- 기본 카메라가 지금 로켓 안에서 내 캐릭터를 따라가는지 (선실 시점이고 클로즈업·엔딩 중이 아님).
 -- 코인 연출(CoinFx)이 코인을 내 캐릭터로 모을지 정할 때 씀. 충격파에 잡히면(엔딩·정산) 바깥 엔딩 카메라라서 false
 function CameraRig.followsMe(): boolean
-	return view == "Interior" and not CameraRig.closeupActive() and State.aboard() and not State.caught()
+	return view == "Interior" and not CameraRig.closeupActive() and State.aboard() and not State.caught() and not TitleScreen.active()
+end
+
+-- 시작 화면이 끝나는 순간(화면이 다 어두워졌을 때): 카메라를 내 캐릭터 뒤에 두고 기본 카메라로 돌려줌.
+-- 기본 카메라는 지금 카메라가 보는 방향을 이어받으므로, 캐릭터가 보는 쪽(발사장이면 엘리베이터)을 뒤에서 살짝 내려다보게 둠.
+-- 판 도중에 들어와 타 있으면(관전) 이어서 아래 선실 시점 코드가 맡음
+local function releaseTitle(camera: Camera)
+	lockMovement(false)
+	blockReset(false) -- 아직 타 있으면 이어서 아래 선실 시점 코드가 다시 막음
+	camera.CameraType = Enum.CameraType.Custom
+	camera.FieldOfView = FIELD_OF_VIEW
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+	if character and humanoid and rootPart and rootPart:IsA("BasePart") and character:IsDescendantOf(Workspace) then
+		local look = rootPart.CFrame.LookVector
+		local flat = Vector3.new(look.X, 0, look.Z)
+		flat = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(1, 0, 0)
+		local head = rootPart.Position + Vector3.new(0, 1.5, 0)
+		local direction = flat * math.cos(RELEASE_PITCH) - Vector3.new(0, math.sin(RELEASE_PITCH), 0)
+		camera.CFrame = CFrame.lookAt(head - direction * RELEASE_DISTANCE, head)
+		camera.Focus = CFrame.new(head)
+		camera.CameraSubject = humanoid
+		subjectPending = false
+	else
+		-- 캐릭터가 아직 안 나타남: 나타나면 아래 발사장 코드가 따라가게 맞춤
+		subjectPending = true
+	end
 end
 
 function CameraRig.init()
@@ -478,6 +517,26 @@ function CameraRig.update(dt: number)
 	if not camera then
 		return
 	end
+	-- 시작 화면: 로켓 바깥을 도는 카메라 (조작 잠금, 시점 버튼·내 테두리 없음). 끝나는 프레임에 기본 카메라로 돌려줌
+	local titleView = TitleScreen.camera(os.clock())
+	if titleView then
+		titleHeld = true
+		viewButton.Visible = false
+		updateHighlight(false)
+		clearOffset()
+		lockMovement(true)
+		blockReset(State.aboard()) -- 판 도중에 들어와 관전 중이면 시작 화면 동안에도 초기화 막음 (선실 밖으로 리스폰되지 않게)
+		if camera.CameraType ~= Enum.CameraType.Scriptable then
+			camera.CameraType = Enum.CameraType.Scriptable
+		end
+		camera.CFrame = titleView
+		camera.Focus = CFrame.new(0, Config.Title.LookY, 0)
+		camera.FieldOfView = FIELD_OF_VIEW
+		return
+	elseif titleHeld then
+		titleHeld = false
+		releaseTitle(camera)
+	end
 	local aboard = State.aboard()
 	-- 엔딩·정산(충격파에 잡힌 판): 로켓이 터졌으므로 엔딩 카메라에 고정. 시점 버튼 없음.
 	-- 내 테두리는 바깥 엔딩 카메라에서는 없고, 카메라가 떠가는 나에게 다가가면 다시 (여러 사람 사이에서 나를 찾게)
@@ -522,7 +581,7 @@ function CameraRig.update(dt: number)
 					camera.CameraType = Enum.CameraType.Scriptable
 				end
 				camera.CFrame = padCFrame()
-				camera.Focus = CFrame.new(0, 5, W.SpawnDistance)
+				camera.Focus = CFrame.new(padSpot())
 				camera.FieldOfView = FIELD_OF_VIEW
 				return
 			end

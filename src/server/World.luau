@@ -1,6 +1,8 @@
 -- 회색 상자 월드를 코드로 만듭니다: 발사 광장, 로켓, 선실(외창 2개·전광판 2개).
 -- 맵을 Studio 에서 따로 만들지 않아도 Play 만 누르면 생깁니다.
 -- 선실은 승무원이 걸어다니는 둥근 방입니다. 4면 배치와 탑승 자리 계산은 shared/Cabin.luau.
+-- 리스폰 지점은 탑승 팔(브릿지) 아래 광장이고 (Config.World.LobbySpawn), 탑승 팔 끝 선체에 탑승 해치가 있습니다
+-- (참여 확인 동안만 열림: Hatch.luau. 엘리베이터 → 탑승 팔 → 해치 → 진행도 전광판 벽 아래 문 → 선실).
 -- 로켓은 원점에 고정이고, 비행 중에는 클라이언트가 배경(행성·발사 광장·별)을 움직입니다.
 -- 광장 밖의 둥근 행성과 지형지물은 판마다 바뀌며 클라이언트가 만듭니다(client/Planet.luau).
 
@@ -13,6 +15,7 @@ local Cabin = require(Shared:WaitForChild("Cabin"))
 local Config = require(Shared:WaitForChild("Config"))
 
 local W = Config.World
+local H = Config.Hatch
 -- 로켓 겉면과 발사장 시설의 모양 (GPT 가 만든 모델 코드)
 local LaunchPad = require(script.Parent.LaunchPad)
 local RocketShell = require(script.Parent.RocketShell)
@@ -29,6 +32,9 @@ local LINING = Color3.fromRGB(40, 44, 53)
 local CEILING = Color3.fromRGB(30, 33, 40)
 local PLAZA = Color3.fromRGB(96, 100, 110)
 local PANEL_WALL = Color3.fromRGB(36, 40, 49)
+local HATCH_TRIM = Color3.fromRGB(214, 141, 78) -- 해치 문틀: 탑승 팔 난간(BridgeCurb)과 같은 주황
+local HATCH_LIGHT = Color3.fromRGB(90, 30, 30) -- 해치 위 등: 닫혀 있을 때 색 (열리면 Hatch.luau 가 초록으로)
+local HATCH_ANGLE = 90 -- 탑승 해치가 난 둘레 벽 칸의 각도 (+X = 탑승 팔 쪽)
 
 -- 발사 광장: 행성 꼭대기 면(가장자리까지 약 187 스터드) 안에 들어가는 둥근 판. 윗면 y = 0
 local PLAZA_RADIUS = 150
@@ -119,15 +125,15 @@ local function buildPad(parent: Instance): Model
 		liftCar.Parent = parent
 	end
 
-	-- 리스폰 지점 (+Z 쪽, 로켓을 바라봄)
-	local spawnPosition = Vector3.new(0, 0.5, W.SpawnDistance)
+	-- 리스폰 지점: 탑승 팔(브릿지) 바로 아래 광장, 발사탑 엘리베이터 칸을 바라봄 (Nick 12-09)
+	local spawnPosition = Vector3.new(W.LobbySpawn[1], 0.5, W.LobbySpawn[2])
 	local spawnLocation = Instance.new("SpawnLocation")
 	spawnLocation.Name = "Spawn"
 	spawnLocation.Anchored = true
 	spawnLocation.Neutral = true
 	spawnLocation.Duration = 0
-	spawnLocation.Size = Vector3.new(16, 1, 16)
-	spawnLocation.CFrame = CFrame.lookAt(spawnPosition, Vector3.new(0, 0.5, 0))
+	spawnLocation.Size = Vector3.new(12, 1, 12) -- 엔진이 이 위 아무 곳에나 세움: 교각 받침(x 68 부터)에 닿지 않는 크기
+	spawnLocation.CFrame = CFrame.lookAt(spawnPosition, Vector3.new(W.LobbyFace[1], 0.5, W.LobbyFace[2]))
 	spawnLocation.Color = STEEL_DARK
 	spawnLocation.Material = Enum.Material.DiamondPlate
 	spawnLocation.TopSurface = Enum.SurfaceType.Smooth
@@ -142,6 +148,35 @@ local function windowRanges(): { { centerDeg: number, halfDeg: number } }
 	local stepDeg = 360 / W.WallSegments
 	local half = math.floor((W.WindowHalfAngle + 0.01) / stepDeg) * stepDeg + stepDeg / 2
 	return { { centerDeg = 0, halfDeg = half }, { centerDeg = 180, halfDeg = half } } -- 외창 2개 (+Z, -Z)
+end
+
+-- 탑승 해치 겉모습: 선체 바깥 문틀(양옆 기둥·위 보), 그 위 등(HatchLight), 문턱(HatchSill: 탑승 팔 윗면에서 선실 바닥까지 걸어 올라가는 턱).
+-- 문틀과 등은 부딪히지 않음. 등 색은 Hatch.luau 가 문을 열고 닫을 때 바꿈
+local function buildHatchTrim(model: Model)
+	local stepDeg = 360 / W.WallSegments
+	local doorTop = W.CabinFloorY + H.DoorHeight
+	local outer = W.HullRadius + 0.25
+	local halfWidth = W.HullRadius * math.tan(math.rad(stepDeg / 2)) -- 둘레 벽 한 칸의 바깥 반너비
+	local function trim(name: string, size: Vector3, at: Vector3, color: Color3, material: Enum.Material): Part
+		local cframe = CFrame.new(at) * CFrame.Angles(0, math.rad(HATCH_ANGLE), 0)
+		local p = block(model, name, size, cframe, color, material)
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		return p
+	end
+	local center = ringPoint(HATCH_ANGLE, outer, W.CabinFloorY + H.DoorHeight / 2)
+	local across = ringPoint(HATCH_ANGLE + 90, 1, 0) -- 문 너비 방향 (둘레를 따라)
+	for _, side in ipairs({ -1, 1 }) do
+		trim("HatchFrame", Vector3.new(0.7, H.DoorHeight + 0.7, 0.5), center + across * side * (halfWidth + 0.35), HATCH_TRIM, Enum.Material.Metal)
+	end
+	trim("HatchFrame", Vector3.new(halfWidth * 2 + 1.4, 0.7, 0.5), ringPoint(HATCH_ANGLE, outer, doorTop + 0.35), HATCH_TRIM, Enum.Material.Metal)
+	trim("HatchLight", Vector3.new(halfWidth * 2 - 0.6, 0.45, 0.3), ringPoint(HATCH_ANGLE, outer + 0.05, doorTop + 1.2), HATCH_LIGHT, Enum.Material.Neon)
+	-- 문턱: 선실 바닥 높이로, 안쪽 바닥 가장자리부터 선체 바깥까지 (탑승 팔 윗면은 이보다 1.2 낮음)
+	local sillInner, sillOuter = W.CabinRadius - 0.5, W.HullRadius + 0.6
+	local sill = block(model, "HatchSill", Vector3.new(sillOuter - sillInner, 0.6, halfWidth * 2 - 0.2), CFrame.new(ringPoint(HATCH_ANGLE, (sillInner + sillOuter) / 2, W.CabinFloorY - 0.1)) * CFrame.Angles(0, math.rad(HATCH_ANGLE + 90), 0), FLOOR, Enum.Material.DiamondPlate)
+	sill.CastShadow = false
 end
 
 local function buildRocket(parent: Instance): Model
@@ -175,7 +210,14 @@ local function buildRocket(parent: Instance): Model
 		local angle = i * stepDeg
 		local fromFront = math.min(angle, 360 - angle) -- +Z 외창 중심(0도)에서 벌어진 각도
 		local fromBack = math.abs(angle - 180) -- -Z 외창 중심(180도)에서 벌어진 각도
-		if math.min(fromFront, fromBack) <= W.WindowHalfAngle + 0.01 then
+		if math.abs(angle - HATCH_ANGLE) < 0.01 then
+			-- 탑승 해치: 아래쪽(문 높이)은 열고 닫는 판 Hatch, 그 위는 보통 벽. 안쪽 덮개도 같이 나눔 (열면 Hatch.luau 가 둘 다 숨김)
+			local doorTop = W.CabinFloorY + H.DoorHeight
+			wallPanel(walls, "Hatch", angle, W.CabinFloorY, doorTop, STEEL, Enum.Material.Metal)
+			lining(walls, angle, W.CabinFloorY, doorTop).Name = "HatchLining"
+			wallPanel(walls, "Wall", angle, doorTop, W.CabinCeilY, STEEL, Enum.Material.Metal)
+			lining(walls, angle, doorTop, W.CabinCeilY)
+		elseif math.min(fromFront, fromBack) <= W.WindowHalfAngle + 0.01 then
 			wallPanel(walls, "WallLow", angle, W.CabinFloorY, W.WindowBottomY, STEEL, Enum.Material.Metal)
 			lining(walls, angle, W.CabinFloorY, W.WindowBottomY)
 			-- 유리 재질은 뒤의 반투명 물체를 가리므로 일반 재질에 투명도만 줌. 거의 투명하게 해서 창밖이 밝게 보이게
@@ -190,14 +232,31 @@ local function buildRocket(parent: Instance): Model
 		end
 	end
 	walls.Parent = model
+	buildHatchTrim(model)
 
-	-- 전광판 벽: 둥근 벽 앞(x = ±PanelWallX)에 세운 평평한 벽. 끝은 둘레 벽 속에 묻히고 선체 밖으로는 나오지 않음
+	-- 전광판 벽: 둥근 벽 앞(x = ±PanelWallX)에 세운 평평한 벽. 끝은 둘레 벽 속에 묻히고 선체 밖으로는 나오지 않음.
+	-- +X 벽(진행도 전광판)은 전광판 아래에 문(HatchInner, 탑승 해치와 같이 열고 닫음)이 있어서 문 양옆·위 세 조각으로 나눔
 	local wallRadius = (W.CabinRadius + W.HullRadius) / 2
 	local halfChord = math.sqrt(wallRadius * wallRadius - (W.PanelWallX + 1) ^ 2)
 	local cabinHeight = W.CabinCeilY - W.CabinFloorY
+	local centerY = (W.CabinFloorY + W.CabinCeilY) / 2
 	for _, side in ipairs({ 1, -1 }) do
-		local panelWall = block(model, "PanelWall", Vector3.new(1, cabinHeight, halfChord * 2), CFrame.new(side * (W.PanelWallX + 0.5), (W.CabinFloorY + W.CabinCeilY) / 2, 0), PANEL_WALL, Enum.Material.Metal)
-		panelWall:SetAttribute("Side", side)
+		local x = side * (W.PanelWallX + 0.5)
+		if side == 1 then
+			local doorHalf = H.DoorWidth / 2
+			local doorTop = W.CabinFloorY + H.DoorHeight
+			local pieceWidth = halfChord - doorHalf
+			for _, z in ipairs({ -1, 1 }) do
+				local piece = block(model, "PanelWall", Vector3.new(1, cabinHeight, pieceWidth), CFrame.new(x, centerY, z * (doorHalf + pieceWidth / 2)), PANEL_WALL, Enum.Material.Metal)
+				piece:SetAttribute("Side", side)
+			end
+			local lintel = block(model, "PanelWall", Vector3.new(1, W.CabinCeilY - doorTop, H.DoorWidth), CFrame.new(x, (doorTop + W.CabinCeilY) / 2, 0), PANEL_WALL, Enum.Material.Metal)
+			lintel:SetAttribute("Side", side)
+			block(model, "HatchInner", Vector3.new(1, H.DoorHeight, H.DoorWidth), CFrame.new(x, W.CabinFloorY + H.DoorHeight / 2, 0), PANEL_WALL, Enum.Material.Metal)
+		else
+			local panelWall = block(model, "PanelWall", Vector3.new(1, cabinHeight, halfChord * 2), CFrame.new(x, centerY, 0), PANEL_WALL, Enum.Material.Metal)
+			panelWall:SetAttribute("Side", side)
+		end
 	end
 
 	-- 전광판: 평평한 벽에 붙어 선실 가운데를 바라봄 (앞면에 클라이언트가 화면을 붙임)
@@ -307,11 +366,15 @@ function World.ghostCFrame(index: number): CFrame
 	return CFrame.lookAt(position, Vector3.new(0, W.CabinFloorY + 6, 0))
 end
 
--- 발사장 리스폰 자리 (여러 명이 겹치지 않게 옆으로 벌림)
+-- 발사장 리스폰 자리: 리스폰 판(탑승 팔 아래) 둘레에 여러 명이 겹치지 않게 벌림 (옆으로 길쭉한 타원 안에 해바라기 씨처럼).
+-- 엔진이 캐릭터를 로켓 가까이에 잘못 놓았을 때만 씀 (Seating.onCharacterAdded). 모두 엘리베이터 칸을 바라봄
+local SPAWN_SPREAD = Vector2.new(6, 16) -- 퍼뜨리는 타원의 반지름 (x: 로켓-발사탑 방향, z: 옆). 발사대·교각 받침에 닿지 않는 크기
 function World.spawnCFrame(index: number): CFrame
-	local offset = ((index - 1) % 8 - 3.5) * 5
-	local position = Vector3.new(offset, 4, W.SpawnDistance + math.floor((index - 1) / 8) * 5)
-	return CFrame.lookAt(position, Vector3.new(0, 4, 0))
+	local i = math.max(index, 1) - 1
+	local radius = math.sqrt((i % 24 + 0.5) / 24)
+	local theta = i * math.pi * (3 - math.sqrt(5))
+	local position = Vector3.new(W.LobbySpawn[1] + math.cos(theta) * radius * SPAWN_SPREAD.X, 4, W.LobbySpawn[2] + math.sin(theta) * radius * SPAWN_SPREAD.Y)
+	return CFrame.lookAt(position, Vector3.new(W.LobbyFace[1], 4, W.LobbyFace[2]))
 end
 
 return World
