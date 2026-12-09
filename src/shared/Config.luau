@@ -798,7 +798,7 @@ Config.Sounds = {
 	Wrong = { Id = "rbxassetid://12222242", Volume = 0.25 }, -- uuhhh.wav
 	Caught = { Id = "rbxassetid://98178750186121", Volume = 0.9 }, -- ROFLY_Caught: 충격파가 덮치는 큰 폭발음
 	-- 엔딩에서 충격파가 로켓을 집어삼키며 큰 부품(첫 노즐·핀·선체 판 몇 장)이 뜯겨 나가는 '쾅' (Nick 12-10). 새 소리 없이 ROFLY_Caught 를 작고 높게
-	Crack = { Id = "rbxassetid://98178750186121", Volume = 0.4, Pitch = 1.35 },
+	Crack = { Id = "rbxassetid://98178750186121", Volume = 0.4, Speed = 1.35 },
 	Thunder = { Id = "rbxassetid://12222030", Volume = 0.25 }, -- HalloweenThunder.wav
 	Thanks = { Id = "rbxassetid://12222170", Volume = 0.5 }, -- switch.wav
 	PartPlace = { Id = "rbxassetid://12221976", Volume = 0.8 }, -- clickfast.wav. 내 부품을 꽂음
