@@ -17,6 +17,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local ShopUi = require(script.Parent:WaitForChild("ShopUi"))
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
+local UiIcons = require(script.Parent:WaitForChild("UiIcons"))
 
 local BoosterMenu = {}
 
@@ -47,6 +48,11 @@ local GAP = 6
 local COLS = 2
 local HEADER = 26
 local SHOP_WIDTH = if TOUCH_ONLY then 40 else 30 -- 머리글 오른쪽 끝의 + (상점 창 열기)
+-- 아이콘 그림이 있으면(UiIcons, Nick 12-09) 칸 위쪽에 그림, 그 아래 한 줄 이름(영어는 짧은 이름), 맨 아래 상태 줄
+local ICON_SIZE = if TOUCH_ONLY then 40 else 30
+local ICON_TOP = 3
+local ICON_NAME_SIZE = if TOUCH_ONLY then 14 else 12
+local ICON_NAME_MIN_SIZE = 9
 BoosterMenu.Left = 16
 BoosterMenu.Width = COLS * TILE + (COLS - 1) * GAP
 
@@ -57,6 +63,7 @@ type Tile = {
 	statusLabel: TextLabel,
 	stroke: UIStroke,
 	color: Color3,
+	icon: ImageLabel?, -- 아이콘 그림 (없으면 nil: 예전처럼 두 줄 이름)
 }
 
 local root: Frame
@@ -190,19 +197,26 @@ local function showTooltip(tile: Tile, index: number)
 	tooltipUntil = os.clock() + 4
 end
 
--- 이름은 두 줄로 ("터보 엔진" -> "터보" / "엔진")
+-- 이름은 두 줄로 ("터보 엔진" -> "터보" / "엔진"). 아이콘이 있으면 아이콘 아래 한 줄 (영어는 짧은 이름: Rescue·Turbo·Sling…)
 local function nameText(info: any): string
+	if UiIcons.has(info.Id) then
+		return Lang.t(info.Name, "short")
+	end
 	return (string.gsub(Lang.t(info.Name), " ", "\n"))
 end
 
 -- 이름 글자와 크기를 지금 언어로. 영어는 낱말이 칸보다 길면 줄이고, 다른 칸도 그와 비슷한 크기로 맞춤 (한국어는 NAME_SIZE 그대로)
 local function fitNames()
-	local smallest = NAME_SIZE
+	local smallest = math.huge
 	local sizes: { number } = {}
 	for index, tile in ipairs(tiles) do
 		local text = nameText(tile.info)
 		tile.nameLabel.Text = text
-		sizes[index] = Ui.fitText(text, NAME_SIZE, NAME_MIN_SIZE, TILE - 2 * NAME_PAD)
+		if tile.icon then
+			sizes[index] = Ui.fitAny(text, ICON_NAME_SIZE, ICON_NAME_MIN_SIZE, TILE - 2 * NAME_PAD)
+		else
+			sizes[index] = Ui.fitText(text, NAME_SIZE, NAME_MIN_SIZE, TILE - 2 * NAME_PAD)
+		end
 		smallest = math.min(smallest, sizes[index])
 	end
 	for index, tile in ipairs(tiles) do
@@ -220,11 +234,17 @@ local function buildTile(info: any, index: number): Tile
 		AutoButtonColor = true,
 	})
 	local stroke = Ui.stroke(button, color, 2, 0)
-	local nameLabel = Ui.label(button, "Name", nameText(info), NAME_SIZE, {
-		Position = UDim2.fromOffset(0, 5),
-		Size = UDim2.new(1, 0, 1, -(STATUS_SIZE + 12)),
+	local icon = UiIcons.make(button, info.Id, ICON_SIZE, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, ICON_TOP),
+		ZIndex = button.ZIndex,
+	})
+	local nameLabel = Ui.label(button, "Name", nameText(info), if icon then ICON_NAME_SIZE else NAME_SIZE, {
+		Position = if icon then UDim2.fromOffset(NAME_PAD, ICON_TOP + ICON_SIZE - 1) else UDim2.fromOffset(0, 5),
+		Size = if icon then UDim2.new(1, -2 * NAME_PAD, 0, ICON_NAME_SIZE + 2) else UDim2.new(1, 0, 1, -(STATUS_SIZE + 12)),
 		TextStrokeTransparency = 0.3,
 	})
+	nameLabel:SetAttribute("OwnLang", true) -- 언어가 바뀌면 fitNames 가 다시 씀 (Locale 은 건드리지 않음)
 	local statusLabel = Ui.label(button, "Status", "", STATUS_SIZE, {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 0, 1, -4),
@@ -239,6 +259,7 @@ local function buildTile(info: any, index: number): Tile
 		statusLabel = statusLabel,
 		stroke = stroke,
 		color = color,
+		icon = icon,
 	}
 	button.Activated:Connect(function()
 		press(tile)
@@ -336,8 +357,8 @@ function BoosterMenu.update(_dt: number)
 		tile.button:SetAttribute("Ready", ready) -- 검사 도구가 읽음
 		local button = tile.button
 		if kind == "ready" then
-			-- 쓸 수 있음: 부스터 색
-			button.BackgroundColor3 = tile.color:Lerp(C.Panel, 0.35)
+			-- 쓸 수 있음: 부스터 색 (아이콘이 있으면 그림이 돋보이게 조금 어둡게)
+			button.BackgroundColor3 = tile.color:Lerp(C.Panel, if tile.icon then 0.6 else 0.35)
 			button.BackgroundTransparency = 0.05
 			tile.nameLabel.TextColor3 = C.Text
 			tile.statusLabel.TextColor3 = C.Text
@@ -351,7 +372,7 @@ function BoosterMenu.update(_dt: number)
 			end
 		elseif kind == "active" then
 			-- 효과가 도는 중: 밝게
-			button.BackgroundColor3 = tile.color:Lerp(C.Panel, 0.1)
+			button.BackgroundColor3 = tile.color:Lerp(C.Panel, if tile.icon then 0.3 else 0.1)
 			button.BackgroundTransparency = 0
 			tile.nameLabel.TextColor3 = C.Text
 			tile.statusLabel.TextColor3 = C.Text
@@ -373,6 +394,12 @@ function BoosterMenu.update(_dt: number)
 			tile.statusLabel.TextColor3 = C.Dim
 			tile.stroke.Color = if kind == "used" then C.Line else tile.color
 			tile.stroke.Thickness = 1
+		end
+		local icon = tile.icon
+		if icon then
+			-- 쓸 수 있으면 그림 그대로, 못 쓰면 흐리게, 다 쓴 것은 회색으로
+			icon.ImageTransparency = if kind == "used" then 0.55 elseif kind == "locked" or kind == "pending" then 0.35 else 0
+			icon.ImageColor3 = if kind == "used" then Color3.fromRGB(150, 150, 160) else C.White
 		end
 	end
 end
