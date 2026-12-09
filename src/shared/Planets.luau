@@ -6,6 +6,7 @@
 -- 행성을 하나 더 넣으려면 아래 목록에 항목을 하나 더 쓰면 됩니다. (지형지물·소품 종류는 Planet.luau 의 BUILDERS 이름)
 -- 다음 판 행성은 정산 때 슬롯(PlanetSlot.luau)으로 뽑습니다: 지금 행성을 뺀 나머지에서 Weight(가중치) 비율대로.
 -- 가중치는 임시 값입니다 (6종 합 100: 정글·사막·바다 22, 얼음 16, 용암 12, 수정 6 = 희귀).
+-- 행성 레이더 부스터를 쓴 판은 가중치가 Config.PlanetSlot.RadarMaxWeight 이하인 행성만 후보 (odds·pick 의 maxWeight).
 -- 슬롯 칸의 그림은 Thumb (Roblox 이미지 에셋, 원본은 저장소 docs/planets/ 를 2026-11-27 Studio 에셋 관리자로 올림).
 -- 비어 있으면 행성 색으로 그린 둥근 그림을 씁니다. 그림을 바꾸려면 새로 올린 이미지 ID 로 바꿉니다.
 
@@ -283,15 +284,21 @@ end
 export type Odds = { Planet: Planet, Chance: number }
 
 -- 다음 판 행성 후보와 확률 (0~1): 지금 행성(currentId)을 뺀 나머지, 목록 순서. 확률 = 가중치 / 후보 가중치 합.
+-- maxWeight 를 주면 가중치가 그 이하인 행성만 (행성 레이더: 흔한 행성을 뺌). 그러면 후보가 하나도 없을 때는 주지 않은 것과 같음.
 -- 슬롯 화면의 확률 표기와 서버의 뽑기가 같은 표를 씁니다.
-function Planets.odds(currentId: string): { Odds }
+function Planets.odds(currentId: string, maxWeight: number?): { Odds }
 	local choices: { Planet } = {}
 	local total = 0
 	for _, planet in ipairs(LIST) do
 		if planet.Id ~= currentId and planet.Weight > 0 then
-			table.insert(choices, planet)
-			total += planet.Weight
+			if maxWeight == nil or planet.Weight <= maxWeight then
+				table.insert(choices, planet)
+				total += planet.Weight
+			end
 		end
+	end
+	if #choices == 0 and maxWeight ~= nil then
+		return Planets.odds(currentId)
 	end
 	local out: { Odds } = {}
 	for _, planet in ipairs(choices) do
@@ -300,9 +307,9 @@ function Planets.odds(currentId: string): { Odds }
 	return out
 end
 
--- 다음 판 행성: 지금 행성(currentId)과 다른 것 가운데 가중치 비율대로 하나
-function Planets.pick(currentId: string, rng: Random): Planet
-	local odds = Planets.odds(currentId)
+-- 다음 판 행성: 지금 행성(currentId)과 다른 것 가운데 가중치 비율대로 하나 (maxWeight 는 Planets.odds 와 같음)
+function Planets.pick(currentId: string, rng: Random, maxWeight: number?): Planet
+	local odds = Planets.odds(currentId, maxWeight)
 	if #odds == 0 then
 		return LIST[1]
 	end

@@ -5,6 +5,9 @@
 --    SlotStartAt(돌기 시작) · SlotStopAt(멈춤) 을 RoundState 속성으로 알리고, 판이 끝나면 그 행성으로 바꿉니다.
 --  · 모든 화면이 서버 시각으로 같은 칸을 보여 주므로, 도중에 들어온 사람도 같은 자리를 봅니다.
 --  · 확률은 Planets.odds (서버의 뽑기와 같은 표). 확률이 Config.PlanetSlot.RarePercent % 이하면 '희귀'.
+--  · 행성 레이더 부스터 (Nick 12-10): 그 판에 누가 썼으면 서버가 SlotRadar(쓴 사람 이름)를 알리고, 후보는 가중치가
+--    Config.PlanetSlot.RadarMaxWeight 이하인 행성만 (흔한 행성이 빠짐). '희귀' 표시는 레이더가 없을 때의 확률로 정해서
+--    수정 행성처럼 원래 희귀한 행성은 레이더 판에도 '희귀'. 판 위쪽에 레이더 그림·쓴 사람 이름, 테두리가 레이더 색.
 --  · 썸네일은 Planets.luau 의 Thumb (Roblox 이미지). 아직 비어 있으면 행성 색으로 그린 둥근 그림을 씁니다.
 --  · 슬롯 판은 정산 판(Hud)과 같은 자리에 조금 더 크게, 그 위 층에 그려 정산 판을 가립니다.
 
@@ -18,6 +21,7 @@ local Planets = require(Shared:WaitForChild("Planets"))
 
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
+local UiIcons = require(script.Parent:WaitForChild("UiIcons"))
 
 local PlanetSlot = {}
 
@@ -38,6 +42,9 @@ local START_CELL = 2 -- 돌기 전 가운데 칸 (왼쪽에도 두 칸이 보이
 local TAIL_CELLS = 3 -- 멈춘 칸 오른쪽에 더 만들어 두는 칸
 local POP_SECONDS = 0.18
 local TICK_GAP = 0.045 -- 칸이 지나갈 때 나는 소리의 최소 간격(초)
+local RADAR_ID = "PlanetRadar" -- 행성 레이더 부스터 Id (그림·색은 부스터 칸과 같게)
+local RADAR_ICON = 52
+local RADAR_SUB_W = PANEL_W - 2 * (RADAR_ICON + 24) -- 레이더 판의 위쪽 안내 글자 너비 (가운데 글자가 왼쪽 위 레이더 그림에 닿지 않게)
 
 -- 썸네일이 없을 때 그리는 무늬 (원 안의 비율 자리: x, y, 지름)
 local SPOTS = {
@@ -60,6 +67,7 @@ local markerStroke: UIStroke
 local resultLabel: TextLabel
 local chipsRow: Frame
 local footLabel: TextLabel
+local radarIcon: ImageLabel?
 
 type Slot = {
 	key: string,
@@ -67,6 +75,8 @@ type Slot = {
 	stopAt: number,
 	target: string,
 	from: string,
+	radar: string, -- 행성 레이더를 쓴 사람 이름 ("" = 안 씀)
+	rare: { [string]: boolean }, -- '희귀' 행성 (레이더가 없을 때의 확률로 정함)
 	order: { Planets.Odds },
 	targetCell: number,
 	cells: { Frame },
@@ -192,8 +202,9 @@ end
 
 -- 칸 순서와 멈출 칸: 순서를 계속 되풀이해 늘어놓고, START_CELL 에서 Cycles 바퀴 돈 뒤 처음 나오는 뽑힌 행성 칸에서 멈춤.
 -- (뽑힌 행성이 후보에 없으면(디버그로 그사이 행성이 바뀜) 순서 끝에 확률 0 으로 넣음)
-function PlanetSlot.layout(from: string, target: string, seed: number): ({ Planets.Odds }, number)
-	local order = shuffled(Planets.odds(from), seed)
+-- maxWeight 는 행성 레이더를 쓴 판의 가중치 상한 (Planets.odds, 서버와 같은 후보)
+function PlanetSlot.layout(from: string, target: string, seed: number, maxWeight: number?): ({ Planets.Odds }, number)
+	local order = shuffled(Planets.odds(from, maxWeight), seed)
 	local found = false
 	for _, entry in ipairs(order) do
 		if entry.Planet.Id == target then
@@ -224,7 +235,7 @@ function PlanetSlot.position(u: number, targetCell: number): number
 end
 
 -- ------------------------------------------------------------ 슬롯 판 만들기
-local function makeCell(i: number, entry: Planets.Odds): Frame
+local function makeCell(i: number, entry: Planets.Odds, rare: boolean): Frame
 	local planet = entry.Planet
 	local cell = Ui.frame(strip, "Cell" .. tostring(i), {
 		Position = UDim2.fromOffset(i * CELL_W + CELL_PAD, CELL_PAD),
@@ -248,7 +259,7 @@ local function makeCell(i: number, entry: Planets.Odds): Frame
 		Size = UDim2.new(1, 0, 0, 26),
 		TextColor3 = planet.Crack,
 	})
-	if entry.Chance > 0 and PlanetSlot.isRare(entry.Chance) then
+	if rare then
 		local badge = Ui.label(cell, "Rare", Lang.t("희귀"), 15, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -6, 0, 6),
@@ -302,15 +313,29 @@ local function clearSlot()
 	slot = nil
 end
 
-local function buildSlot(key: string, startAt: number, stopAt: number, target: string, from: string, seed: number)
+-- '희귀' 행성: 레이더가 없을 때의 확률(지금 행성을 뺀 나머지)이 RarePercent % 이하인 행성
+function PlanetSlot.rareSet(from: string): { [string]: boolean }
+	local rare: { [string]: boolean } = {}
+	for _, entry in ipairs(Planets.odds(from)) do
+		if entry.Chance > 0 and PlanetSlot.isRare(entry.Chance) then
+			rare[entry.Planet.Id] = true
+		end
+	end
+	return rare
+end
+
+local function buildSlot(key: string, startAt: number, stopAt: number, target: string, from: string, seed: number, radar: string)
 	clearSlot()
-	local order, targetCell = PlanetSlot.layout(from, target, seed)
+	local maxWeight = if radar ~= "" then S.RadarMaxWeight else nil
+	local order, targetCell = PlanetSlot.layout(from, target, seed, maxWeight)
+	local rare = PlanetSlot.rareSet(from)
 	local cells: { Frame } = {}
 	for i = 0, targetCell + TAIL_CELLS do
-		table.insert(cells, makeCell(i, entryAt(order, i)))
+		local entry = entryAt(order, i)
+		table.insert(cells, makeCell(i, entry, entry.Chance > 0 and rare[entry.Planet.Id] == true))
 	end
 	-- 확률표는 목록 순서(섞지 않음), 뽑힌 행성이 후보에 없었으면 끝에
-	local odds = Planets.odds(from)
+	local odds = Planets.odds(from, maxWeight)
 	local listed: { Planets.Odds } = {}
 	for _, entry in ipairs(odds) do
 		table.insert(listed, entry)
@@ -323,12 +348,24 @@ local function buildSlot(key: string, startAt: number, stopAt: number, target: s
 		chips[entry.Planet.Id] = makeChip(index, #listed, entry)
 	end
 	local fromName = if Planets.has(from) then Planets.get(from).Name else ""
-	subLabel.Text = if fromName ~= ""
-		then Lang.f("지금 행성(%s)은 빼고, 나머지에서 확률대로 하나가 나옵니다", fromName)
-		else Lang.t("확률대로 하나가 나옵니다")
+	if radar ~= "" then
+		-- 행성 레이더: 쓴 사람 이름을 띄움 (모두가 그 사람 덕분인 걸 알게)
+		subLabel.Text = Lang.f("%s 님의 행성 레이더: 흔한 행성은 빼고 희귀한 행성 중에서 나옵니다", radar)
+		subLabel.TextColor3 = C.Cyan
+	else
+		subLabel.Text = if fromName ~= ""
+			then Lang.f("지금 행성(%s)은 빼고, 나머지에서 확률대로 하나가 나옵니다", fromName)
+			else Lang.t("확률대로 하나가 나옵니다")
+		subLabel.TextColor3 = C.Dim
+	end
+	-- 이름이 길거나 영어라 길면 글자를 줄임 (레이더 판은 왼쪽 위 그림 몫만큼 좁게)
+	subLabel.TextSize = Ui.fitAny(subLabel.Text, 17, 12, if radar ~= "" then RADAR_SUB_W else PANEL_W - 20)
+	if radarIcon then
+		radarIcon.Visible = radar ~= ""
+	end
 	resultLabel.Text = Lang.t("두근두근...")
 	resultLabel.TextColor3 = C.Dim
-	panelStroke.Color = C.Line
+	panelStroke.Color = if radar ~= "" then C.Cyan else C.Line
 	markerStroke.Color = C.Yellow
 	slot = {
 		key = key,
@@ -336,6 +373,8 @@ local function buildSlot(key: string, startAt: number, stopAt: number, target: s
 		stopAt = stopAt,
 		target = target,
 		from = from,
+		radar = radar,
+		rare = rare,
 		order = order,
 		targetCell = targetCell,
 		cells = cells,
@@ -356,7 +395,7 @@ local function land(current: Slot, quiet: boolean)
 			chance = entry.Chance
 		end
 	end
-	local rare = chance > 0 and PlanetSlot.isRare(chance)
+	local rare = chance > 0 and current.rare[current.target] == true
 	resultLabel.Text = if rare
 		then Lang.f("희귀 %s! (%s)", planet.Name, PlanetSlot.percentText(chance))
 		else Lang.f("%s! (%s)", planet.Name, PlanetSlot.percentText(chance))
@@ -401,9 +440,10 @@ function PlanetSlot.update(_dt: number)
 
 	local seed = State.number("SlotSeed")
 	local from = State.text("SlotFrom")
-	local key = string.format("%s|%s|%d|%.3f", target, from, seed, startAt)
+	local radar = State.text("SlotRadar")
+	local key = string.format("%s|%s|%d|%.3f|%s", target, from, seed, startAt, radar)
 	if slot == nil or slot.key ~= key then
-		buildSlot(key, startAt, stopAt, target, from, seed)
+		buildSlot(key, startAt, stopAt, target, from, seed, radar)
 	end
 	local current = slot :: Slot
 	holder.Visible = true
@@ -466,6 +506,13 @@ function PlanetSlot.init()
 		Position = UDim2.fromOffset(0, 48),
 		Size = UDim2.new(1, 0, 0, 24),
 		TextColor3 = C.Dim,
+	})
+	-- 행성 레이더를 쓴 판에만 왼쪽 위에 레이더 그림 (UiIcons 그림이 없으면 없음)
+	radarIcon = UiIcons.make(panel, RADAR_ID, RADAR_ICON, {
+		Name = "Radar",
+		Position = UDim2.fromOffset(18, 12),
+		Visible = false,
+		ZIndex = 2,
 	})
 
 	reel = Ui.frame(panel, "Reel", {

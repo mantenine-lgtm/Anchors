@@ -226,7 +226,7 @@ function FlightSim.rescue(sim: Sim)
 	sim.rescueExtra = R.Extra
 end
 
--- 부스터 효과를 비행 계산에 넣음. 황금 항로는 보상만 바꾸므로 여기서는 하는 일이 없습니다.
+-- 부스터 효과를 비행 계산에 넣음. 황금 항로는 보상만, 행성 레이더는 다음 판 행성 슬롯만 바꾸므로 여기서는 하는 일이 없습니다.
 -- 효과를 넣을 수 있으면 true (이미 끝난 비행이거나 모르는 Id 면 false)
 function FlightSim.applyBooster(sim: Sim, id: string): boolean
 	local info = Boosters.get(id)
@@ -238,8 +238,6 @@ function FlightSim.applyBooster(sim: Sim, id: string): boolean
 	elseif id == "Turbo" then
 		sim.turboUntil = sim.t + info.Seconds
 		sim.turboMultiplier = info.Value
-	elseif id == "Slingshot" then
-		sim.vb *= 1 + info.Value
 	elseif id == "Wormhole" then
 		-- 충격파는 그대로 두고 로켓만 앞으로. 탈출 지점(폭발권 밖)을 넘으면 탈출
 		sim.x += FlightSim.speed(sim) * info.Seconds
