@@ -1,4 +1,4 @@
--- 화면(UI)을 코드로 만들 때 쓰는 도구 모음. 이미지 없이 Frame 과 글자만으로 그립니다.
+-- 화면(UI)을 코드로 만들 때 쓰는 도구 모음. Frame 과 글자로 그리고, UI 틀 그림(UiSkin)이 있으면 판·버튼·게이지에 얹습니다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6,6 +6,8 @@ local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local Lang = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Lang"))
+
+local UiSkin = require(script.Parent:WaitForChild("UiSkin"))
 
 local Ui = {}
 
@@ -25,6 +27,9 @@ Ui.Colors = {
 	Black = Color3.fromRGB(0, 0, 0),
 	White = Color3.fromRGB(255, 255, 255),
 }
+
+-- 주 버튼 빛 (몇 초마다 은은한 빛 띠). UI 틀 그림이 없으면 아무것도 안 함
+Ui.shine = UiSkin.shine
 
 Ui.Font = Enum.Font.GothamBold
 Ui.FontLight = Enum.Font.GothamMedium
@@ -96,15 +101,43 @@ function Ui.frame(parent: Instance, name: string, props: { [string]: any }?): Fr
 	return frame
 end
 
--- 반투명 판 (둥근 모서리)
-function Ui.panel(parent: Instance, name: string, props: { [string]: any }?): Frame
-	local frame = Ui.frame(parent, name, { BackgroundTransparency = 0.25 })
-	Ui.corner(frame, 12)
+-- props 의 Skin 은 속성이 아니라 UI 틀 그림 고르기: false = 그림 없음, 문자열 = 그 조각 (UiSkin.Pieces)
+local function skinOf(props: { [string]: any }?, default: string): string?
+	if props and props.Skin ~= nil then
+		return if props.Skin == false then nil else props.Skin
+	end
+	return default
+end
+
+local function apply(instance: Instance, props: { [string]: any }?)
 	if props then
 		for key, value in pairs(props) do
-			(frame :: any)[key] = value
+			if key ~= "Skin" then
+				(instance :: any)[key] = value
+			end
 		end
 	end
+end
+
+-- 반투명 판 (둥근 모서리). UI 틀 그림이 있으면 판을 ImageLabel 로 만들어 그 그림(얇은 테두리·은은한 위 빛)을 배경 위·자식 아래에 깔음
+function Ui.panel(parent: Instance, name: string, props: { [string]: any }?): Frame
+	local skin = skinOf(props, "Panel")
+	if UiSkin.has() and skin then
+		local image = Ui.make("ImageLabel", {
+			Name = name,
+			BackgroundColor3 = Ui.Colors.Panel,
+			BackgroundTransparency = 0.25,
+			BorderSizePixel = 0,
+		})
+		Ui.corner(image, 12)
+		apply(image, props)
+		UiSkin.dress(image, skin)
+		image.Parent = parent
+		return image :: any
+	end
+	local frame = Ui.frame(parent, name, { BackgroundTransparency = 0.25 })
+	Ui.corner(frame, 12)
+	apply(frame, props)
 	return frame
 end
 
@@ -170,12 +203,12 @@ function Ui.button(parent: Instance, name: string, text: string, size: number, c
 		TextStrokeTransparency = 0.6,
 	})
 	Ui.corner(button, 12)
-	if props then
-		for key, value in pairs(props) do
-			(button :: any)[key] = value
-		end
-	end
+	apply(button, props)
 	button.Parent = parent
+	local skin = skinOf(props, "Button")
+	if skin then
+		UiSkin.overlay(button, skin) -- 그림이 없으면 아무것도 안 함
+	end
 	return button
 end
 
@@ -278,17 +311,38 @@ function Ui.tween(instance: Instance, seconds: number, goals: { [string]: any },
 end
 
 -- 가로 게이지: 바탕 + 채움. 돌려주는 함수에 0~1 을 넣으면 채움이 바뀜.
+-- UI 틀 그림이 있으면 바탕·채움을 ImageLabel 로 만들어 홈(얇은 테두리·안쪽 그림자)·채움(위쪽 얇은 빛) 그림을 얹음
 function Ui.bar(parent: Instance, name: string, color: Color3, props: { [string]: any }?): (Frame, Frame)
+	if UiSkin.has() and skinOf(props, "Track") then
+		local back = Ui.make("ImageLabel", {
+			Name = name,
+			BackgroundColor3 = Ui.Colors.Black,
+			BackgroundTransparency = 0.45,
+			BorderSizePixel = 0,
+		})
+		apply(back, props)
+		local radius = 6 -- 예전 모서리 그대로
+		Ui.corner(back, radius)
+		UiSkin.dress(back, "Track")
+		back.Parent = parent
+		local fill = Ui.make("ImageLabel", {
+			Name = "Fill",
+			BackgroundColor3 = color,
+			BackgroundTransparency = 0,
+			BorderSizePixel = 0,
+			Size = UDim2.fromScale(0, 1),
+		})
+		Ui.corner(fill, radius)
+		UiSkin.dress(fill, "Fill")
+		fill.Parent = back
+		return back :: any, fill :: any
+	end
 	local back = Ui.frame(parent, name, {
 		BackgroundColor3 = Ui.Colors.Black,
 		BackgroundTransparency = 0.45,
 	})
 	Ui.corner(back, 6)
-	if props then
-		for key, value in pairs(props) do
-			(back :: any)[key] = value
-		end
-	end
+	apply(back, props)
 	local fill = Ui.frame(back, "Fill", {
 		BackgroundColor3 = color,
 		BackgroundTransparency = 0,
