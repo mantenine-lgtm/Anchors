@@ -26,6 +26,7 @@ local Assembly = require(script.Parent.Assembly)
 local Bots = require(script.Parent.Bots)
 local Metrics = require(script.Parent.Metrics)
 local PartProgress = require(script.Parent.PartProgress)
+local RarityHalo = require(script.Parent.RarityHalo)
 local Seating = require(script.Parent.Seating)
 local Shop = require(script.Parent.Shop)
 local World = require(script.Parent.World)
@@ -1301,7 +1302,9 @@ local function runResults(round: any)
 			return nil
 		end
 		local member = memberById[id]
-		return { name = member.name, userId = member.userId, seat = member.seat, value = value, extra = extra }
+		-- gear: 받은 사람이 후광에 띄우는 부품 6개 (시상대 캐릭터 둘레에 그림, Nick 12-09)
+		local gear = if member.player then RarityHalo.gear(member.player) else nil
+		return { name = member.name, userId = member.userId, seat = member.seat, value = value, extra = extra, gear = gear }
 	end
 
 	local stageIndex = Route.stageIndex(distance)

@@ -263,6 +263,8 @@ return {
 	["내 기여"] = "My stats",
 	["내 기록"] = "My record",
 	["개인 최고 기록 갱신!"] = "New personal best!",
+	["최고 기록 갱신!"] = "New best!", -- 시상식 내 보상 칩 (Nick 12-09 "텍스트는 최소화")
+	["자리 비움: 코인 절반"] = "AFK: half coins",
 	["관전했습니다. 다음 판에 탑승하면 보상을 받습니다."] = "You watched this round. Board next round to earn rewards.",
 	-- 다음 행성 뽑기 (PlanetSlot)
 	["희귀 %s! (%s)"] = "Rare %s! (%s)",
