@@ -258,6 +258,16 @@ local function textWidth(text: string, size: number): number
 	return if ok then bounds.X else #text * size * 0.55
 end
 
+-- 효과음. 시상식 새 소리(효과음 작업, Nick 12-10)가 Config.Sounds 에 있으면 그 소리, 아직 없으면 예전 소리
+-- opts = { pitch = 높이 배율, volume = 크기 배율 } (그 소리를 틀 때만 씀)
+local function cue(name: string, fallback: string, opts: { [string]: number }?)
+	if (Config.Sounds :: any)[name] ~= nil then
+		State.emit("Sound", name, opts)
+	else
+		State.emit("Sound", fallback)
+	end
+end
+
 local function fitSize(text: string, size: number, width: number, minSize: number): number
 	local fit = size
 	while fit > minSize do
@@ -1251,7 +1261,15 @@ local function animatePodium(v: View, p: Podium, t: number)
 	if not p.sounded then
 		p.sounded = true
 		if p.winner then
-			State.emit("Sound", if p.spec.key == "Hero" or p.mine then "Combo" else "LevelUp")
+			-- 영웅은 팡파르, 다른 단은 솟는 소리(차례마다 조금씩 높게, 내 상은 조금 크게)
+			if p.spec.key == "Hero" then
+				cue("Fanfare", "Combo")
+			else
+				cue("PodiumRise", if p.mine then "Combo" else "LevelUp", {
+					pitch = 1 + 0.06 * p.spec.order,
+					volume = if p.mine then 1.2 else 1,
+				})
+			end
 		end
 	end
 	-- 단이 올라옴 (아래 끝 고정), 다 오르면 빛 띠가 훑고 지나감 (받은 사람 단은 SHINE_EVERY 초마다 다시)
