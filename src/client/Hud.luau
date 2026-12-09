@@ -1,7 +1,9 @@
--- 비행 화면(HUD): 위쪽 안내, 탑승 버튼, 아래 가운데 거리 판(비행 거리·충격파와의 거리), 속도·연료·콤보, 최고 기록,
+-- 비행 화면(HUD): 위쪽 안내, 탑승 버튼, 아래 가운데 거리 판(비행 거리·충격파와의 거리), 최고 기록,
 -- 위기 경고, 부스터 사용 알림, 감사 버튼, 선장 발사 버튼, 비행 끝 문구, 한 줄 안내. 부스터 버튼(왼쪽 메뉴)은 BoosterMenu 가,
 -- 미션 판(커맨드, 거리 판 바로 위)은 MissionUi 가, 정산 화면(시상식)은 ResultsUi 가 이 바탕에 그립니다.
 -- 아래 가운데에 쌓는 높이는 Ui.Bottom.
+-- 비행 중 왼쪽 정보 판(속도·피버·연료·콤보·지난 미션 성공률)은 없앰 (Nick 12-09 "이건 없어도 될듯"):
+-- 속도·콤보는 선실 전광판, 피버는 장착판 제목 줄에 그대로 나옵니다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,14 +13,12 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Boosters = require(Shared:WaitForChild("Boosters"))
 local Config = require(Shared:WaitForChild("Config"))
-local FlightSim = require(Shared:WaitForChild("FlightSim"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
 local Lang = require(Shared:WaitForChild("Lang"))
 local Net = require(Shared:WaitForChild("Net"))
 local Route = require(Shared:WaitForChild("Route"))
 
 local BoosterMenu = require(script.Parent:WaitForChild("BoosterMenu"))
-local FeverFx = require(script.Parent:WaitForChild("FeverFx"))
 local ResultsUi = require(script.Parent:WaitForChild("ResultsUi"))
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
@@ -44,14 +44,6 @@ local walletLabel: TextLabel
 local joinButton: TextButton
 
 -- 비행
-local leftPanel: Frame
-local speedLabel: TextLabel
-local speedTitle: TextLabel? = nil -- '속도' 제목. 부품 피버 중에는 '속도 · 피버 +N%' (금색)
-local speedFever = -1 -- 제목에 마지막으로 쓴 피버 보너스 (%)
-local fuelName: TextLabel
-local fuelFill: Frame
-local comboLabel: TextLabel
-local rateLabel: TextLabel
 local rightPanel: Frame
 local recordLabel: TextLabel
 local recordSub: TextLabel
@@ -260,32 +252,7 @@ local function statLine(parent: Instance, name: string, y: number, title: string
 	})
 end
 
--- 비행 정보 판(속도·연료·콤보)은 왼쪽 끝의 부스터 메뉴 바로 오른쪽에
-local LEFT_PANEL_X = BoosterMenu.Left + BoosterMenu.Width + 12
-
 local function buildFlightPanels()
-	leftPanel = Ui.panel(root, "FlightLeft", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, LEFT_PANEL_X, 0.4, 0),
-		Size = UDim2.fromOffset(204, 232),
-		Visible = false,
-	})
-	speedLabel = statLine(leftPanel, "Speed", 8, Lang.t("속도"))
-	speedTitle = leftPanel:FindFirstChild("SpeedTitle") :: TextLabel?
-	fuelName = Ui.label(leftPanel, "FuelName", "", 16, {
-		Position = UDim2.fromOffset(14, 66),
-		Size = UDim2.new(1, -28, 0, 20),
-		TextColor3 = C.Dim,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	local _, fill = Ui.bar(leftPanel, "FuelBar", C.Cyan, {
-		Position = UDim2.fromOffset(14, 90),
-		Size = UDim2.new(1, -28, 0, 16),
-	})
-	fuelFill = fill
-	comboLabel = statLine(leftPanel, "Combo", 116, Lang.t("콤보"))
-	rateLabel = statLine(leftPanel, "Rate", 170, Lang.t("지난 미션 팀 성공률"))
-
 	-- 오른쪽 판은 최고 기록만 (충격파와의 거리는 아래 가운데 거리 판으로 옮김, Nick 11-29)
 	rightPanel = Ui.panel(root, "FlightRight", {
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -603,21 +570,6 @@ local function onFlightEnd(info: any)
 end
 
 -- ------------------------------------------------------------ 매 프레임
-local FUEL_TEXT = {
-	rescue = "구원 연료 분사 중",
-	hot = "최대 출력",
-	cruise = "순항 (연료)",
-	sail = "솔라 세일",
-	coast = "관성 비행 (감속)",
-}
-local FUEL_COLOR = {
-	rescue = C.Orange,
-	hot = C.Yellow,
-	cruise = C.Cyan,
-	sail = C.Purple,
-	coast = C.Red,
-}
-
 local function updateBanner(phase: string)
 	if phase == "Join" then
 		local left = State.phaseLeft()
@@ -671,39 +623,6 @@ end
 
 local function updateFlight()
 	local f = State.flight
-	speedLabel.Text = Fmt.speed(f.speed)
-	local feverPercent = math.floor(State.number("FeverBonus") * 100 + 0.5)
-	local title = speedTitle
-	if title and feverPercent ~= speedFever then
-		speedFever = feverPercent
-		title.Text = if feverPercent > 0 then Lang.f("속도 · 피버 +%d%%", feverPercent) else Lang.t("속도")
-		title.TextColor3 = if feverPercent > 0 then FeverFx.Gold else C.Dim
-	end
-
-	local t = f.t
-	local hot, fuel, sail = State.number("HotTime"), State.number("FuelTime"), State.number("SailTime")
-	local rescueUntil = State.number("RescueUntil")
-	local phaseName = FlightSim.phaseAt(t, hot, fuel, sail, rescueUntil)
-	local fraction = 0
-	if phaseName == "rescue" then
-		fraction = (rescueUntil - t) / Config.Rescue.Hold
-	elseif phaseName == "hot" then
-		fraction = (hot - t) / math.max(hot, 0.01)
-	elseif phaseName == "cruise" then
-		fraction = (fuel - t) / math.max(fuel - hot, 0.01)
-	elseif phaseName == "sail" then
-		fraction = (fuel + sail - t) / math.max(sail, 0.01)
-	end
-	fuelName.Text = Lang.t(FUEL_TEXT[phaseName] or "")
-	fuelFill.BackgroundColor3 = FUEL_COLOR[phaseName] or C.Cyan
-	fuelFill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
-
-	local combo = State.number("Combo")
-	comboLabel.Text = if combo > 0 then string.format("x%d", combo) else "-"
-	comboLabel.TextColor3 = if combo >= Config.Flight.ComboMax then C.Yellow elseif combo > 0 then C.Green else C.Dim
-	local rate = State.number("LastRate")
-	rateLabel.Text = if rate >= 0 then Fmt.percent(rate) else "-"
-	rateLabel.TextColor3 = if rate >= Config.Mission.ComboRule then C.Green elseif rate >= 0 then C.Orange else C.Dim
 
 	-- 아래 가운데 거리 판: 비행 거리, 충격파와의 거리 (제목 줄에 도달 예상 시간. 다가오면 주황, 위기면 빨강)
 	flightKmLabel.Text = Fmt.km(f.km)
@@ -804,7 +723,6 @@ function Hud.update(dt: number)
 
 	-- 비행 (충격파에 잡히면 엔딩 동안 비행 판을 숨겨 터지는 장면만 보이게)
 	local flying = State.flying()
-	leftPanel.Visible = flying
 	rightPanel.Visible = flying
 	distanceBar.Visible = flying
 	if flying then
