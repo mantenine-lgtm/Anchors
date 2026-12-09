@@ -90,13 +90,19 @@ local flashFrame: Frame
 -- 전광판 아래 끝이 오던 자리) 바로 아래, 틈은 화면 높이의 2%.
 local UNDER_BOARD_GAP = 0.02
 -- 감사 버튼은 미션 판 바로 위(틈 12), '감사 N' 은 그 위(틈 6). 기준 단위, 화면 아래 끝에서 잰 아래 끝 높이 (Ui.Bottom)
+-- Nick 12-09 "UI가 너무 난잡해": 버튼 320x68 → 240x50
 local THANKS_BUTTON_BOTTOM = Ui.Bottom.MissionTop + 12
-local THANKS_BUTTON_HEIGHT = 68
+local THANKS_BUTTON_WIDTH = 240
+local THANKS_BUTTON_HEIGHT = 50
 local THANKS_COUNT_BOTTOM = THANKS_BUTTON_BOTTOM + THANKS_BUTTON_HEIGHT + 6
-local THANKS_COUNT_HEIGHT = 30
--- 승무원이 많아 전광판이 화면 아래쪽까지 보이면, 아이템 알림(안내에서 +72, 높이 42)이 그 아래 '감사 N'
+local THANKS_COUNT_HEIGHT = 26
+-- 한 줄 안내 아래 위기 경고(+CRISIS_Y)·아이템 알림(+ITEM_Y). 기준 단위
+local CRISIS_Y = 30
+local ITEM_Y = 62
+local ITEM_HEIGHT = 36
+-- 승무원이 많아 전광판이 화면 아래쪽까지 보이면, 아이템 알림(안내에서 +ITEM_Y, 높이 ITEM_HEIGHT)이 그 아래 '감사 N'
 -- (THANKS_COUNT_BOTTOM)에 닿기 직전에서 멈춤. 한도는 화면 높이(기준 단위)로 계산합니다.
-local BANNER_BOTTOM = 72 + 42
+local BANNER_BOTTOM = ITEM_Y + ITEM_HEIGHT
 local THANKS_TOP = THANKS_COUNT_BOTTOM + THANKS_COUNT_HEIGHT
 local underBoard = State.BoardBottomDefault + UNDER_BOARD_GAP
 
@@ -137,8 +143,8 @@ local function placeUnderBoard()
 	end
 	underBoard = top
 	toastLabel.Position = UDim2.new(0.5, 0, top, 0)
-	crisisLabel.Position = UDim2.new(0.5, 0, top, 34)
-	itemBanner.Position = UDim2.new(0.5, 0, top, 72)
+	crisisLabel.Position = UDim2.new(0.5, 0, top, CRISIS_Y)
+	itemBanner.Position = UDim2.new(0.5, 0, top, ITEM_Y)
 end
 
 local function toast(text: string, seconds: number?)
@@ -158,13 +164,15 @@ end
 local function buildBanner()
 	-- 위쪽 가운데는 위에서부터: 안내 두 줄(0~76) → 빈 자리(화면 높이의 약 14~31%, 선실이 보임) → 한 줄 안내 → 위기 경고 → 아이템 알림
 	-- 그 아래 글자는 높이 비율로 자리를 잡습니다. 비율은 매 프레임 placeUnderBoard 가 State.boardBottom 에 맞춥니다.
+	-- 제목 글자는 38 → 32 (Nick 12-09 "UI가 너무 난잡해"). 아래 줄은 그대로: 오른쪽 위 보유 코인 칸(아래 끝 48)보다 아래에 있어야
+	-- 조립 단계의 긴 안내 줄이 좁은 화면에서 그 칸 밑으로 지나가도 안 겹침
 	local banner = Ui.frame(root, "Banner", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 4),
 		Size = UDim2.fromOffset(760, 74),
 	})
-	bannerTitle = Ui.label(banner, "Title", "", 38, {
-		Size = UDim2.new(1, 0, 0, 48),
+	bannerTitle = Ui.label(banner, "Title", "", 32, {
+		Size = UDim2.new(1, 0, 0, 44),
 		TextStrokeTransparency = 0.3,
 	})
 	bannerSub = Ui.label(banner, "Sub", "", 19, {
@@ -173,19 +181,19 @@ local function buildBanner()
 		TextColor3 = C.Dim,
 		TextStrokeTransparency = 0.4,
 	})
-	toastLabel = Ui.label(root, "Toast", "", 23, {
+	toastLabel = Ui.label(root, "Toast", "", 21, {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, underBoard, 0),
-		Size = UDim2.fromOffset(760, 32),
+		Size = UDim2.fromOffset(760, 28),
 		TextColor3 = C.Yellow,
 		TextStrokeTransparency = 0.3,
 		ZIndex = 5,
 		Visible = false,
 	})
-	crisisLabel = Ui.label(root, "CrisisLabel", "", 30, {
+	crisisLabel = Ui.label(root, "CrisisLabel", "", 26, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, underBoard, 34),
-		Size = UDim2.fromOffset(640, 36),
+		Position = UDim2.new(0.5, 0, underBoard, CRISIS_Y),
+		Size = UDim2.fromOffset(640, 32),
 		TextColor3 = C.Red,
 		TextStrokeTransparency = 0.2,
 		Visible = false,
@@ -196,8 +204,8 @@ end
 local function buildWallet()
 	local wallet = Ui.button(root, "Wallet", "", 19, C.Panel, {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 12),
-		Size = UDim2.fromOffset(130, 40),
+		Position = UDim2.new(1, -Ui.Side.Right, 0, Ui.Side.TicketTop), -- 오른쪽 위 칸 줄 맨 위 (보유 코인 칸과 같은 높이)
+		Size = UDim2.fromOffset(130, Ui.Side.TicketHeight),
 		BackgroundTransparency = 0.25,
 	})
 	-- 티켓 그림이 있으면(UiIcons, Nick 12-09) 칸 왼쪽 끝에 그림, 글자는 그 오른쪽
@@ -247,43 +255,50 @@ local function buildJoin()
 	end)
 end
 
-local function statLine(parent: Instance, name: string, y: number, title: string): TextLabel
-	Ui.label(parent, name .. "Title", title, 16, {
-		Position = UDim2.fromOffset(14, y),
-		Size = UDim2.new(1, -28, 0, 20),
+-- 이 서버 최고 기록 판 (충격파와의 거리는 아래 가운데 거리 판으로 옮김, Nick 11-29). Nick 12-09 "UI가 너무 난잡해":
+-- 화면 가운데 오른쪽에 떠 있던 236x92 판을 오른쪽 위 칸 줄 맨 아래(Ui.Side)로 올리고 작게. 자리(디버그 버튼 아래인지)는 Hud.update.
+-- 글자: 제목(흐림) / 기록 / 아래 줄(기록까지·신기록 갱신 중). 기록·아래 줄은 길어지면(큰 숫자·영어) 칸에 맞춰 줄임 (fitFlightTexts)
+local RECORD_PAD = 10 -- 판 왼쪽 끝 ~ 글자
+local RECORD_ICON = 32 -- 트로피 그림 (판 오른쪽 위, UiIcons)
+local RECORD_SIZE = 22
+local RECORD_MIN = 13
+local RECORD_SUB_SIZE = 14
+local RECORD_SUB_MIN = 10
+local recordWidth = Ui.Side.RecordWidth - 2 * RECORD_PAD -- 기록 글자 칸 너비 (그림이 있으면 그림 몫을 뺌)
+local recordSubWidth = Ui.Side.RecordWidth - 2 * RECORD_PAD
+
+local function buildFlightPanels()
+	local S = Ui.Side
+	rightPanel = Ui.panel(root, "FlightRight", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -S.Right, 0, S.RecordTop),
+		Size = UDim2.fromOffset(S.RecordWidth, S.RecordHeight),
+		Visible = false,
+	})
+	local recordTitle = Ui.label(rightPanel, "RecordTitle", Lang.t("이 서버 최고 기록"), 14, {
+		Position = UDim2.fromOffset(RECORD_PAD, 5),
+		Size = UDim2.new(1, -2 * RECORD_PAD, 0, 16),
 		TextColor3 = C.Dim,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-	return Ui.label(parent, name, "", 26, {
-		Position = UDim2.fromOffset(14, y + 18),
-		Size = UDim2.new(1, -28, 0, 32),
+	recordLabel = Ui.label(rightPanel, "Record", "", RECORD_SIZE, {
+		Position = UDim2.fromOffset(RECORD_PAD, 20),
+		Size = UDim2.new(1, -2 * RECORD_PAD, 0, 26),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-end
-
-local function buildFlightPanels()
-	-- 오른쪽 판은 최고 기록만 (충격파와의 거리는 아래 가운데 거리 판으로 옮김, Nick 11-29)
-	rightPanel = Ui.panel(root, "FlightRight", {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -16, 0.4, 0),
-		Size = UDim2.fromOffset(236, 92),
-		Visible = false,
-	})
-	recordLabel = statLine(rightPanel, "Record", 8, Lang.t("이 서버 최고 기록"))
 	-- 트로피 그림이 있으면(UiIcons) 판 오른쪽 위에, 제목·기록 글자는 그 왼쪽까지
-	if UiIcons.make(rightPanel, "Trophy", 44, {
+	if UiIcons.make(rightPanel, "Trophy", RECORD_ICON, {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 8),
+		Position = UDim2.new(1, -8, 0, 6),
 	}) then
-		recordLabel.Size = UDim2.new(1, -28 - 46, 0, 32)
-		local title = rightPanel:FindFirstChild("RecordTitle") :: TextLabel?
-		if title then
-			title.Size = UDim2.new(1, -28 - 46, 0, 20)
-		end
+		local cut = -2 * RECORD_PAD - RECORD_ICON - 4
+		recordLabel.Size = UDim2.new(1, cut, 0, 26)
+		recordTitle.Size = UDim2.new(1, cut, 0, 16)
+		recordWidth += cut + 2 * RECORD_PAD
 	end
-	recordSub = Ui.label(rightPanel, "RecordSub", "", 18, {
-		Position = UDim2.fromOffset(14, 58),
-		Size = UDim2.new(1, -28, 0, 24),
+	recordSub = Ui.label(rightPanel, "RecordSub", "", RECORD_SUB_SIZE, {
+		Position = UDim2.fromOffset(RECORD_PAD, 46),
+		Size = UDim2.new(1, -2 * RECORD_PAD, 0, 16),
 		TextColor3 = C.Dim,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
@@ -292,7 +307,7 @@ local function buildFlightPanels()
 	ghostNote = Ui.label(root, "GhostNote", Lang.t("이번 비행은 관전 중입니다. 다음 판에 탑승하세요."), 22, {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 24, 1, -24),
-		-- 가운데 아래의 미션 판·거리 판(왼쪽 끝 340)에 가리지 않게 좁게 두 줄로
+		-- 가운데 아래의 미션 판·거리 판(1280 화면에서 왼쪽 끝 400)에 가리지 않게 좁게 두 줄로
 		Size = UDim2.fromOffset(300, 60),
 		TextColor3 = C.Dim,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -305,6 +320,13 @@ end
 
 -- 아래 가운데 거리 판: 왼쪽 비행 거리, 오른쪽 충격파와의 거리(제목 줄에 도달 예상 시간). 양옆 연타 버튼 사이 너비,
 -- 미션 판(커맨드)과 같은 너비로 그 바로 아래에 붙음 (Ui.Bottom)
+local DISTANCE_PAD = 8 -- 반쪽 칸 양옆 여백
+local DISTANCE_TITLE_SIZE = 14
+local DISTANCE_TITLE_MIN = 10 -- 제목 줄이 길면(영어 'Gap to shockwave · hits in ~12s') 여기까지 줄임
+local function distanceTitleWidth(): number
+	return Ui.Bottom.Width / 2 - 2 * DISTANCE_PAD
+end
+
 local function buildDistanceBar()
 	local B = Ui.Bottom
 	distanceBar = Ui.panel(root, "DistanceBar", {
@@ -317,20 +339,20 @@ local function buildDistanceBar()
 	Ui.frame(distanceBar, "Divider", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(0, 2, 1, -18),
+		Size = UDim2.new(0, 2, 1, -14),
 		BackgroundColor3 = C.Line,
 		BackgroundTransparency = 0,
 	})
-	-- 반쪽 하나: 위에 작은 제목, 아래 큰 숫자 (가운데 맞춤)
+	-- 반쪽 하나: 위에 작은 제목, 아래 큰 숫자 (가운데 맞춤). Nick 12-09 "UI가 너무 난잡해": 제목 16 → 14, 숫자 30 → 26
 	local function half(name: string, x: number, title: string): (TextLabel, TextLabel)
-		local titleLabel = Ui.label(distanceBar, name .. "Title", title, 16, {
-			Position = UDim2.new(x, 10, 0, 4),
-			Size = UDim2.new(0.5, -20, 0, 20),
+		local titleLabel = Ui.label(distanceBar, name .. "Title", title, DISTANCE_TITLE_SIZE, {
+			Position = UDim2.new(x, DISTANCE_PAD, 0, 3),
+			Size = UDim2.new(0.5, -2 * DISTANCE_PAD, 0, 17),
 			TextColor3 = C.Dim,
 		})
-		local value = Ui.label(distanceBar, name, "", 30, {
-			Position = UDim2.new(x, 10, 0, 22),
-			Size = UDim2.new(0.5, -20, 0, 32),
+		local value = Ui.label(distanceBar, name, "", 26, {
+			Position = UDim2.new(x, DISTANCE_PAD, 0, 18),
+			Size = UDim2.new(0.5, -2 * DISTANCE_PAD, 0, 27),
 			TextStrokeTransparency = 0.4,
 		})
 		return titleLabel, value
@@ -338,6 +360,24 @@ local function buildDistanceBar()
 	local _, km = half("FlightKm", 0, Lang.t("비행 거리"))
 	flightKmLabel = km
 	waveTitle, waveKmLabel = half("WaveKm", 0.5, Lang.t("충격파와의 거리"))
+end
+
+-- 비행 중 매 프레임 바뀌는 글자(최고 기록·그 아래 줄·충격파 제목 줄)의 크기: 언어마다 한 번, 그 칸에 나올 수 있는 가장 긴 글자에
+-- 맞춤 (Ui.fitAny. 한국어도 큰 숫자면 줄임). 프레임마다 재지 않고, 글자가 바뀔 때마다 크기가 들쭉날쭉하지 않음. 언어가 바뀌면 다시
+local function fitFlightTexts()
+	local function fitAll(texts: { string }, size: number, minSize: number, width: number): number
+		local best = size
+		for _, text in ipairs(texts) do
+			best = math.min(best, Ui.fitAny(text, size, minSize, width))
+		end
+		return best
+	end
+	local far = "8,888 km" -- 기록·남은 거리에 나오는 가장 넓은 꼴 (Fmt.km: 1만 km 부터는 '88.8만 km'·'88.8K km')
+	recordLabel.TextSize = fitAll({ Lang.t("첫 비행"), far, Fmt.km(888888) }, RECORD_SIZE, RECORD_MIN, recordWidth)
+	recordSub.TextSize = fitAll({ Lang.t("이번 거리가 첫 기록"), Lang.t("신기록 갱신 중!"), Lang.f("기록까지 %s", far) },
+		RECORD_SUB_SIZE, RECORD_SUB_MIN, recordSubWidth)
+	waveTitle.TextSize = fitAll({ Lang.t("충격파와의 거리 · 아직 멀리"), Lang.f("충격파와의 거리 · 약 %d초 뒤 도달", 88) },
+		DISTANCE_TITLE_SIZE, DISTANCE_TITLE_MIN, distanceTitleWidth())
 end
 
 local function buildCrisis()
@@ -364,24 +404,24 @@ local function buildCrisis()
 end
 
 local function buildItem()
-	itemBanner = Ui.label(root, "ItemBanner", "", 30, {
+	itemBanner = Ui.label(root, "ItemBanner", "", 26, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, underBoard, 72),
-		Size = UDim2.fromOffset(820, 42),
+		Position = UDim2.new(0.5, 0, underBoard, ITEM_Y),
+		Size = UDim2.fromOffset(820, ITEM_HEIGHT),
 		TextColor3 = C.Yellow,
 		TextStrokeTransparency = 0.2,
 		Visible = false,
 	})
 	-- 감사 버튼은 미션 판 바로 위에 뜸
-	thanksButton = Ui.button(root, "ThanksButton", Lang.t("고마워요!"), 30, C.Pink, {
+	thanksButton = Ui.button(root, "ThanksButton", Lang.t("고마워요!"), 24, C.Pink, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -THANKS_BUTTON_BOTTOM),
-		Size = UDim2.fromOffset(320, THANKS_BUTTON_HEIGHT),
+		Size = UDim2.fromOffset(THANKS_BUTTON_WIDTH, THANKS_BUTTON_HEIGHT),
 		Visible = false,
 	})
 	Ui.stroke(thanksButton, C.White, 3, 0.3)
-	UiIcons.beside(thanksButton, "Thanks", 44)
-	thanksCount = Ui.label(root, "ThanksCount", "", 24, {
+	UiIcons.beside(thanksButton, "Thanks", 34)
+	thanksCount = Ui.label(root, "ThanksCount", "", 20, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -THANKS_COUNT_BOTTOM),
 		Size = UDim2.fromOffset(400, THANKS_COUNT_HEIGHT),
@@ -748,6 +788,11 @@ function Hud.update(dt: number)
 	-- 비행 (충격파에 잡히면 엔딩 동안 비행 판을 숨겨 터지는 장면만 보이게)
 	local flying = State.flying()
 	rightPanel.Visible = flying
+	-- 최고 기록 판은 오른쪽 위 칸 줄 맨 아래: Studio 테스트(디버그 버튼이 보임)면 그 버튼 아래, 아니면 시점 버튼 바로 아래 (Ui.Side)
+	local recordTop = if State.canDebug() then Ui.Side.RecordTopDebug else Ui.Side.RecordTop
+	if rightPanel.Position.Y.Offset ~= recordTop then
+		rightPanel.Position = UDim2.new(1, -Ui.Side.Right, 0, recordTop)
+	end
 	distanceBar.Visible = flying
 	if flying then
 		updateFlight()
@@ -806,6 +851,8 @@ function Hud.init()
 	buildJoin()
 	buildFlightPanels()
 	buildDistanceBar()
+	fitFlightTexts()
+	Lang.onChanged(fitFlightTexts)
 	buildCrisis()
 	buildItem()
 	buildLaunch()

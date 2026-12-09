@@ -390,10 +390,11 @@ function CameraRig.init()
 	end)
 	lobbyMaxZoom = player.CameraMaxZoomDistance
 	local _, root = Ui.screen("RoflyCamera", 11)
+	-- 오른쪽 위 칸 줄의 둘째 (티켓 칸 아래, Ui.Side)
 	viewButton = Ui.button(root, "ViewButton", Lang.t("시점: 선실"), 18, C.PanelLight, {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 60),
-		Size = UDim2.fromOffset(150, 40),
+		Position = UDim2.new(1, -Ui.Side.Right, 0, Ui.Side.ViewTop),
+		Size = UDim2.fromOffset(150, Ui.Side.ViewHeight),
 		BackgroundTransparency = 0.15,
 		Visible = false,
 	})

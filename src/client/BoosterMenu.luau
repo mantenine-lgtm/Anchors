@@ -37,21 +37,23 @@ local COLORS: { [string]: Color3 } = {
 -- 세로로는 예전 비행 정보 판과 같은 높이(화면 높이의 40% 를 가운데로)라서
 -- 위쪽의 Roblox 메뉴 아이콘(휴대폰에서 기준 단위로 약 115 까지)과 아래쪽 터치 방향 버튼(432 부터)에 닿지 않습니다.
 -- 누르면 확인 없이 바로 쓰므로, 손가락으로 누르는 기기(키보드 없음)는 칸을 키워 잘못 누르기 어렵게 합니다.
+-- Nick 12-09 "UI가 너무 난잡해, 화면 잘 보이도록 크기나 배치 변경": 칸 80·66 → 72·60, 틈·머리글·글자도 같이 줄임
 local TOUCH_ONLY = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-local TILE = if TOUCH_ONLY then 80 else 66
-local NAME_SIZE = if TOUCH_ONLY then 19 else 17
+local TILE = if TOUCH_ONLY then 72 else 60
+local NAME_SIZE = if TOUCH_ONLY then 17 else 15
 local NAME_MIN_SIZE = 11 -- 영어 이름이 칸보다 길 때 여기까지 줄임 (Resonance·Wormhole)
 local NAME_PAD = 2 -- 이름 글자와 칸 양옆 테두리 사이
 local NAME_SPREAD = 2 -- 가장 작은 이름보다 이만큼까지만 크게 (칸마다 글자 크기가 들쭉날쭉하지 않게)
-local STATUS_SIZE = if TOUCH_ONLY then 14 else 13
-local GAP = 6
+local STATUS_SIZE = if TOUCH_ONLY then 13 else 12
+local GAP = 5
 local COLS = 2
-local HEADER = 26
-local SHOP_WIDTH = if TOUCH_ONLY then 40 else 30 -- 머리글 오른쪽 끝의 + (상점 창 열기)
+local HEADER = 22
+local HEADER_SIZE = 14
+local SHOP_WIDTH = if TOUCH_ONLY then 34 else 26 -- 머리글 오른쪽 끝의 + (상점 창 열기)
 -- 아이콘 그림이 있으면(UiIcons, Nick 12-09) 칸 위쪽에 그림, 그 아래 한 줄 이름(영어는 짧은 이름), 맨 아래 상태 줄
-local ICON_SIZE = if TOUCH_ONLY then 40 else 30
-local ICON_TOP = 3
-local ICON_NAME_SIZE = if TOUCH_ONLY then 14 else 12
+local ICON_SIZE = if TOUCH_ONLY then 36 else 27
+local ICON_TOP = 2
+local ICON_NAME_SIZE = if TOUCH_ONLY then 13 else 11
 local ICON_NAME_MIN_SIZE = 9
 BoosterMenu.Left = 16
 BoosterMenu.Width = COLS * TILE + (COLS - 1) * GAP
@@ -284,16 +286,16 @@ function BoosterMenu.init()
 		Visible = false,
 	})
 	-- 머리글은 + 버튼 왼쪽까지만: 티켓 수가 길어지면(두 자리·다른 언어) 글자를 줄여서 + 를 가리지 않게
-	header = Ui.label(menu, "Header", Lang.t("부스터"), 16, {
+	header = Ui.label(menu, "Header", Lang.t("부스터"), HEADER_SIZE, {
 		Size = UDim2.new(1, -(SHOP_WIDTH + 4), 0, HEADER - 4),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.Dim,
 		TextStrokeTransparency = 0.3,
 		TextScaled = true,
 	})
-	Ui.make("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 10, Parent = header })
+	Ui.make("UITextSizeConstraint", { MaxTextSize = HEADER_SIZE, MinTextSize = 10, Parent = header })
 	-- 상점 창 열기 (티켓 6장 묶음). 머리글 오른쪽 끝
-	local shopButton = Ui.button(menu, "BoosterShop", "+", 20, C.Green:Lerp(C.Panel, 0.35), {
+	local shopButton = Ui.button(menu, "BoosterShop", "+", 18, C.Green:Lerp(C.Panel, 0.35), {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 0),
 		Size = UDim2.fromOffset(SHOP_WIDTH, HEADER - 4),
