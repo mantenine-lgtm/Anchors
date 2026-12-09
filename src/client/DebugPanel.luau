@@ -11,6 +11,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local PlanetRules = require(Shared:WaitForChild("PlanetRules"))
 local Planets = require(Shared:WaitForChild("Planets"))
 local TapMission = require(Shared:WaitForChild("TapMission"))
+local WeekendEvent = require(Shared:WaitForChild("WeekendEvent"))
 
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
@@ -29,6 +30,7 @@ local feverButton: TextButton
 local tapButton: TextButton
 local planetButton: TextButton
 local rulesButton: TextButton
+local eventButton: TextButton
 local open = false
 
 local function send(command: string, value: any?)
@@ -76,12 +78,13 @@ function DebugPanel.init()
 	})
 	Ui.stroke(toggleButton, C.Purple, 2, 0)
 
-	local rows = 14
-	-- 줄 간격 24, 버튼 높이 21: 판의 아래 끝이 499 라서 비행 중 미션 점프 버튼(Key_Jump, 위 끝 510)을 덮지 않음
-	-- (부품 피버 줄을 더하며 30·27 에서, 연타 미션 줄을 더하며 28·25 에서, 행성 규칙 줄을 더하며 26·23 에서 줄임). 발사장에서 보이는
+	local rows = 15
+	-- 줄 간격 22, 버튼 높이 20: 판의 아래 끝이 494 라서 비행 중 미션 점프 버튼(Key_Jump, 위 끝 510)을 덮지 않음
+	-- (부품 피버 줄을 더하며 30·27 에서, 연타 미션 줄을 더하며 28·25 에서, 행성 규칙 줄을 더하며 26·23 에서, 주말 이벤트 줄을 더하며
+	-- 24·21 에서 줄임). 발사장에서 보이는
 	-- 엔진 기본 터치 점프 버튼은 화면 높이 500~720 픽셀인 태블릿에서 위쪽이 조금 가려질 수 있음 (디버그 패널은 개발용이고 닫을 수 있어 그대로 둠)
-	local rowPitch = 24
-	local rowHeight = 21
+	local rowPitch = 22
+	local rowHeight = 20
 	panel = Ui.panel(root, "DebugPanel", {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -16, 0, 150),
@@ -147,6 +150,11 @@ function DebugPanel.init()
 		local nextMode = nextIn(Config.PlanetRules.Modes, PlanetRules.mode(State.text("OptPlanetRules")), "Id")
 		send("PlanetRules", nextMode.Id)
 	end)
+	-- 주말 이벤트(Config.WeekendEvent) 시험: 자동 → 이벤트 시간(사람 수는 실제) → 2배 판 → 끄기
+	eventButton = add("DebugEvent", "", function()
+		local nextMode = nextIn(Config.WeekendEvent.Modes, WeekendEvent.mode(State.text("OptEvent")), "Id")
+		send("EventMode", nextMode.Id)
+	end)
 	add("DebugMetrics", "지표 출력 (Output 창)", function()
 		send("Metrics")
 	end)
@@ -169,6 +177,7 @@ function DebugPanel.update(_dt: number)
 		tapButton.Text = "연타 미션: " .. TapMission.modeName(State.text("OptTap"))
 		planetButton.Text = "행성 바꾸기 (지금: " .. Planets.get(State.text("Planet")).Name .. ")"
 		rulesButton.Text = "행성 규칙: " .. PlanetRules.modeName(State.text("OptPlanetRules"))
+		eventButton.Text = "주말 이벤트: " .. WeekendEvent.modeName(State.text("OptEvent"))
 	end
 end
 

@@ -351,7 +351,7 @@ local function liveCoins(km: number): (number, { [string]: number }, number)
 		end
 	end
 	local golden = Boosters.get("Golden")
-	local coinScale = State.rules().Coins -- 이번 판 행성 규칙의 코인 배율 (정산과 같은 값)
+	local coinScale = State.rules().Coins * State.eventBoost() -- 이번 판 행성 규칙의 코인 배율 × 주말 이벤트 배율 (정산과 같은 값)
 	local total, shares = Scoring.liveCoins(km, goldenFrom, if golden then golden.Value else 1, extras, coinScale)
 	return total, shares, Scoring.coins(km, false, nil, nil, nil, coinScale)
 end

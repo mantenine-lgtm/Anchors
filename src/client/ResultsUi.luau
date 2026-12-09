@@ -707,6 +707,11 @@ local function build(data: any): View
 		if #parts > 0 then
 			reward ..= string.format(" (%s)", table.concat(parts, " · "))
 		end
+		-- 주말 이벤트 2배 판 (Nick 12-09, Config.WeekendEvent): 코인(괄호 안 몫 포함)과 부품 경험치가 이미 그 배율로 들어 있음
+		local boost = if type(common.eventBoost) == "number" then common.eventBoost else 1
+		if boost > 1 then
+			reward ..= Lang.f(" · 주말 이벤트 ×%d", math.floor(boost + 0.5))
+		end
 		if me.tickets > 0 then
 			reward ..= Lang.f(" · 티켓 +%d", me.tickets)
 		end
