@@ -6,7 +6,8 @@
 --  · 콤보 (Nick 12-09 "금빛 기운 고정하지 말고 연속 콤보마다 아우라가 점점 더 크고 화려하게"): 팀 콤보(RoundState.Combo, 미션 판의
 --    '콤보 xN')가 오를 때마다 기운이 한 단계씩 커지고 화려해짐 (Config.FeverAura.Combo[콤보 + 1]: 크기·밝기·뜨거운 색,
 --    x2 부터 바깥 빛무리, x3 부터 튀는 반짝이, x4 부터 맥박처럼 퍼지는 빛 고리). 팀이 미션에 성공해 콤보가 이어질 때마다
---    (x5 에서 멈춘 뒤에도) 그 단계만큼 확 터지고, 콤보가 끊기면(0) 기본 모습으로 돌아감
+--    (x5 에서 멈춘 뒤에도) 그 단계만큼 확 터지고, 콤보가 끊기면(0) 기본 모습으로 돌아감.
+--    콤보가 한 단계 오른 판정에는 화면마다 한 번 기운이 커지는 소리 (Config.FeverAura.UpSound, 기운이 하나라도 보일 때만)
 --  · 몸·머리 뒤 희귀도 후광을 가리지 않게 기운은 몸 뒤로 밀어 그림 (ZOffset 음수): 앞에서도 뒤에서도 몸 둘레 테두리로만 보임
 -- 피버 여부는 서버가 RoundState.Grid/<종류>의 F<좌석> 속성으로 알려 줌 (shared/Fever.luau, 서버 Round 의 rollFever).
 -- 좌석 → 몸: 사람은 속성 Seat(승무원 번호)인 플레이어의 캐릭터, 봇은 Rofly/Rocket/Bots 의 인형 (State.memberPart 와 같은 길).
@@ -58,6 +59,7 @@ local container: Folder? = nil
 local auras: { [Instance]: Aura } = {} -- 몸(사람 캐릭터·봇 인형) -> 기운
 local known: { [number]: number } = {} -- 좌석 -> 지난번에 본 피버 부품 수 (늘어나는 순간 터짐). 훑을 때마다 새로 만듦
 local lastMission: number? = nil -- 지난번에 본 미션 판정 번호 (RoundState.MissionCount). 바뀌면 그 판정의 콤보를 봄
+local lastCombo = 0 -- 지난 판정의 팀 콤보 (판정 번호가 바뀔 때만 적음: 콤보가 판정 번호보다 먼저 와도 오른 것을 놓치지 않게)
 local untilScan = 0
 
 local function seq(points: { { number } }): NumberSequence
@@ -398,6 +400,7 @@ local function dropAll()
 	table.clear(auras)
 	table.clear(known)
 	lastMission = nil
+	lastCombo = 0
 end
 
 local function byDistance(a: Candidate, b: Candidate): boolean
@@ -421,7 +424,13 @@ function FeverAura.scan()
 	-- 팀 콤보: 판정 번호가 바뀌었는데 콤보가 0 보다 크면 이번 판정에서 콤보가 이어진 것 (x5 에서 멈춘 뒤에도)
 	local combo = State.number("Combo")
 	local mission = State.number("MissionCount")
-	local hit = lastMission ~= nil and mission ~= lastMission and combo > 0
+	local fresh = lastMission ~= nil and mission ~= lastMission
+	local hit = fresh and combo > 0
+	-- 콤보가 한 단계 오른 판정 (0→x1 … x4→x5). x5 에서 멈추거나 끊기면 아님
+	local rose = fresh and combo > lastCombo
+	if mission ~= lastMission then
+		lastCombo = combo
+	end
 	lastMission = mission
 	local want: { Candidate } = {}
 	local now: { [number]: number } = {}
@@ -478,6 +487,11 @@ function FeverAura.scan()
 	for _, model in ipairs(off) do
 		drop(auras[model])
 		auras[model] = nil
+	end
+	-- 기운이 커지는 소리: 콤보가 오른 판정에 화면마다 한 번 (기운마다 부르면 겹침), 기운이 하나라도 보일 때만.
+	-- 높을수록 높은 소리 (x1 = 원래 높이). Config.Sounds 에 그 이름이 없으면 Sfx 가 조용히 넘어감
+	if rose and next(keep) ~= nil then
+		State.emit("Sound", A.UpSound, { pitch = 1 + A.UpPitchStep * (combo - 1) })
 	end
 end
 
