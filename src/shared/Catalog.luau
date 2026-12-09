@@ -60,6 +60,12 @@ Catalog.GachaIcon = "rbxassetid://88751191089595" :: string
 Catalog.IconTile = 256
 Catalog.IconGrid = 4
 Catalog.Shapes = 5
+-- 뽑기 슬롯 그림 한 장 (Roblox 에 올린 이미지 Id, 1024x1024 · 칸 170 이 6x6): 부품 실루엣 30개(하얀 외곽선 + 까만 몸통,
+-- 칸 = 종류 차례 × 5 + 모양 - 1) + 빛·별·빛살·불똥·폭발 별 (칸 30~34). 원본은 docs/parts/slot_art.png (make_slot_art.py).
+-- 비어 있으면 실루엣은 IconImages 의 금속 층을 까맣게 칠해 그리고 빛은 Frame 으로 그림 (GachaSlot.luau). 12-09 게임 계정에 올림
+Catalog.SlotArt = "rbxassetid://129550077397581" :: string
+Catalog.SlotTile = 170
+Catalog.SlotGrid = 6
 
 -- 레어도마다 모양 (희귀할수록 화려한 모양): 일반은 앞 절반(7개) 모양 1, 뒤 절반 모양 2, 희귀 3, 영웅 4, 전설 5
 function Catalog.shapeFor(rarity: number, index: number): number
