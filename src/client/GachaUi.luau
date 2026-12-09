@@ -3,9 +3,10 @@
 -- 엽니다(한 번에 하나만, Nick 11-28 "장비창도 우측에 메뉴"). 탑승 대기·조립·정산 때만 보이고 카운트다운·비행이 되면 닫힘.
 -- 뽑기 창: 부품 종류 탭 6개 → 뽑기 하나(확률, 1회·10회 버튼) → 안내 글.
 -- 값은 내 최고 기록 km × Config.Gacha.PricePerKm (Nick 11-28 "일반 고급 최고급 넣지 말고 뽑기 일괄").
--- 뽑기 그림은 캡슐 대신 빛이 새는 우주 보급 상자 (Nick 11-28 "뽑기 아이콘은 캡슐 아이콘 말고 적당한 아이콘", Catalog.GachaIcon).
--- 뽑으면 보급 상자가 세 번 점점 세게 흔들리고(나올 레어도 쪽 색으로 빛이 커짐) 빛이 모였다가 터진 뒤 카드가 상자에서 날아 나옴
--- (Nick 11-28 "한번 흔들 하고 뽑히는거 말고 좀 더 효과", 10회는 11장, 누르면 건너뜀). 결과마다 '새 부품!' / '★ 돌파' / '경험치 +N'.
+-- 뽑기 버튼 그림은 캡슐 대신 빛이 새는 우주 보급 상자 (Nick 11-28 "뽑기 아이콘은 캡슐 아이콘 말고 적당한 아이콘", Catalog.GachaIcon).
+-- 뽑으면 결과 화면이 슬롯머신 (Nick 12-09 "뽑기 화면 슬롯형태로", GachaSlot.luau): 하얀 외곽선 · 까만 실루엣만 돌다가 멈추면
+-- 화려하게 터지며 어떤 부품인지 보여 줌 (희귀할수록 효과가 큼, 10회는 작은 릴 11개, 누르면 바로 멈춤).
+-- 결과마다 '새 부품!' / '★ 돌파' / '경험치 +N'. 뽑기 창 왼쪽 칸에도 작은 릴이 돎.
 -- 내 장비 창: 종류 탭 6개 → 그 종류 도감 → 안내 글 → 맨 아래 '현재 장착 중' 줄(아이콘·이름·레어도·★·레벨·경험치).
 -- 도감은 그 종류 30개(일반 14·희귀 9·영웅 5·전설 2, 모두 180개)를 레어도 버튼으로 나눠 한 번에 14장까지 보여 줌
 -- (휴대폰 사양: 아이콘을 한꺼번에 많이 만들지 않음). 모은 것은 그림과 이름, 아직 못 뽑은 것은 그림 없이 물음표와 '???'
@@ -27,6 +28,7 @@ local Leveling = require(Shared:WaitForChild("Leveling"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local BuildUi = require(script.Parent:WaitForChild("BuildUi"))
+local GachaSlot = require(script.Parent:WaitForChild("GachaSlot"))
 local PartIcon = require(script.Parent:WaitForChild("PartIcon"))
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
@@ -66,16 +68,7 @@ local NEWS_CHEER_SPACE = 150 -- 축하 버튼 자리
 local NEWS_TEXT_SIZE = 20
 local NEWS_TEXT_MIN_SIZE = 13
 local PENDING_TIMEOUT = 3 -- 결과가 이만큼(초) 안 오면 버튼을 다시 풂
-local REVEAL_GAP = 0.09 -- 10회 뽑기 카드가 하나씩 날아 나오는 간격(초)
--- 뽑기 연출 (Nick 11-28 "한번 흔들 하고 뽑히는거 말고 좀 더 효과 넣어서"): 상자가 튀어나와 세 번 점점 세게 흔들리고(흔들릴 때마다
--- 뒤 빛이 커지며 나올 가장 높은 레어도 쪽 색으로 한 단계씩 바뀜), 빛이 모였다가 번쩍 터지며 고리·반짝이가 퍼지고, 카드가 상자
--- 자리에서 제자리로 날아감. 결과 화면을 누르면 바로 카드로 건너뜀. 폰 사양: 이미지·파티클 없이 Frame 몇십 개와 트윈만, 다 쓰면 지움
-local APPEAR_SECONDS = 0.25 -- 상자가 튀어나오는 시간
-local SHAKES = 3
-local SHAKE_GAP = 0.36 -- 흔들림 한 번
-local CHARGE_SECONDS = 0.45 -- 빛이 모이는 시간 (그다음 터짐)
-local FLY_SECONDS = 0.32 -- 카드가 상자 자리에서 제자리로 날아가는 시간
-local CRATE_CENTER = Vector2.new(PANEL_WIDTH / 2, 290) -- 결과 화면에서 상자 가운데
+local SLOT_WINDOW = 92 -- 뽑기 창 왼쪽 작은 릴 (한 변)
 local RETRY = 4 -- 내 부품 값을 못 받았으면 이 간격(초)으로 다시 요청
 
 type Tab = { button: TextButton, sub: TextLabel, stroke: UIStroke }
@@ -300,9 +293,9 @@ end
 
 local refresh: () -> () -- 아래에서 정의 (도감 버튼이 씀)
 
--- 뽑기 그림: 빛이 새는 우주 보급 상자 (Nick 11-28 "뽑기 아이콘은 캡슐 아이콘 말고 적당한 아이콘 알아서 생각해서 생성").
+-- 뽑기 버튼 그림: 빛이 새는 우주 보급 상자 (Nick 11-28 "뽑기 아이콘은 캡슐 아이콘 말고 적당한 아이콘 알아서 생각해서 생성").
 -- Catalog.GachaIcon 에 올린 그림 Id 가 있으면 그 그림, 없으면 Frame 몇 개로 뚜껑이 들린 금색 상자와 새는 빛을 그림.
--- glow 를 주면 상자 뒤에 그 색 빛 (결과 연출: 가장 높은 레어도 색)
+-- glow 를 주면 상자 뒤에 그 색 빛
 local function crateIcon(parent: Instance, name: string, px: number, glow: Color3?): Frame
 	local holder = Ui.frame(parent, name, { Size = UDim2.fromOffset(px, px) })
 	if glow then
@@ -620,6 +613,7 @@ end
 function refresh()
 	refreshEquipIcon()
 	if isOpen then
+		GachaSlot.idleType(selected)
 		coinLabel.Text = Lang.f("보유 코인 %s", Fmt.comma(coins()))
 		refreshTabs(tabs)
 		refreshPull()
@@ -693,171 +687,10 @@ local function shortOutcome(result: any): string
 	return Lang.f("+%s 경험치", shortExp(number(result, "exp", 0)))
 end
 
--- 연출 조각은 다 쓰면 지움
-local function dispose(obj: Instance, seconds: number)
-	task.delay(seconds, function()
-		if obj.Parent then
-			obj:Destroy()
-		end
-	end)
-end
-
--- 반짝이 하나: (x, y) 에서 angle 쪽으로 dist 만큼 날아가며 돌고 작아지다 사라짐
-local function spark(parent: Instance, color: Color3, x: number, y: number, angle: number, dist: number, size: number, life: number)
-	local dot = Ui.frame(parent, "Spark", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(size, size),
-		Rotation = 45,
-		BackgroundColor3 = color,
-		BackgroundTransparency = 0,
-		ZIndex = 6,
-	})
-	local small = math.max(2, math.floor(size * 0.3))
-	Ui.tween(dot, life, {
-		Position = UDim2.fromOffset(x + math.cos(angle) * dist, y + math.sin(angle) * dist),
-		Size = UDim2.fromOffset(small, small),
-		Rotation = 225,
-		BackgroundTransparency = 1,
-	})
-	dispose(dot, life + 0.05)
-end
-
--- 퍼지는 빛 고리 하나
-local function ring(parent: Instance, color: Color3, x: number, y: number, from: number, to: number, life: number, thickness: number)
-	local circle = Ui.frame(parent, "Ring", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(from, from),
-		ZIndex = 6,
-	})
-	Ui.corner(circle, to)
-	local stroke = Ui.stroke(circle, color, thickness, 0)
-	Ui.tween(circle, life, { Size = UDim2.fromOffset(to, to) })
-	Ui.tween(stroke, life, { Transparency = 1 })
-	dispose(circle, life + 0.05)
-end
-
--- 흔들림 단계마다 상자 뒤 빛 색: 1단계 금빛, 2단계는 희귀 이상이 있으면 파랑, 3단계부터 나올 가장 높은 레어도 색
-local function stageColor(stage: number, best: number): Color3
-	if stage <= 1 or best <= 1 then
-		return GOLD
-	elseif stage == 2 then
-		return Catalog.RarityColors[2]
-	end
-	return Catalog.RarityColors[best]
-end
-
--- 레어도가 높은 카드 뒤에 도는 빛살 (카드와 같은 층의 뒤쪽 형제라서 카드 글자를 가리지 않음)
-local function rays(parent: Instance, color: Color3, x: number, y: number, size: number)
-	local holder = Ui.frame(parent, "Rays", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(size, size),
-		ZIndex = 1,
-	})
-	for i = 0, 3 do
-		Ui.frame(holder, "Ray", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(0, math.floor(size * 0.12), 1, 0),
-			Rotation = i * 45,
-			BackgroundColor3 = color,
-			BackgroundTransparency = 0.55,
-		})
-	end
-	Ui.tween(holder, 6, { Rotation = 180 }, Enum.EasingStyle.Linear)
-	return holder
-end
-
-local function resultCard(parent: Instance, result: any, x: number, y: number, w: number, h: number, big: boolean, from: Vector2?): Frame
-	local variant = Catalog.get(result.id)
-	local rarity = math.clamp(math.floor(number(result, "rarity", 1)), 1, #RARITY_NAMES)
-	local color = Catalog.RarityColors[rarity]
-	local card = Ui.frame(parent, "ResultCard", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(x + w / 2, y + h / 2),
-		Size = UDim2.fromOffset(w, h),
-		BackgroundColor3 = color:Lerp(DARK, 0.8),
-		BackgroundTransparency = 0,
-		ZIndex = 2,
-	})
-	card:SetAttribute("Rarity", rarity)
-	card:SetAttribute("Kind", result.kind)
-	card:SetAttribute("Variant", result.id)
-	Ui.corner(card, 12)
-	Ui.stroke(card, color, if rarity >= 3 then 3 else 2, 0)
-	local cx, cy = x + w / 2, y + h / 2
-	local land = if from then FLY_SECONDS else 0
-	if rarity >= 3 then
-		-- 영웅 이상: 내려앉으면 뒤에 빛살과 빛 고리 (전설은 반짝이도)
-		task.delay(land, function()
-			if card.Parent then
-				rays(parent, if rarity >= 4 then GOLD else color, cx, cy, math.floor(math.max(w, h) * 1.35))
-				ring(parent, if rarity >= 4 then GOLD else color, cx, cy, math.floor(w * 0.6), math.floor(math.max(w, h) * 1.7), 0.45, 4)
-				if rarity >= 4 then
-					for i = 1, 8 do
-						spark(parent, if i % 2 == 0 then GOLD else C.White, cx, cy, i / 8 * math.pi * 2, math.max(w, h) * 0.9, 10, 0.6)
-					end
-				end
-			end
-		end)
-	end
-	local iconSize = if big then 150 else 72
-	if variant then
-		local icon = PartIcon.make(card, variant, iconSize)
-		icon.AnchorPoint = Vector2.new(0.5, 0)
-		icon.Position = UDim2.new(0.5, 0, 0, if big then 18 else 8)
-		icon.ZIndex = 3
-	end
-	local textTop = (if big then 18 else 8) + iconSize + 4
-	Ui.label(card, "Rarity", Lang.t(RARITY_NAMES[rarity]), if big then 20 else 13, {
-		Position = UDim2.new(0, 4, 0, textTop),
-		Size = UDim2.new(1, -8, 0, if big then 24 else 16),
-		TextColor3 = rarityText(rarity),
-		ZIndex = 3,
-	})
-	local cardName = if variant then Lang.t(variant.Name) else tostring(result.id)
-	Ui.label(card, "Name", cardName, Ui.fitText(cardName, if big then 26 else 14, if big then 16 else 10, w - 8), {
-		Position = UDim2.new(0, 4, 0, textTop + (if big then 24 else 15)),
-		Size = UDim2.new(1, -8, 0, if big then 32 else 18),
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 3,
-	})
-	Ui.label(card, "Outcome", if big then outcomeText(result) else shortOutcome(result), if big then 20 else 13, {
-		Position = UDim2.new(0, 4, 0, textTop + (if big then 58 else 33)),
-		Size = UDim2.new(1, -8, 0, if big then 26 else 16),
-		TextColor3 = OUTCOME_COLOR[result.kind] or C.Dim,
-		ZIndex = 3,
-	})
-	if result.isNew then
-		local tag = Ui.label(card, "NewTag", Lang.t("도감 NEW"), if big then 16 else 11, {
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -4, 0, 4),
-			Size = UDim2.fromOffset(if big then 86 else 58, if big then 24 else 16),
-			BackgroundColor3 = BuildUi.MineColor,
-			BackgroundTransparency = 0,
-			TextStrokeTransparency = 1,
-			ZIndex = 4,
-		})
-		Ui.corner(tag, 6)
-	end
-	-- 상자 자리에서 작게 날아와 제자리에서 튀어나옴 (from 이 없으면 제자리에서 튀어나옴)
-	local pop = Ui.make("UIScale", { Scale = if from then 0.15 else 0.3, Parent = card })
-	if from then
-		card.Position = UDim2.fromOffset(from.X, from.Y)
-		Ui.tween(card, FLY_SECONDS, { Position = UDim2.fromOffset(cx, cy) })
-		Ui.tween(pop, FLY_SECONDS + 0.05, { Scale = 1 }, Enum.EasingStyle.Back)
-	else
-		Ui.tween(pop, 0.28, { Scale = 1 }, Enum.EasingStyle.Back)
-	end
-	return card
-end
-
+-- 결과 화면: 위에 제목(종류 · 1회/10회), 가운데 슬롯머신(GachaSlot), 다 열리면 레어도별 개수 · 지금 부품 줄 · 확인 버튼
 local function showResults(data: any)
 	seq += 1
 	local token = seq
-	local skipped = false
 	clear(resultLayer)
 	resultLayer.Visible = true
 	showingResult = true
@@ -871,7 +704,7 @@ local function showResults(data: any)
 		counts[r] += 1
 		best = math.max(best, r)
 	end
-	-- 제목 색과 레어도별 개수는 카드가 열릴 때 보임 (미리 알려 주지 않음)
+	-- 제목 색과 레어도별 개수는 다 열린 뒤에 보임 (미리 알려 주지 않음)
 	local title = Ui.label(resultLayer, "ResultTitle", Lang.f("%s 뽑기 %s", Gacha.typeName(data.typeId),
 		if data.ten then Lang.t("10회") else Lang.t("1회")), 26, {
 		Position = UDim2.fromOffset(PAD, 10),
@@ -919,173 +752,27 @@ local function showResults(data: any)
 		clear(resultLayer)
 		refresh()
 	end)
-
-	-- delay 뒤에 fn (그사이 다시 뽑거나 닫았으면 안 함. intro 는 건너뛰었어도 안 함)
-	local function at(delay: number, fn: () -> (), intro: boolean?)
-		task.delay(delay, function()
-			if token == seq and showingResult and not (intro and skipped) then
-				fn()
-			end
-		end)
-	end
-	local cx, cy = CRATE_CENTER.X, CRATE_CENTER.Y
-	local burstColor = if best >= 2 then Catalog.RarityColors[best] else GOLD
-
-	-- 카드: 상자 자리에서 하나씩 날아 나옴 (fast 면 한꺼번에 제자리에). 다 열리면 확인 버튼
-	local function reveal(fast: boolean)
-		title.TextColor3 = rarityText(best)
-		countLabel.Visible = true
-		local count = #list
-		local from = if fast then nil else CRATE_CENTER
-		if count <= 1 then
-			if list[1] then
-				resultCard(resultLayer, list[1], PANEL_WIDTH / 2 - 150, 80, 300, 330, true, from)
-			end
-		else
-			local perRow = 6
-			local w, h = 128, 150
-			local gap = 12
-			for index, result in ipairs(list) do
-				local row = math.floor((index - 1) / perRow)
-				local col = (index - 1) % perRow
-				local inRow = math.min(perRow, count - row * perRow)
-				local left = (PANEL_WIDTH - (inRow * w + (inRow - 1) * gap)) / 2
-				local function place()
-					resultCard(resultLayer, result, left + col * (w + gap), 84 + row * (h + gap), w, h, false, from)
-				end
-				if fast then
-					place()
-				else
-					at((index - 1) * REVEAL_GAP, place)
-				end
-			end
-		end
-		local done = if fast then 0.3 else math.max(count - 1, 0) * REVEAL_GAP + FLY_SECONDS + 0.15
-		at(done, function()
+	GachaSlot.play(resultLayer, {
+		typeId = data.typeId,
+		results = list,
+		-- 그사이 다시 뽑거나 창을 닫았으면 연출을 멈춤
+		alive = function(): boolean
+			return token == seq and showingResult
+		end,
+		outcome = function(result: any, big: boolean): (string, Color3)
+			return if big then outcomeText(result) else shortOutcome(result), OUTCOME_COLOR[result.kind] or C.Dim
+		end,
+		onDone = function()
+			title.TextColor3 = rarityText(best)
+			countLabel.Visible = true
 			after.Visible = true
 			okButton.Visible = true
 			revealDone = true
 			if resultCheers then
 				(resultCheers :: TextLabel).Visible = true
 			end
-			if best >= 3 then
-				State.emit("Sound", "Combo")
-			end
-		end)
-	end
-
-	-- 연출 (건너뛰면 통째로 지움)
-	local intro = Ui.frame(resultLayer, "Intro", { Size = UDim2.fromScale(1, 1), ZIndex = 4 })
-	local glow = Ui.frame(intro, "Glow", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(cx, cy),
-		Size = UDim2.fromOffset(170, 170),
-		BackgroundColor3 = GOLD,
-		BackgroundTransparency = 0.7,
-		ZIndex = 2,
+		end,
 	})
-	Ui.corner(glow, 400)
-	local shell = crateIcon(intro, "Crate", 150)
-	shell.AnchorPoint = Vector2.new(0.5, 0.5)
-	shell.Position = UDim2.fromOffset(cx, cy)
-	shell.ZIndex = 3
-	local grow = Ui.make("UIScale", { Scale = 0.4, Parent = shell })
-	Ui.tween(grow, APPEAR_SECONDS, { Scale = 1 }, Enum.EasingStyle.Back)
-	Ui.label(intro, "SkipHint", Lang.t("누르면 바로 열어요"), 15, {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -18),
-		Size = UDim2.fromOffset(300, 22),
-		TextColor3 = C.Dim,
-		Font = Ui.FontLight,
-		ZIndex = 3,
-	})
-	local skip = Ui.make("TextButton", {
-		Name = "SkipTap",
-		Text = "",
-		AutoButtonColor = false,
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 7,
-		Parent = resultLayer,
-	})
-	skip.Activated:Connect(function()
-		if skipped or token ~= seq or not showingResult then
-			return
-		end
-		skipped = true
-		intro:Destroy()
-		skip:Destroy()
-		reveal(true)
-	end)
-
-	-- 1) 세 번 점점 세게 흔들림: 흔들릴 때마다 살짝 뛰고, 뒤 빛이 커지며 색이 한 단계, 반짝이 네 개
-	for k = 1, SHAKES do
-		at(APPEAR_SECONDS + (k - 1) * SHAKE_GAP, function()
-			local amp = 6 + 5 * k
-			local color = stageColor(k, best)
-			Ui.tween(shell, 0.06, { Rotation = amp, Position = UDim2.fromOffset(cx, cy - 4 * k) }, Enum.EasingStyle.Sine)
-			for _, step in ipairs({ { 0.06, -amp, 0.09 }, { 0.15, amp * 0.4, 0.07 }, { 0.22, 0, 0.08 } }) do
-				task.delay(step[1], function()
-					if shell.Parent then
-						Ui.tween(shell, step[3], { Rotation = step[2], Position = UDim2.fromOffset(cx, cy) }, Enum.EasingStyle.Sine)
-					end
-				end)
-			end
-			local size = 170 + 45 * k
-			Ui.tween(glow, 0.2, { Size = UDim2.fromOffset(size, size), BackgroundColor3 = color, BackgroundTransparency = 0.7 - 0.12 * k })
-			for i = 1, 4 do
-				local angle = (i / 4 + k * 0.13) * math.pi * 2
-				spark(intro, if i % 2 == 0 then color else GOLD, cx, cy, angle, 90 + 25 * k, 8 + 2 * k, 0.45)
-			end
-			State.emit("Sound", "Press")
-		end, true)
-	end
-
-	-- 2) 빛이 모임: 빛이 커지고 진해지며 상자가 부풀고, 바깥 반짝이가 가운데로 빨려 듦 (희귀 이상은 빛살)
-	local chargeAt = APPEAR_SECONDS + SHAKES * SHAKE_GAP
-	at(chargeAt, function()
-		Ui.tween(glow, CHARGE_SECONDS, { Size = UDim2.fromOffset(420, 420), BackgroundColor3 = burstColor, BackgroundTransparency = 0.2 })
-		Ui.tween(grow, CHARGE_SECONDS, { Scale = 1.18 })
-		if best >= 2 then
-			rays(intro, burstColor, cx, cy, 520).Name = "ChargeRays"
-		end
-		if best >= 4 then
-			local more = rays(intro, GOLD, cx, cy, 600)
-			more.Name = "ChargeRays"
-			more.Rotation = 22.5
-		end
-		for i = 1, 8 do
-			local angle = i / 8 * math.pi * 2
-			spark(intro, burstColor, cx + math.cos(angle) * 260, cy + math.sin(angle) * 260, angle + math.pi, 220, 12, CHARGE_SECONDS)
-		end
-		State.emit("Sound", "ItemUse")
-	end, true)
-
-	-- 3) 터짐: 번쩍 + 빛 고리 + 반짝이(레어도가 높을수록 많이) 뒤 카드가 날아 나옴
-	at(chargeAt + CHARGE_SECONDS, function()
-		intro:Destroy()
-		skip:Destroy()
-		local flash = Ui.frame(resultLayer, "Flash", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = C.White,
-			BackgroundTransparency = 0.15,
-			ZIndex = 6,
-		})
-		Ui.corner(flash, 12)
-		Ui.tween(flash, 0.4, { BackgroundTransparency = 1 })
-		dispose(flash, 0.45)
-		ring(resultLayer, burstColor, cx, cy, 120, 760, 0.5, 6)
-		if best >= 3 then
-			ring(resultLayer, GOLD, cx, cy, 80, 560, 0.6, 4)
-		end
-		local sparks = ({ 12, 14, 20, 28 })[best]
-		for i = 1, sparks do
-			local color = if i % 3 == 0 then GOLD elseif i % 3 == 1 then burstColor else C.White
-			spark(resultLayer, color, cx, cy, math.random() * math.pi * 2, 180 + math.random() * 220, 10 + math.random() * 8, 0.6 + math.random() * 0.3)
-		end
-		State.emit("Sound", "MissionSuccess")
-		reveal(false)
-	end, true)
 end
 
 -- ------------------------------------------------------------ 전설 알림
@@ -1256,7 +943,7 @@ local function buildPanel()
 	})
 	buildTabs(panel, "GachaTab_", tabs)
 
-	-- 뽑기 (하나): 왼쪽 보급 상자와 확률, 오른쪽 1회·10회 버튼과 값 설명
+	-- 뽑기 (하나): 왼쪽 슬롯(작은 릴이 실루엣으로 천천히 돎)과 확률, 오른쪽 1회·10회 버튼과 값 설명
 	pullArea = Ui.frame(panel, "PullArea", {
 		Position = UDim2.fromOffset(0, BODY_TOP),
 		Size = UDim2.new(1, 0, 0, BODY_HEIGHT),
@@ -1269,9 +956,10 @@ local function buildPanel()
 	})
 	Ui.corner(oddsBox, 12)
 	Ui.stroke(oddsBox, GOLD, 2, 0.5)
-	local crate = crateIcon(oddsBox, "Crate", 92)
-	crate.Position = UDim2.fromOffset(18, 12)
-	Ui.label(oddsBox, "CrateName", Lang.t("부품 보급 상자"), 26, {
+	local slotWindow = GachaSlot.idle(oddsBox, SLOT_WINDOW, selected)
+	slotWindow.Position = UDim2.fromOffset(18, 12)
+	local slotName = Lang.t("부품 슬롯")
+	Ui.label(oddsBox, "CrateName", slotName, Ui.fitText(slotName, 26, 18, 280), {
 		Position = UDim2.fromOffset(124, 24),
 		Size = UDim2.fromOffset(280, 34),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -1584,7 +1272,8 @@ function GachaUi.init()
 	nextRequest = os.clock() + RETRY
 end
 
-function GachaUi.update(_dt: number)
+function GachaUi.update(dt: number)
+	GachaSlot.update(dt, isOpen and not showingResult)
 	local phase = State.phase()
 	local show = Gacha.open(phase) and (phase ~= "Results" or os.clock() - resultsAt >= G.ResultsDelay)
 	openButton.Visible = show
