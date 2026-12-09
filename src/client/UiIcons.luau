@@ -10,7 +10,7 @@ local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local UiIcons = {}
 
-UiIcons.Image = "" :: string -- "rbxassetid://숫자" (올리기 전에는 "")
+UiIcons.Image = "rbxassetid://86108022233026" :: string -- 아이콘 16개 한 장 (AnchorWorks99 가 올림, Nick 12-09 승인). "" 면 아이콘 없이 예전 화면
 UiIcons.Tile = 256
 UiIcons.Grid = 4
 
