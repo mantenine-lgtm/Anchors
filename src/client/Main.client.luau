@@ -25,13 +25,15 @@ end
 local State = require(script.Parent:WaitForChild("State"))
 
 -- 매 프레임 이 순서로 update. Ending 은 CameraRig·Backdrop 보다 먼저 (로켓이 터지는 그 프레임에 흔들림과 마찰 열 빛 끄기가 바로 맞게).
--- Cosmos 는 Backdrop 다음 (그 프레임의 배경 흐름 빠르기를 씀). TitleScreen(시작 화면)은 맨 앞: 다른 화면보다 먼저 뜨고, CameraRig 가 같은 프레임의 단계를 봄
-local MODULE_NAMES = { "TitleScreen", "Sfx", "Hud", "BuildUi", "CaptainAlert", "MissionUi", "BoosterMenu", "ShopUi", "CoinFx", "Board", "PartsBoard", "GachaUi", "MyParts", "Ending", "Drift", "CameraRig", "Planet", "PlanetSlot", "Backdrop", "Cosmos", "Exhaust", "FeverFx", "HaloFx", "PlanetMood", "DebugPanel" }
+-- Cosmos 는 Backdrop 다음 (그 프레임의 배경 흐름 빠르기를 씀)
+local MODULE_NAMES = { "Sfx", "Hud", "BuildUi", "CaptainAlert", "MissionUi", "BoosterMenu", "ShopUi", "CoinFx", "Board", "PartsBoard", "GachaUi", "MyParts", "Ending", "Drift", "CameraRig", "Planet", "PlanetSlot", "Backdrop", "Cosmos", "Exhaust", "FeverFx", "HaloFx", "PlanetMood", "DebugPanel" }
 
 type Entry = { name: string, module: any, warned: boolean }
 local entries: { Entry } = {}
 
 State.init()
+-- 시작 화면(TitleScreen, Nick 12-09)은 맨 앞: 다른 화면보다 먼저 뜨고, CameraRig 가 같은 프레임에 시작 화면이 떠 있는지 봄
+table.insert(MODULE_NAMES, 1, "TitleScreen")
 for _, name in ipairs(MODULE_NAMES) do
 	local ok, result = pcall(function()
 		local module = (require :: any)(script.Parent:WaitForChild(name))
