@@ -399,8 +399,10 @@ Config.Halo = {
 -- 피버 기운 (Nick 12-09 "내 부품이 부스트인 경우 내 캐릭터도 콰콰콰 하는 아우라"): 장착 부품이 피버(부품 부스트) 중인
 -- 승무원(사람·봇)의 몸 둘레에서 금빛 기운이 불꽃처럼 위로 솟구칩니다 (client/FeverAura). 다른 사람 화면에도 보임.
 -- 피버 부품이 많을수록 크고 거셈 (Levels[피버 부품 수]), 피버에 들어가거나 늘어나는 순간 기운이 확 터짐 (Burst).
+-- 팀 콤보가 오를 때마다 기운이 한 단계씩 더 크고 화려해지고, 콤보가 끊기면 기본으로 돌아감 (Combo, Nick 12-09).
 -- 몸과 머리 뒤 희귀도 구(Config.Halo)를 가리지 않게 기운을 몸 뒤로 밀어 그림 (ZOffset 음수 → 몸 둘레 테두리로만 보임).
--- 폰 사양: 카메라에서 Range 스터드 안의 가까운 MaxAuras 명까지(내 기운은 늘 먼저), 한 명에 파티클 3개(터짐은 평소 0), 빛 없음.
+-- 폰 사양: 카메라에서 Range 스터드 안의 가까운 MaxAuras 명까지(내 기운은 늘 먼저), 한 명에 파티클 6개(터짐·빛 고리는 평소 0,
+-- 빛무리·반짝이는 높은 콤보에서만), 빛 없음. 가장 거셀 때(피버 6개 + 콤보 x5) 한 명 초당 약 58개, 한 화면 약 460개.
 -- 크기·빠르기는 기준 몸 높이(5.2 스터드) 기준이고, 몸이 크거나 작으면 그 비율로 (0.7~1.6배)
 Config.FeverAura = {
 	-- 피버 부품 수(1~6)마다 모습. 순서 = 1개·2개·…·6개
@@ -414,11 +416,27 @@ Config.FeverAura = {
 		{ Flame = 24, Size = 2.2, Lift = 1.25, Streak = 8, Burst = 18 },
 		{ Flame = 28, Size = 2.4, Lift = 1.35, Streak = 10, Burst = 22 },
 	},
+	-- 팀 콤보 (Nick 12-09 "금빛 기운 고정하지 말고 연속 콤보마다 아우라가 점점 더 크고 화려하게"): 미션 판의 '콤보 xN'
+	-- (팀 성공률 Config.Mission.ComboRule 이상이 이어진 수, 최대 Config.Flight.ComboMax)마다 한 줄. 순서 = 콤보 0(기본)·x1·…·x5,
+	-- 표보다 높으면 마지막 줄. 콤보가 끊기면(0) 첫 줄로 돌아감. 피버 부품 수 단계(Levels) 위에 곱함. 임시 수치
+	--  Scale: 크기 배율(상자·불꽃·빠르기) · Rate: 불꽃·줄기 수 배율 · Glow: 밝기 배율(Brightness ×) · Hot: 색이 뜨거워지는 정도
+	--  (0 = Colors, 1 = HotColors) · Outer: 바깥 빛무리 수(초당, 0 = 없음) · Spark: 튀는 반짝이 수(초당, 0 = 없음)
+	--  Pulse: 맥박처럼 퍼지는 빛 고리 간격(초, 0 = 없음) · Burst: 팀이 미션에 성공해 콤보가 이어질 때마다 터지는 불꽃 수
+	--  (x5 에서 멈춘 뒤에도 성공마다. 반짝이는 그 절반)
+	Combo = {
+		{ Scale = 1.0, Rate = 1.0, Glow = 1.0, Hot = 0, Outer = 0, Spark = 0, Pulse = 0, Burst = 0 },
+		{ Scale = 1.12, Rate = 1.0, Glow = 1.1, Hot = 0.2, Outer = 0, Spark = 0, Pulse = 0, Burst = 10 },
+		{ Scale = 1.24, Rate = 1.04, Glow = 1.2, Hot = 0.4, Outer = 3, Spark = 0, Pulse = 0, Burst = 12 },
+		{ Scale = 1.36, Rate = 1.06, Glow = 1.3, Hot = 0.6, Outer = 4, Spark = 3, Pulse = 0, Burst = 14 },
+		{ Scale = 1.48, Rate = 1.08, Glow = 1.4, Hot = 0.8, Outer = 5, Spark = 4, Pulse = 1.6, Burst = 16 },
+		{ Scale = 1.6, Rate = 1.1, Glow = 1.5, Hot = 1, Outer = 6, Spark = 5, Pulse = 1.2, Burst = 20 },
+	},
 	Colors = { { 255, 250, 225 }, { 255, 208, 72 }, { 255, 165, 40 } }, -- 불꽃 가운데 흰 금빛 → 피버 금색(FeverFx.Gold) → 끝 진한 금빛 (전설 구 주황과 다르게)
+	HotColors = { { 255, 255, 255 }, { 255, 226, 100 }, { 255, 140, 20 } }, -- 콤보가 높을 때: 가운데 하얗게 뜨겁고 끝이 더 진한 금빛
 	-- 엔진 기본 그림 (이미지 에셋 없음). 불꽃은 부드러운 빛 덩이를 세로로 늘인 것 (fire_main 은 Studio 에서 어두운 실불처럼 보였음)
 	FlameTexture = "rbxasset://textures/particles/smoke_main.dds",
 	StreakTexture = "rbxasset://textures/particles/sparkles_main.dds",
-	Brightness = 3, -- 불꽃 밝기 (주변 조명과 상관없이)
+	Brightness = 3, -- 기운 밝기 (주변 조명과 상관없이. 콤보마다 Combo 의 Glow 를 곱함)
 	FlameAlpha = 0.3, -- 불꽃이 가장 진할 때의 투명도 (여러 개 겹치면 흰빛으로 바래므로 너무 진하지 않게)
 	FlameLife = { 0.45, 0.7 }, -- 불꽃 수명(초)
 	FlameSpeed = { 2, 4 }, -- 불꽃이 처음 솟는 빠르기(스터드/초, Lift 를 곱함)
@@ -431,6 +449,16 @@ Config.FeverAura = {
 	BurstLife = { 0.35, 0.6 }, -- 터지는 불꽃 수명(초)
 	BurstSpeed = { 10, 16 }, -- 터지는 불꽃이 몸 둘레에서 바깥으로 퍼지는 빠르기(스터드/초)
 	BurstSize = 2.6,
+	OuterLife = { 0.7, 1.0 }, -- 바깥 빛무리 수명(초)
+	OuterSize = 3.4, -- 바깥 빛무리 가장 클 때 크기(스터드)
+	OuterAlpha = 0.72, -- 바깥 빛무리가 가장 진할 때의 투명도 (옅게)
+	SparkLife = { 0.15, 0.3 }, -- 튀는 반짝이 수명(초)
+	SparkSpeed = { 6, 12 }, -- 튀는 반짝이 빠르기(스터드/초)
+	SparkSize = 0.45,
+	PulseCount = 6, -- 빛 고리 한 번에 나오는 불꽃 수
+	PulseLife = { 0.35, 0.5 }, -- 빛 고리 수명(초)
+	PulseSpeed = { 14, 18 }, -- 빛 고리가 바깥으로 퍼지는 빠르기(스터드/초)
+	PulseSize = 1.8,
 	Width = 3.0, -- 불꽃이 생기는 상자 너비(어깨·팔 쪽, 스터드)
 	Depth = 1.4, -- 상자 앞뒤 두께
 	Fill = 0.8, -- 상자 높이 = 몸 높이 × Fill (발밑부터. 불꽃은 위로 솟아 머리 위까지 감)
