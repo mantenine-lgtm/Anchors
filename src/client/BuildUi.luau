@@ -18,6 +18,7 @@ local Net = require(Shared:WaitForChild("Net"))
 
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
+local UiSkin = require(script.Parent:WaitForChild("UiSkin"))
 
 local BuildUi = {}
 
@@ -286,6 +287,7 @@ local function makeCell(parent: Instance, typeId: string, index: number, size: n
 		Parent = parent,
 	})
 	Ui.corner(button, if mode == "small" then 3 else 6)
+	UiSkin.overlay(button, "Slot") -- UI 틀 그림 (부품 칸: 테두리 빛·오목한 그림자). 그림이 없으면 아무것도 안 함
 	local stroke = Ui.stroke(button, C.White, 2, 0)
 	stroke.Enabled = false
 	local cell: Cell = { button = button, stroke = stroke, main = nil, sub = nil, who = nil, look = "", value = -1, rarity = 0, level = 0 }

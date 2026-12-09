@@ -16,6 +16,7 @@ local Net = require(Shared:WaitForChild("Net"))
 
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
+local UiIcons = require(script.Parent:WaitForChild("UiIcons"))
 
 local ShopUi = {}
 
@@ -179,10 +180,11 @@ local function buildCard(product: any, index: number, width: number)
 	})
 	Ui.corner(card, 12)
 	Ui.stroke(card, C.Line, 2, 0)
-	Ui.label(card, "ShopName", Lang.t(product.Name), 30, {
+	local nameLabel = Ui.label(card, "ShopName", Lang.t(product.Name), 30, {
 		Position = UDim2.fromOffset(0, 16),
 		Size = UDim2.new(1, 0, 0, 38),
 	})
+	UiIcons.beside(nameLabel, "Ticket", 40) -- 티켓 그림이 있으면 이름 왼쪽에 (UiIcons, Nick 12-09)
 	Ui.label(card, "ShopDesc", Lang.t(product.Desc), 17, {
 		Position = UDim2.fromOffset(0, 56),
 		Size = UDim2.new(1, 0, 0, 24),
@@ -207,6 +209,7 @@ local function buildCard(product: any, index: number, width: number)
 		Size = UDim2.new(1, -28, 0, 64),
 	})
 	Ui.stroke(buy, C.Green, 2, 0)
+	Ui.shine(buy) -- UI 틀 그림이 있으면 몇 초마다 은은한 빛 띠 (주 버튼)
 	buy.Activated:Connect(function()
 		if ShopUi.buy(product.Id) then
 			State.emit("Sound", "Press")

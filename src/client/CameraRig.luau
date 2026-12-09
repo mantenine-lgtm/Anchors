@@ -25,6 +25,7 @@ local Drift = require(script.Parent:WaitForChild("Drift"))
 local State = require(script.Parent:WaitForChild("State"))
 local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
+local UiIcons = require(script.Parent:WaitForChild("UiIcons"))
 
 local CameraRig = {}
 
@@ -436,6 +437,14 @@ function CameraRig.init()
 		Visible = false,
 	})
 	Ui.stroke(viewButton, C.Line, 2, 0)
+	-- 카메라 그림이 있으면(UiIcons, Nick 12-09) 글자 왼쪽에. 글자는 그림 몫을 뺀 칸에 맞춤 (영어 'View: Outside')
+	if UiIcons.beside(viewButton, "View", 26, 5) then
+		local function fit()
+			viewButton.TextSize = Ui.fitText(viewButton.Text, 18, 11, 150 - 26 - 5 - 10)
+		end
+		viewButton:GetPropertyChangedSignal("Text"):Connect(fit)
+		fit()
+	end
 	viewButton.Activated:Connect(function()
 		view = if view == "Interior" then "Exterior" else "Interior"
 		viewButton.Text = if view == "Interior" then Lang.t("시점: 선실") else Lang.t("시점: 바깥")

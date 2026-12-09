@@ -25,6 +25,7 @@ local Lang = require(Shared:WaitForChild("Lang"))
 
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
+local UiIcons = require(script.Parent:WaitForChild("UiIcons"))
 
 local ResultsUi = {}
 
@@ -272,16 +273,22 @@ local function target(parent: Frame, color: Color3)
 	Ui.make("UIAspectRatioConstraint", { AspectRatio = 1, Parent = dot })
 end
 
+local BADGE_ICON = 48 -- GPT 그림(UiIcons, Nick 12-09)이 있을 때 머리 위 표 크기
+
 local function buildBadge(spec: Spec, x: number, y: number): (Frame, UIScale)
+	local icon = UiIcons.has(spec.key)
 	local badge = Ui.frame(panel, "Badge_" .. spec.key, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(30, 26),
+		-- 그림 표는 커서 아래 끝이 예전 표와 같은 높이가 되게 올림 (아바타 머리를 덜 가림)
+		Position = UDim2.fromOffset(x, if icon then y - 11 else y),
+		Size = if icon then UDim2.fromOffset(BADGE_ICON, BADGE_ICON) else UDim2.fromOffset(30, 26),
 		ZIndex = 9,
 		Visible = false,
 	})
 	local scale = Ui.make("UIScale", { Scale = 0, Parent = badge })
-	if spec.key == "Hero" then
+	if icon then
+		UiIcons.make(badge, spec.key, BADGE_ICON, { Size = UDim2.fromScale(1, 1), ZIndex = 9 })
+	elseif spec.key == "Hero" then
 		crown(badge, spec.color)
 	elseif spec.key == "King" then
 		target(badge, spec.color)

@@ -22,6 +22,8 @@ local BoosterMenu = require(script.Parent:WaitForChild("BoosterMenu"))
 local ResultsUi = require(script.Parent:WaitForChild("ResultsUi"))
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
+local UiSkin = require(script.Parent:WaitForChild("UiSkin"))
+local UiIcons = require(script.Parent:WaitForChild("UiIcons"))
 
 local Hud = {}
 
@@ -199,10 +201,17 @@ local function buildWallet()
 		Size = UDim2.fromOffset(130, 40),
 		BackgroundTransparency = 0.25,
 	})
+	-- 티켓 그림이 있으면(UiIcons, Nick 12-09) 칸 왼쪽 끝에 그림, 글자는 그 오른쪽
+	local ticketIcon = UiIcons.make(wallet, "Ticket", 30, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 4, 0.5, 0),
+		ZIndex = wallet.ZIndex,
+	})
+	local textLeft = if ticketIcon then 36 else 6
 	-- 글자는 + 왼쪽까지만: 길어지면(티켓 수가 많거나 다른 언어) 줄여서 + 를 가리지 않게
 	walletLabel = Ui.label(wallet, "Text", "", 19, {
-		Position = UDim2.fromOffset(6, 0),
-		Size = UDim2.new(1, -42, 1, 0),
+		Position = UDim2.fromOffset(textLeft, 0),
+		Size = UDim2.new(1, -(textLeft + 36), 1, 0),
 		TextScaled = true,
 	})
 	Ui.make("UITextSizeConstraint", { MaxTextSize = 19, MinTextSize = 11, Parent = walletLabel })
@@ -230,6 +239,8 @@ local function buildJoin()
 		Visible = false,
 	})
 	Ui.stroke(joinButton, C.White, 3, 0.4)
+	UiIcons.beside(joinButton, "Rocket", 56) -- 그림이 있으면 글자 왼쪽에 로켓 (UiIcons)
+	Ui.shine(joinButton) -- UI 틀 그림이 있으면 몇 초마다 은은한 빛 띠 (주 버튼)
 	joinButton.Activated:Connect(function()
 		if State.phase() == "Join" then
 			State.emit("Sound", "Press")
@@ -261,6 +272,17 @@ local function buildFlightPanels()
 		Visible = false,
 	})
 	recordLabel = statLine(rightPanel, "Record", 8, Lang.t("이 서버 최고 기록"))
+	-- 트로피 그림이 있으면(UiIcons) 판 오른쪽 위에, 제목·기록 글자는 그 왼쪽까지
+	if UiIcons.make(rightPanel, "Trophy", 44, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -10, 0, 8),
+	}) then
+		recordLabel.Size = UDim2.new(1, -28 - 46, 0, 32)
+		local title = rightPanel:FindFirstChild("RecordTitle") :: TextLabel?
+		if title then
+			title.Size = UDim2.new(1, -28 - 46, 0, 20)
+		end
+	end
 	recordSub = Ui.label(rightPanel, "RecordSub", "", 18, {
 		Position = UDim2.fromOffset(14, 58),
 		Size = UDim2.new(1, -28, 0, 24),
@@ -360,6 +382,7 @@ local function buildItem()
 		Visible = false,
 	})
 	Ui.stroke(thanksButton, C.White, 3, 0.3)
+	UiIcons.beside(thanksButton, "Thanks", 44)
 	thanksCount = Ui.label(root, "ThanksCount", "", 24, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -THANKS_COUNT_BOTTOM),
@@ -409,8 +432,9 @@ local function buildLaunch()
 		BackgroundTransparency = 0.4,
 	})
 	Ui.corner(gauge, 8)
+	UiSkin.overlay(gauge, "Track") -- UI 틀 그림 (게이지 홈). 그림이 없으면 아무것도 안 함
 	local goodHalf = Config.Captain.GoodWindow / total
-	Ui.frame(gauge, "Good", {
+	local good = Ui.frame(gauge, "Good", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(target, 0),
 		Size = UDim2.fromScale(goodHalf * 2, 1),
@@ -418,13 +442,20 @@ local function buildLaunch()
 		BackgroundTransparency = 0.55,
 	})
 	local perfectHalf = Config.Captain.PerfectWindow / total
-	Ui.frame(gauge, "Perfect", {
+	local perfect = Ui.frame(gauge, "Perfect", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(target, 0),
 		Size = UDim2.fromScale(perfectHalf * 2, 1),
 		BackgroundColor3 = C.Yellow,
 		BackgroundTransparency = 0,
 	})
+	if UiSkin.has() then
+		-- 좋음·완벽 칸도 채움 그림 (위쪽 얇은 빛)
+		for _, zone in ipairs({ good, perfect }) do
+			Ui.corner(zone, 4)
+			UiSkin.overlay(zone, "Fill")
+		end
+	end
 	launchMarker = Ui.frame(gauge, "Marker", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0, 0.5),
@@ -433,12 +464,15 @@ local function buildLaunch()
 		BackgroundTransparency = 0,
 	})
 	Ui.corner(launchMarker, 4)
+	UiSkin.needle(launchMarker) -- UI 틀 그림이 있으면 가는 막대 + 위·아래 끝 촉
 	launchButton = Ui.button(launchPanel, "LaunchButton", Lang.t("발사!"), 44, C.Red, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 1),
 		Size = UDim2.fromOffset(320, 104),
 	})
 	Ui.stroke(launchButton, C.White, 3, 0.3)
+	UiIcons.beside(launchButton, "Rocket", 64)
+	Ui.shine(launchButton, 2.5)
 end
 
 local function pressLaunch()
@@ -486,7 +520,9 @@ end
 local function flyHeart(fromSeat: number, toSeat: number)
 	local from = memberScreenPoint(fromSeat) or Vector2.new(0.5 + (math.random() - 0.5) * 0.5, 0.8)
 	local to = memberScreenPoint(toSeat) or Vector2.new(0.5, 0.42)
-	local heart = Ui.heart(heartLayer, 34, C.Pink)
+	-- 하트 그림이 있으면(UiIcons) 그 그림, 없으면 도형 하트
+	local heart: GuiObject = UiIcons.make(heartLayer, "Thanks", 40, { Name = "Heart", AnchorPoint = Vector2.new(0.5, 0.5) })
+		or Ui.heart(heartLayer, 34, C.Pink)
 	heart.Position = UDim2.fromScale(from.X, from.Y)
 	local tween = Ui.tween(heart, 0.9, { Position = UDim2.fromScale(to.X, to.Y) }, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 	tween.Completed:Connect(function()

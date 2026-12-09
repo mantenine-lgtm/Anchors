@@ -40,6 +40,7 @@ local BoosterMenu = require(script.Parent:WaitForChild("BoosterMenu"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
+local UiIcons = require(script.Parent:WaitForChild("UiIcons"))
 
 local CoinFx = {}
 
@@ -377,6 +378,17 @@ local function makeCoin(parent: Instance, name: string, size: number, glowColor:
 			BackgroundTransparency = glowAlpha or 0.7,
 		})
 		round(halo)
+	end
+	if UiIcons.has("Coin") then
+		-- GPT 코인 그림 (UiIcons, Nick 12-09). 도는 효과는 Body 의 가로 크기만 바꾸므로 그림이어도 같음
+		local image = UiIcons.make(holder, "Coin", size, {
+			Name = "Body",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
+			ScaleType = Enum.ScaleType.Stretch,
+		})
+		return holder, (image :: any) :: Frame
 	end
 	local coin = Ui.frame(holder, "Body", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1426,6 +1438,10 @@ function CoinFx.init()
 	counterScale = Ui.make("UIScale", { Parent = counter })
 	local icon = makeCoin(counter, "CoinIcon", ICON, nil, nil)
 	icon.Position = UDim2.fromOffset(ICON_X + ICON / 2, CoinFx.Height / 2)
+	local body = icon:FindFirstChild("Body")
+	if body and body:IsA("ImageLabel") then
+		body.Size = UDim2.fromScale(1.2, 1.2) -- 코인 그림은 비스듬해서 도형 코인보다 작아 보임: 칸 안에서 조금 크게
+	end
 	Ui.label(counter, "CoinCaption", Lang.t("보유 코인"), CAPTION_SIZE, {
 		Position = UDim2.fromOffset(TEXT_X, 3),
 		Size = UDim2.fromOffset(TEXT_WIDTH, 13),
