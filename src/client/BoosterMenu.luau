@@ -244,6 +244,7 @@ local function buildTile(info: any, index: number): Tile
 		Size = if icon then UDim2.new(1, -2 * NAME_PAD, 0, ICON_NAME_SIZE + 2) else UDim2.new(1, 0, 1, -(STATUS_SIZE + 12)),
 		TextStrokeTransparency = 0.3,
 	})
+	nameLabel:SetAttribute("OwnLang", true) -- 언어가 바뀌면 fitNames 가 다시 씀 (Locale 은 건드리지 않음)
 	local statusLabel = Ui.label(button, "Status", "", STATUS_SIZE, {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 0, 1, -4),

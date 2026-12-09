@@ -53,6 +53,11 @@ local function relabel(instance: Instance)
 	if not isText(instance) or instance:IsA("TextBox") then
 		return
 	end
+	-- 화면이 언어가 바뀔 때 직접 다시 쓰는 글자(OwnLang)는 건너뜀: 짧은 이름("Resonance")을 원문으로 되돌려
+	-- 다시 번역하면 긴 이름("Resonance Core")이 되어 좁은 칸을 넘침 (부스터 칸 아이콘 아래 이름, 12-09)
+	if instance:GetAttribute("OwnLang") then
+		return
+	end
 	local label = instance :: TextLabel
 	local source = Lang.source(label.Text)
 	if source then
