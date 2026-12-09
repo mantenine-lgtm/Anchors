@@ -92,6 +92,7 @@ local CHIP_GAP = 12
 local CHIP_ICON = 32
 local CHIP_TEXT = 26
 local CHIP_MIN_TEXT = 16
+local CHIP_SIDE = 24 -- 칩 줄이 판 가장자리에서 떨어지는 거리 (칩이 많으면 줄 전체를 줄여 이 안에)
 
 -- 영웅 색종이: 아바타 가운데에서 위로 터져 나풀나풀 떨어짐 (기준 단위/초). 금·흰빛만 (Nick: 유치한 색 장식 싫음)
 local CONFETTI_GRAVITY = 900
@@ -169,7 +170,7 @@ type Piece = { frame: Frame, x: number, y: number, vx: number, vy: number, rot: 
 
 type Mote = { sprite: GuiObject, x: number, y: number, speed: number, sway: number, size: number, phase: number }
 
-type Chip = { frame: Frame, scale: UIScale, at: number, label: TextLabel?, coins: number?, sounded: boolean }
+type Chip = { frame: Frame, scale: UIScale, fit: number, at: number, label: TextLabel?, coins: number?, sounded: boolean }
 
 type View = {
 	prefix: string,
@@ -603,19 +604,19 @@ local function buildPodium(spec: Spec, common: any): Podium
 	local radius = avatarSize * HALO_RADIUS
 	local accent = if winner then spec.color else C.Line
 
-	-- 위에서 내리는 빛 기둥 · 뒤 빛무리 (받은 사람이 있을 때)
+	-- 위에서 내리는 빛 기둥 · 뒤 빛무리 (받은 사람이 있을 때). 빛은 모두 판 안에서 끝남 (판 밖 화면·위쪽 안내 띠를 덮지 않게)
 	local beam, backGlow, pillar = nil, nil, nil
 	if winner then
-		beam = sprite(panel, "Beam", "Glow", mix(spec.color, WHITE, 0.35), avatarSize * 1.05, (blockTop + 40) * 1.5, 2)
+		beam = sprite(panel, "Beam", "Glow", mix(spec.color, WHITE, 0.35), avatarSize * 1.05, blockTop, 2)
 		if beam then
 			beam.Position = UDim2.fromOffset(x, blockTop * 0.5)
 		end
-		backGlow = sprite(panel, "Glow", "Glow", spec.color, avatarSize * 1.9, avatarSize * 1.9, 3)
+		backGlow = sprite(panel, "Glow", "Glow", spec.color, avatarSize * 1.85, avatarSize * 1.85, 3)
 		if backGlow then
 			backGlow.Position = UDim2.fromOffset(x, haloY)
 		end
 		-- 단이 오를 때 위로 솟는 빛줄기 (꼬리 그림을 세워서: 밝은 끝이 위)
-		pillar = sprite(panel, "Pillar", "Streak", mix(spec.color, WHITE, 0.5), blockTop + 20, avatarSize * 0.7, 7)
+		pillar = sprite(panel, "Pillar", "Streak", mix(spec.color, WHITE, 0.5), blockTop - 8, avatarSize * 0.7, 7)
 		if pillar then
 			pillar.Rotation = -90
 			pillar.Position = UDim2.fromOffset(x, blockTop * 0.5)
@@ -886,7 +887,7 @@ local function textChip(chips: { Chip }, name: string, icon: string, text: strin
 		TextStrokeTransparency = 0.5,
 		ZIndex = 10,
 	})
-	local chip = { frame = frame, scale = scale, at = at, label = label, coins = coins, sounded = false }
+	local chip = { frame = frame, scale = scale, fit = 1, at = at, label = label, coins = coins, sounded = false }
 	table.insert(chips, chip)
 	return chip
 end
@@ -906,7 +907,7 @@ local function medalChip(chips: { Chip }, spec: Spec, at: number)
 		ZIndex = 10,
 	})
 	medalArt(holder, spec, CHIP_H - 10, true)
-	table.insert(chips, { frame = frame, scale = scale, at = at, label = nil, coins = nil, sounded = false })
+	table.insert(chips, { frame = frame, scale = scale, fit = 1, at = at, label = nil, coins = nil, sounded = false })
 end
 
 local function buildChips(me: any, common: any): ({ Chip }, TextLabel?)
@@ -965,16 +966,18 @@ local function buildChips(me: any, common: any): ({ Chip }, TextLabel?)
 	if me.afk then
 		textChip(chips, "Chip_Afk", "", Lang.t("자리 비움: 코인 절반"), C.Dim, at, nil)
 	end
-	-- 가운데 맞춰 한 줄로
+	-- 가운데 맞춰 한 줄로. 칩이 많아(상 표 여럿 + 최고 기록 + 자리 비움 등) 판보다 넓으면 줄 전체를 같은 비율로 줄임
 	local total = -CHIP_GAP
 	for _, chip in ipairs(chips) do
 		total += chip.frame.Size.X.Offset + CHIP_GAP
 	end
-	local left = (W - total) / 2
+	local fit = math.min(1, (W - 2 * CHIP_SIDE) / math.max(1, total))
+	local left = (W - total * fit) / 2
 	for _, chip in ipairs(chips) do
 		local width = chip.frame.Size.X.Offset
-		chip.frame.Position = UDim2.fromOffset(left + width / 2, CHIP_Y + CHIP_H / 2)
-		left += width + CHIP_GAP
+		chip.frame.Position = UDim2.fromOffset(left + width * fit / 2, CHIP_Y + CHIP_H / 2)
+		chip.fit = fit
+		left += (width + CHIP_GAP) * fit
 	end
 	return chips, nil
 end
@@ -1023,7 +1026,7 @@ local function build(data: any): View
 	panelScale = Ui.make("UIScale", { Scale = 0.9, Parent = panel })
 
 	-- 무대 바닥 빛 (단 아래로 넓게 퍼짐)
-	local floor = sprite(panel, "Floor", "Glow", Color3.fromRGB(110, 130, 255), W * 1.05, 120, 1)
+	local floor = sprite(panel, "Floor", "Glow", Color3.fromRGB(110, 130, 255), W * 0.98, 120, 1)
 	if floor then
 		floor.Position = UDim2.fromOffset(W / 2, PODIUM_BOTTOM + 4)
 	end
@@ -1031,7 +1034,7 @@ local function build(data: any): View
 	-- 위쪽: 거리 숫자 하나
 	local prefix = if common.escaped then Lang.t("탈출 성공! ") else ""
 	local final = prefix .. Fmt.km(common.km)
-	local distanceGlow = sprite(panel, "DistanceGlow", "Glow", GOLD, 420, 110, 4)
+	local distanceGlow = sprite(panel, "DistanceGlow", "Glow", GOLD, 420, 72, 4)
 	if distanceGlow then
 		distanceGlow.Position = UDim2.fromOffset(W / 2, DISTANCE_Y + DISTANCE_SIZE / 2 + 4)
 	end
@@ -1080,7 +1083,7 @@ local function build(data: any): View
 	-- 영웅 뒤 빛살 두 겹 (서로 반대로 천천히 돎)
 	local rays = {}
 	if heroPodium then
-		local big = sprite(panel, "Ray", "Rays", GOLD, heroPodium.avatarSize * 2.7, heroPodium.avatarSize * 2.7, 2)
+		local big = sprite(panel, "Ray", "Rays", GOLD, heroPodium.avatarSize * 2.5, heroPodium.avatarSize * 2.5, 2)
 		local small = sprite(panel, "Ray", "Rays", CHAMPAGNE, heroPodium.avatarSize * 1.9, heroPodium.avatarSize * 1.9, 2)
 		for _, ray in ipairs({ big, small }) do
 			if ray then
@@ -1408,7 +1411,7 @@ local function animate(v: View, t: number, dt: number)
 	for _, chip in ipairs(v.chips) do
 		local s = t - chip.at
 		chip.frame.Visible = s >= 0
-		chip.scale.Scale = math.max(0, easeBack(s / 0.3))
+		chip.scale.Scale = chip.fit * math.max(0, easeBack(s / 0.3))
 		if s >= 0 and not chip.sounded then
 			chip.sounded = true
 			if not v.chipsSounded then
