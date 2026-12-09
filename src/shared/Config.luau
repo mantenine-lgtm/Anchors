@@ -772,26 +772,90 @@ Config.Title = {
 -- 게임 주인 계정이 바뀌면 소리를 그 계정으로 다시 올리고 Id 를 바꿉니다 (2026-11-28 에 그렇게 다시 올림).
 -- 이 게임에서만 쓰고, 소리 파일은 저장소에 올리지 않습니다 (ElevenLabs 약관). 크기를 같은 기준으로 맞춰 두었으므로
 -- 소리끼리의 크기 균형은 Volume 만으로 정합니다 (자주 나는 소리는 작게, 발사·충격파처럼 가끔 오는 큰 순간은 크게).
--- 나머지는 Roblox 가 예전 기본 소리 파일을 공개 에셋으로 올려 둔 것(크리에이터 스토어, 만든 이 @Roblox,
--- 설명이 \sounds\<파일 이름>)입니다. 기본 내장 소리 파일(rbxasset://sounds/...)은 지금 설치본에 11개만 남아 있어
--- (2026-11 맥 Studio 설치 폴더 content/sounds 에서 확인: action_falling.ogg, impact_explosion_03.mp3 등)
--- 예전 경로(Rocket shot.wav, victory.wav 등)로는 소리가 나지 않습니다.
+-- Id 가 없는 소리는 효과음 묶음(아래 Config.SfxBank)의 같은 이름 구간입니다 (Nick 12-10 "기본 로블록스 사운드 쓰지말고
+-- 새롭게 구성": 예전 Roblox 기본 소리였던 버튼·안 됨·부품 꽂기·감사·번개·위기 경보·발사 임박·바람도 모두 새 소리).
+-- Volume 은 Config 의 크기, Voices 는 겹쳐 울릴 수 있는 수 (빨리 여러 번 나는 소리만 늘림, 없으면 묶음 소리 2·Id 소리 1).
+-- Speed 는 기본 높이(재생 빠르기), Clip 은 다른 이름의 묶음 구간을 씀 (한 소리를 높이만 바꿔 여러 효과음으로).
+-- 다른 화면 코드는 State.emit("Sound", 이름, { pitch = 높이 배율, volume = 크기 배율 }) 로 한 번,
+-- State.emit("SoundLoop", 이름, true/false) 로 반복 소리를 켜고 끕니다 (없는 이름은 아무 소리도 안 남).
+-- 새 소리의 크기는 게임 안에서 들어 보지 않고 잡은 값입니다. 크거나 작으면 Volume 만 고치면 됩니다.
 Config.Sounds = {
 	Countdown = { Id = "rbxassetid://113912958580265", Volume = 0.6 }, -- ROFLY_Countdown: 짧고 맑은 전자음 삑
 	Launch = { Id = "rbxassetid://88737136990816", Volume = 0.9 }, -- ROFLY_Launch: 점화 폭발음이 굉음으로 올라감
 	MissionSuccess = { Id = "rbxassetid://123490030245354", Volume = 0.5 }, -- ROFLY_MissionSuccess: 짧고 밝은 성공 차임
 	Combo = { Id = "rbxassetid://86110461835347", Volume = 0.6 }, -- ROFLY_Combo: 올라가는 콤보 차임
-	CrisisAlarm = { Id = "rbxassetid://12221990", Volume = 0.8 }, -- electronicpingshort.wav
 	ItemUse = { Id = "rbxassetid://98161551530447", Volume = 0.8 }, -- ROFLY_ItemUse: 에너지가 차오르는 부스터 소리
-	Press = { Id = "rbxassetid://12221976", Volume = 0.5 }, -- clickfast.wav
-	Wrong = { Id = "rbxassetid://12222242", Volume = 0.25 }, -- uuhhh.wav
 	Caught = { Id = "rbxassetid://98178750186121", Volume = 0.9 }, -- ROFLY_Caught: 충격파가 덮치는 큰 폭발음
-	Thunder = { Id = "rbxassetid://12222030", Volume = 0.25 }, -- HalloweenThunder.wav
-	Thanks = { Id = "rbxassetid://12222170", Volume = 0.5 }, -- switch.wav
-	PartPlace = { Id = "rbxassetid://12221976", Volume = 0.8 }, -- clickfast.wav. 내 부품을 꽂음
-	LaunchAlert = { Id = "rbxassetid://12221990", Volume = 1 }, -- electronicpingshort.wav. 선장 발사 임박 (세 번 연달아 울림)
 	-- ROFLY_LevelUp: 짧게 올라가다 맑게 끝나는 0.7초 차임. 내 부품 레벨업 (MyParts 가 0.45초 간격으로 틂. 자주 나므로 코인 소리보다 작게, Nick 11-28)
 	LevelUp = { Id = "rbxassetid://120908015105749", Volume = 0.2 },
+	-- 아래는 효과음 묶음 (Config.SfxBank). 예전 Roblox 기본 소리 자리
+	Press = { Volume = 0.4, Voices = 3 }, -- 화면 버튼 (가장 자주)
+	Wrong = { Volume = 0.4 }, -- 안 되는 것을 누름·미션 입력 틀림
+	PartPlace = { Volume = 0.6 }, -- 내 부품을 꽂음
+	Thanks = { Volume = 0.55 }, -- 감사 버튼·감사를 받음
+	Thunder = { Volume = 0.45 }, -- 폭풍 구름층 번개
+	CrisisAlarm = { Volume = 0.6 }, -- 충격파가 가까움 (0.8초마다)
+	LaunchAlert = { Volume = 0.8, Voices = 3 }, -- 선장 발사 임박 (세 번 연달아 울림)
+	-- 새 연출 (Nick 12-10 "새 연출들에 맞는 효과음", 이름은 각 기능 코드가 State.emit 으로 부름)
+	CoinBurst = { Volume = 0.6 }, -- 코인 큰 무더기 (부스터 보너스·층 돌파 보너스 등)
+	Purchase = { Volume = 0.8 }, -- Robux 로 티켓을 삼
+	SpinLoop = { Volume = 0.5 }, -- 뽑기 릴이 도는 동안 (반복)
+	ReelStop = { Volume = 0.6, Voices = 4 }, -- 릴이 멈춤 (10회 뽑기는 여러 개)
+	Tick = { Volume = 0.35, Voices = 4 }, -- 1/n 숫자가 오름 (빠르게 여러 번, pitch 로 점점 높게)
+	Lucky = { Volume = 0.7 }, -- LUCKY! 자릿수가 뜀 (갈수록 pitch 높게)
+	RevealCommon = { Volume = 0.5 }, -- 일반 부품 공개
+	RevealRare = { Volume = 0.65 }, -- 희귀 부품 공개
+	RevealEpic = { Volume = 0.8 }, -- 영웅 부품 공개
+	RevealLegend = { Volume = 1 }, -- 전설 부품 공개
+	LayerBreak = { Volume = 0.8 }, -- 대기권 층 돌파! (마지막 대기권 돌파는 pitch 낮게·volume 크게)
+	AuraUp = { Volume = 0.55 }, -- 콤보 기운 단계가 오름
+	ShockRise = { Volume = 0.9 }, -- 충격파가 로켓 아래에 닿아 차오름
+	PartRip = { Volume = 0.7, Voices = 4 }, -- 부품이 뜯겨 떨어짐 (pitch 를 바꿔 여러 번)
+	PodiumRise = { Volume = 0.6, Voices = 3 }, -- 시상대에 사람이 솟음
+	Fanfare = { Volume = 0.8 }, -- 영웅 상·비행 중 서버 최고 기록을 넘음
+	TitleSiren = { Volume = 0.3 }, -- 시작 화면 뒤 비상 사이렌 (반복, 시작 화면이 떠 있는 동안 Sfx 가 켬)
+	Footstep = { Volume = 0.35 }, -- 발소리 (CharacterSfx, Roblox 기본 발소리 대신)
+	Jump = { Volume = 0.35 }, -- 점프
+	Land = { Volume = 0.4 }, -- 착지
+}
+
+-- 효과음 묶음: 짧은 소리를 이어 붙인 소리 파일 하나 (Nick 12-10, ElevenLabs 로 만들고 Nick 이 고름, 게임 주인 계정으로 올림).
+-- Roblox 소리 업로드 횟수가 달마다 정해져 있어서 한 번만 올리고, 소리마다 그 파일의 구간만 틉니다 (Sound.PlaybackRegion).
+-- At(시작 초)·Len(길이 초)·Loop 는 tools/sfx/bank.py 가 만든 값입니다. 소리를 바꾸려면 bank.py 로 다시 묶어 올리고
+-- Id 와 Clips 를 통째로 바꿉니다 (구간 사이는 0.25초 무음이라 구간 끝이 조금 넘쳐도 다음 소리가 섞이지 않음).
+-- 이 게임에서만 쓰고, 소리 파일은 저장소에 올리지 않습니다 (ElevenLabs 약관).
+Config.SfxBank = {
+	Id = "rbxassetid://1",
+	Clips = {
+		Press = { At = 0.05, Len = 0.16 }, -- 화면 버튼을 누를 때 (가장 자주) 2안
+		Wrong = { At = 0.46, Len = 0.26 }, -- 안 되는 것을 눌렀을 때·미션 입력 틀림 2안
+		PartPlace = { At = 0.97, Len = 0.32 }, -- 조립 칸에 내 부품을 꽂을 때 2안
+		Thanks = { At = 1.54, Len = 0.49 }, -- 감사 버튼·감사를 받았을 때 2안
+		Thunder = { At = 2.28, Len = 2.4 }, -- 폭풍 구름층 번개 2안
+		CrisisAlarm = { At = 4.93, Len = 0.47 }, -- 충격파가 가까울 때 0.8초마다 2안
+		LaunchAlert = { At = 5.65, Len = 0.55 }, -- 선장 발사 임박 (세 번 연달아) 2안
+		Wind = { At = 6.45, Len = 4.6, Loop = true }, -- 대기권 안 비행 바람 (반복) 2안
+		CoinBurst = { At = 11.3, Len = 1.1 }, -- 코인 큰 무더기가 들어올 때 (부스터 보너스·층 돌파 보너스 등) 2안
+		Purchase = { At = 12.65, Len = 0.97 }, -- Robux 로 티켓을 샀을 때 2안
+		SpinLoop = { At = 13.87, Len = 1.67, Loop = true }, -- 릴이 도는 동안 (반복) 3안
+		ReelStop = { At = 15.79, Len = 0.35 }, -- 릴이 실루엣에서 멈출 때 2안
+		Tick = { At = 16.39, Len = 0.08 }, -- 1/n 숫자가 타탁타탁 오를 때 (빠르게 여러 번, 점점 높게) 2안
+		Lucky = { At = 16.72, Len = 0.75 }, -- LUCKY! 자릿수가 뛸 때 (희귀 1·영웅 2·전설 3번, 갈수록 높게) 2안
+		RevealCommon = { At = 17.72, Len = 0.39 }, -- 일반 부품 공개 2안
+		RevealRare = { At = 18.36, Len = 0.71 }, -- 희귀 부품 공개 2안
+		RevealEpic = { At = 19.32, Len = 1.14 }, -- 영웅 부품 공개 2안
+		RevealLegend = { At = 20.71, Len = 1.88 }, -- 전설 부품 공개 2안
+		LayerBreak = { At = 22.84, Len = 1.48 }, -- 대기권 층 돌파! (마지막 대기권 돌파는 더 크게·낮게) 2안
+		AuraUp = { At = 24.57, Len = 1 }, -- 콤보 기운 단계가 오를 때·피버가 켜질 때 2안
+		ShockRise = { At = 25.82, Len = 2.3 }, -- 충격파가 로켓 아래에 닿아 차오를 때 2안
+		PartRip = { At = 28.37, Len = 0.7 }, -- 부품이 하나씩 뜯겨 떨어질 때 (높이를 바꿔 여러 번) 2안
+		PodiumRise = { At = 29.32, Len = 0.75 }, -- 받은 사람이 단 위로 솟을 때 2안
+		Fanfare = { At = 30.32, Len = 1.13 }, -- 영웅 상·비행 중 서버 신기록을 넘을 때 2안
+		TitleSiren = { At = 31.7, Len = 4.6, Loop = true }, -- 시작 화면 뒤에 작게 깔리는 비상 사이렌 (반복) 1안
+		Footstep = { At = 36.55, Len = 0.22 }, -- 걸을 때 한 걸음마다 (높이를 조금씩 바꿈) 2안
+		Jump = { At = 37.02, Len = 0.4 }, -- 점프 2안
+		Land = { At = 37.67, Len = 0.24 }, -- 착지 3안
+	},
 }
 
 -- 엔진음: 비행 내내 반복해서 깔리는 소리 세 겹. 계산은 EngineMix.luau, 소리 내기는 클라이언트 Sfx.luau.
@@ -805,9 +869,10 @@ Config.EngineSound = {
 	-- 소리 길이의 Offset 비율만큼 어긋난 자리부터 틀어서 굉음과 다른 겹으로 들림
 	Roar = { Id = "rbxassetid://72652689019739", Volume = 0.6 },
 	Hum = { Id = "rbxassetid://72652689019739", Volume = 0.4, Pitch = 0.75, Offset = 0.5 },
-	-- 기본 내장 낙하 바람 소리 (설치본에 있음)
-	Wind = { Id = "rbxasset://sounds/action_falling.ogg", Volume = 0.35 },
+	-- 바람: 효과음 묶음의 Wind 구간 (로켓을 스치는 거센 바람, 반복. 예전 기본 내장 낙하 바람 소리 대신)
+	Wind = { Clip = "Wind", Volume = 0.35 },
 	-- 엔진 소리 에셋을 못 불러오면 대신 쓰는 기본 내장 소리. FallbackPitch 배로 낮춰 굉음처럼 들리게 함
+	-- (에셋을 하나도 못 받을 때만 나는 비상용이라 평소에는 들리지 않음)
 	Fallback = "rbxasset://sounds/action_falling.ogg",
 	FallbackPitch = 0.45,
 	-- 비행 구간(FlightSim.phaseAt)별 추력 (0~1). 굉음 크기 비율이 됨

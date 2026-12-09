@@ -791,6 +791,7 @@ local function launch(id: string?, amount: number, bonus: number?)
 		if power >= (if boost then 0.55 else 0.8) then
 			sparks(burst, sx, sy, flyLayer, "Head")
 			playSound(FX.SoundAccentSpeed, FX.SoundVolume + 0.4 * power, true)
+			State.emit("Sound", "CoinBurst", { volume = 0.6 + 0.4 * power }) -- 코인 무더기가 쏟아지는 소리 (Nick 12-10)
 		end
 	end
 	-- 크기·튀어오르는 높이와 폭·떠 있는 시간·떠나는 간격: 큰 무더기일수록 높고 넓게 (부스터 코인은 거리 코인보다 크게)
@@ -916,6 +917,7 @@ local function arrive(sprite: Sprite)
 		if not burst.viaHead and burst.power >= (if boost then 0.55 else 0.8) then
 			sparks(burst, x, y, layer, "Pill")
 			playSound(FX.SoundAccentSpeed, FX.SoundVolume + 0.4 * burst.power, true)
+			State.emit("Sound", "CoinBurst", { volume = 0.6 + 0.4 * burst.power })
 		end
 		if boost and burst.power >= 0.8 then
 			gleam(burst.power)

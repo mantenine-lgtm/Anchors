@@ -288,7 +288,7 @@ function ShopUi.init()
 	-- 서버가 결제를 확인하고 티켓을 넣었음: 알리고, 하던 일로 돌아가게 창을 닫음
 	Net.event("ShopBought").OnClientEvent:Connect(function(_id: any, tickets: any)
 		promptUntil = 0
-		State.emit("Sound", "Combo")
+		State.emit("Sound", "Purchase") -- 구매 성공 (효과음 묶음, Nick 12-10)
 		if type(tickets) == "number" then
 			State.emit("Toast", Lang.f("티켓 %d장을 받았습니다", tickets))
 		end
