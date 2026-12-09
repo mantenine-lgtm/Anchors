@@ -724,6 +724,11 @@ Config.World = {
 	MyPartsBoardHeight = 9,
 	MyPartsBoardY = 130.5,
 	SpotRadius = 26, -- 탑승 자리(승무원이 처음 서는 곳)를 퍼뜨리는 반지름
+	-- 선장 단상 (Nick 12-10 "선장으로 뽑히면 약간 높은 단상같은 조종석 패널에서 아래 움직이는 사람들을 보게끔", CaptainDais.luau):
+	-- 선실 가운데의 둥근 단상. 선장(탑승 자리 1번)은 그 위 가운데에 서서 앞(+Z 외창) 조종 패널 너머로 선실을 내려다봄
+	DaisRadius = 6.5, -- 단상 반지름
+	DaisHeight = 4, -- 단상 윗면이 선실 바닥보다 높은 만큼 (사람 키 약 5)
+	DaisClear = 11, -- 다른 승무원의 탑승 자리는 선실 가운데에서 이보다 바깥 (단상과 뒤쪽(-Z) 계단을 비킴)
 	SpotHeight = 3.5, -- 탑승 자리 바닥에서 캐릭터 중심까지 (조금 떠서 내려앉음)
 	CabinMaxZoom = 30, -- 선실 안에서 카메라가 내 캐릭터에서 멀어질 수 있는 최대 거리
 	SpawnDistance = 95, -- 발사장 +Z 쪽 탑승 안내선(LaunchPad 의 BoardingLane)이 비켜 가는 자리 (12-09 전에는 여기가 리스폰 지점)

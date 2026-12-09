@@ -1,6 +1,9 @@
 -- 판 동안 캐릭터를 선실에 둡니다.
 --  · 승무원: 판이 시작하면 선실 바닥의 탑승 자리로 옮기고, 그 뒤로는 선실 안을 자유롭게 걸어다닙니다(의자 없음).
 --    선실 밖으로 나가면(엔진이 새 캐릭터를 뒤늦게 리스폰 지점으로 옮긴 경우 등) 탑승 자리로 되돌립니다.
+--  · 선장 (Nick 12-10): 탑승 자리 1번 = 선실 가운데 선장 단상 위 (CaptainDais.luau). 발사 전(조립·카운트다운)에는 단상 위에
+--    머물고(뛰어내리면 단상 가운데로), 발사 뒤에는 자유롭게 내려가 돌아다니거나 그대로 있음 (계단 문은 각 화면 DaisFx 가 엶).
+--    선장이 아닌 사람이 단상에 뛰어 올라오면 자기 탑승 자리로 되돌림. 해치로 걸어 들어온 선장도 판이 시작하면 단상으로.
 --  · 관전자(유령): 천장 가까이 정해진 자리에 고정(Anchored)하고 반투명하게. 둘러보기만 합니다.
 --  · 둥둥 (Nick 11-29): 충격파에 잡히면(Seating.drift) 탄 사람 모두를 그 자리에 고정하고, 로켓이 터지는 시각(DriftAt)·
 --    떠나는 자리(DriftFrom)·번호(DriftOrder)를 캐릭터 속성으로 알립니다. 우주로 떠가는 길과 앉은 자세는 각자 화면
@@ -13,6 +16,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Cabin = require(Shared:WaitForChild("Cabin"))
 local Config = require(Shared:WaitForChild("Config"))
+local Net = require(Shared:WaitForChild("Net"))
+local CaptainDais = require(script.Parent.CaptainDais)
 local World = require(script.Parent.World)
 
 local Seating = {}
@@ -22,6 +27,8 @@ local GUARD_INTERVAL = 0.5 -- 승무원이 선실 안에 있는지, 관전자가
 local CABIN_MARGIN = 2 -- 캐릭터 중심이 선실 벽·바닥에서 이보다 더 벗어나면 선실 밖으로 봄
 local GHOST_REFRESH = 6 -- 유령의 투명 처리를 되풀이하는 횟수 (늦게 붙는 장신구 대비, 약 3초 동안)
 local LOAD_STUCK = 60 -- 캐릭터가 생긴 뒤 이만큼(초) 지나도 Workspace 에 나타나지 않으면 불러오기가 멈춘 것으로 봄
+local DAIS_HOLD = { Build = true, Countdown = true } -- 이 단계(발사 전)에는 선장이 단상 위에 머묾
+local DAIS_MARGIN = 0.5 -- 선장 중심이 단상 가장자리에서 이보다 더 나가면 단상 밖으로 봄
 
 -- 플레이어마다 지금 잡아 둔 캐릭터와 자리 ("Crew:8", "Ghost:1"). 같은 캐릭터를 같은 자리에 두 번 꾸미지 않으려고
 -- 기억합니다. 자리를 지키는 반복(guard)은 이 기록(표) 자체를 들고 있다가, 기록이 바뀌거나 지워지면 멈춥니다.
@@ -34,6 +41,13 @@ local addedAt: { [Player]: { character: Model, at: number } } = {}
 
 -- 둥둥 중인 판: 로켓이 터지는 서버 시각 (nil = 둥둥 아님). 판이 끝나면(releaseAll) 지움
 local driftAt: number? = nil
+
+-- 지금 판 단계 (RoundState 의 Phase)
+local function roundPhase(): string
+	local state = ReplicatedStorage:FindFirstChild(Net.StateName)
+	local phase = state and state:GetAttribute("Phase")
+	return if typeof(phase) == "string" then phase else ""
+end
 
 local function isPlaced(player: Player, character: Model, key: string): boolean
 	local entry = placed[player]
@@ -66,13 +80,13 @@ local function hold(character: Model, cframe: CFrame): Humanoid?
 end
 
 -- 캐릭터를 cframe 으로 옮기고 자유롭게 움직이게 함 (승무원).
--- stayInside 면 이미 선실 안에 걸어 들어와 있는 캐릭터는 옮기지 않음 (탑승 해치로 들어온 사람, Hatch.luau)
+-- stayInside 면 이미 선실 안에 걸어 들어와 있는 캐릭터는 옮기지 않음 (탑승 해치로 들어온 사람, Hatch.luau). 단상 위는 빼고 (선장 자리)
 local function free(character: Model, cframe: CFrame, stayInside: boolean?): Humanoid?
 	local rootPart, humanoid = getParts(character)
 	if not rootPart or not humanoid then
 		return nil
 	end
-	local walkedIn = stayInside == true and not rootPart.Anchored and Cabin.contains(rootPart.Position, 0)
+	local walkedIn = stayInside == true and not rootPart.Anchored and Cabin.contains(rootPart.Position, 0) and not Cabin.onDais(rootPart.Position, DAIS_MARGIN)
 	humanoid.PlatformStand = false
 	humanoid.AutoRotate = true
 	rootPart.Anchored = false
@@ -135,6 +149,7 @@ end
 -- 엔진이 새 캐릭터를 리스폰 지점으로 옮기는 때는 문서에 순서만 있고 시간은 없어서, 자리를 잡은 뒤에
 -- 뒤늦게 발사장으로 옮겨질 수 있습니다. 그때나 다른 이유로
 --  · 승무원이 선실 밖에 있으면 탑승 자리로 되돌립니다 (선실 안에서 걸어다니는 것은 그대로 둠)
+--  · 선장이 발사 전에 단상 밖에 있으면 단상 가운데(선장의 탑승 자리)로, 선장이 아닌 사람이 단상 위에 있으면 자기 탑승 자리로 되돌립니다
 --  · 관전자가 제자리를 벗어나면 다시 고정합니다
 -- 자리 기록은 같은 표인지로 알아봅니다: 판이 끝나 기록이 지워진 뒤 같은 캐릭터가 같은 자리 이름으로 다시
 -- 잡혀도(새 판의 탑승 자리 위치는 승무원 수에 따라 다를 수 있음) 지난 판의 반복은 멈춥니다.
@@ -156,6 +171,14 @@ local function guard(player: Player, entry: Placement, cframe: CFrame, ghost: bo
 						hold(character, cframe)
 					end
 				elseif rootPart.Anchored or not Cabin.contains(rootPart.Position, CABIN_MARGIN) then
+					free(character, cframe)
+				elseif player:GetAttribute("Captain") == true then
+					-- 선장: 발사 전에는 단상 위에 머묾 (발사 뒤에는 내려가 돌아다녀도 되고 그대로 있어도 됨)
+					if DAIS_HOLD[roundPhase()] and not Cabin.onDais(rootPart.Position, DAIS_MARGIN) then
+						free(character, cframe)
+					end
+				elseif Cabin.onDais(rootPart.Position, 0) and not Cabin.onDais(cframe.Position, 0) then
+					-- 선장이 아닌 사람이 단상에 뛰어 올라옴: 자기 탑승 자리로 (단상은 선장 자리)
 					free(character, cframe)
 				end
 			end
@@ -228,11 +251,13 @@ function Seating.apply(player: Player)
 			end
 			return
 		end
-		local humanoid = free(character, target, true) -- 해치로 걸어 들어와 선실 안에 있으면 그 자리 그대로
+		-- 해치로 걸어 들어와 선실 안에 있으면 그 자리 그대로. 선장은 늘 단상 위 가운데로
+		local isCaptain = player:GetAttribute("Captain") == true
+		local humanoid = free(character, target, not isCaptain)
 		if humanoid then
 			local entry: Placement = { character = character, key = key }
 			placed[player] = entry
-			if player:GetAttribute("Captain") == true then
+			if isCaptain then
 				addCrown(character)
 			end
 			guard(player, entry, target, false)
@@ -259,11 +284,14 @@ function Seating.apply(player: Player)
 	end
 end
 
--- 승무원으로 태움: spotIndex 번 탑승 자리로 옮김
+-- 승무원으로 태움: spotIndex 번 탑승 자리로 옮김 (선장은 1번 = 단상 위. 선장이 타면 단상이 금빛으로 빛남)
 function Seating.board(player: Player, spotIndex: number, isCaptain: boolean)
 	player:SetAttribute("Role", "Crew")
 	player:SetAttribute("Seat", spotIndex)
 	player:SetAttribute("Captain", isCaptain)
+	if isCaptain then
+		CaptainDais.setLit(true)
+	end
 	task.spawn(Seating.apply, player)
 end
 
@@ -288,10 +316,11 @@ function Seating.drift(at: number)
 	end
 end
 
--- 판이 끝나면 모두 발사장으로 돌려보냄 (캐릭터를 새로 만들어 고정·투명 상태를 한 번에 지움)
+-- 판이 끝나면 모두 발사장으로 돌려보냄 (캐릭터를 새로 만들어 고정·투명 상태를 한 번에 지움). 선장 단상은 어둡게
 function Seating.releaseAll()
 	driftAt = nil
 	table.clear(placed)
+	CaptainDais.setLit(false)
 	for player in pairs(addedAt) do
 		if player.Parent ~= Players then
 			addedAt[player] = nil

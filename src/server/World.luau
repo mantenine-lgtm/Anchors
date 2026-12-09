@@ -1,4 +1,4 @@
--- 회색 상자 월드를 코드로 만듭니다: 발사 광장, 로켓, 선실(외창 2개·전광판 2개).
+-- 회색 상자 월드를 코드로 만듭니다: 발사 광장, 로켓, 선실(외창 2개·전광판 2개·가운데 선장 단상).
 -- 맵을 Studio 에서 따로 만들지 않아도 Play 만 누르면 생깁니다.
 -- 선실은 승무원이 걸어다니는 둥근 방입니다. 4면 배치와 탑승 자리 계산은 shared/Cabin.luau.
 -- 리스폰 지점은 탑승 팔(브릿지) 아래 광장이고 (Config.World.LobbySpawn), 탑승 팔 끝 선체에 탑승 해치가 있습니다
@@ -19,6 +19,8 @@ local H = Config.Hatch
 -- 로켓 겉면과 발사장 시설의 모양 (GPT 가 만든 모델 코드)
 local LaunchPad = require(script.Parent.LaunchPad)
 local RocketShell = require(script.Parent.RocketShell)
+-- 선실 가운데 선장 단상 (Nick 12-10)
+local CaptainDais = require(script.Parent.CaptainDais)
 
 local World = {}
 
@@ -296,6 +298,9 @@ local function buildRocket(parent: Instance): Model
 		alarm.CastShadow = false
 	end
 
+	-- 선장 단상: 선실 한가운데, 앞(+Z)에 조종 패널·뒤(-Z)에 계단 (CaptainDais.luau). 선장은 탑승 자리 1번 = 단상 위 가운데
+	CaptainDais.build(model)
+
 	-- 관전자(유령)가 떠 있는 자리 기준점
 	local ghostSpot = block(model, "GhostSpot", Vector3.new(1, 1, 1), CFrame.new(0, W.CabinCeilY - 9, 0), DARK, Enum.Material.SmoothPlastic)
 	ghostSpot.Transparency = 1
@@ -334,7 +339,7 @@ function World.rocket(): Model
 end
 
 -- 탑승 자리: 승무원 count 명이 판을 시작할 때 서는 선실 바닥의 자리 (의자는 없고 그 뒤로는 자유롭게 걸어다님).
--- 자리 번호 목록을 돌려줌: 1번(방 가운데, 선장)부터 바깥쪽으로. 사람이 이 순서대로 먼저 받으므로 봇은 바깥쪽에 섭니다.
+-- 자리 번호 목록을 돌려줌: 1번(방 가운데 단상 위, 선장)부터 바깥쪽으로. 사람이 이 순서대로 먼저 받으므로 봇은 바깥쪽에 섭니다.
 function World.buildSpots(count: number): { number }
 	World.clearSpots()
 	spotCount = count
