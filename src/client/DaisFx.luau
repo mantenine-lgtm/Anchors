@@ -172,6 +172,11 @@ end
 
 function DaisFx.update(dt: number)
 	if dais == nil or dais.Parent == nil then
+		if State.wrecked then
+			-- 로켓이 터져 숨겨진 동안(정산 중에 들어온 사람)은 만들지 않음: 새 가로대·이름판이 빈자리에 떠 보이므로.
+			-- 다음 판에 Ending 이 로켓을 되돌리면 만듦
+			return
+		end
 		local found = findDais()
 		if not found then
 			return
