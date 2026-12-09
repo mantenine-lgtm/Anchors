@@ -642,7 +642,8 @@ local function onFlightEnd(info: any)
 		flash(C.Orange, 0.9, 1.4)
 	end
 	endLabel.Visible = true
-	endUntil = os.clock() + 2.2
+	-- 엔딩(탄 사람): 충격파가 로켓을 집어삼키는 동안 띄우고 로켓이 터지는 순간 지움 (불덩이 기둥이 화면 위쪽까지 올라옴)
+	endUntil = os.clock() + (if not info.escaped and State.aboard() then Config.Ending.BlastAt else 2.2)
 end
 
 -- ------------------------------------------------------------ 매 프레임

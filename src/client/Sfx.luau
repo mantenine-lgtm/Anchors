@@ -103,6 +103,7 @@ function Sfx.init()
 		sound.Name = name
 		sound.SoundId = info.Id
 		sound.Volume = info.Volume
+		sound.PlaybackSpeed = info.Pitch or 1 -- 같은 소리를 높게(빠르게) 틀어 다른 소리로 씀 (Crack)
 		sound.Parent = folder
 		sounds[name] = sound
 	end
@@ -149,6 +150,10 @@ function Sfx.init()
 	end)
 	State.on("EndingBlast", function()
 		Sfx.play("Caught")
+	end)
+	-- 엔딩에서 충격파가 로켓을 집어삼키며 큰 부품이 뜯겨 나가는 순간 (Breakup.luau)
+	State.on("EndingCrack", function()
+		Sfx.play("Crack")
 	end)
 	State.on("Phase", function(phase: string)
 		if phase == "Join" or phase == "Build" or phase == "Countdown" then

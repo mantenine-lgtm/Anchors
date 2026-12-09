@@ -21,7 +21,9 @@ local Cabin = require(Shared:WaitForChild("Cabin"))
 local Config = require(Shared:WaitForChild("Config"))
 local Lang = require(Shared:WaitForChild("Lang"))
 
+local Breakup = require(script.Parent:WaitForChild("Breakup"))
 local Drift = require(script.Parent:WaitForChild("Drift"))
+local Ending = require(script.Parent:WaitForChild("Ending"))
 local State = require(script.Parent:WaitForChild("State"))
 local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
@@ -189,16 +191,29 @@ local function exteriorCFrame(): CFrame
 	return CFrame.lookAt(Vector3.new(at[1], at[2], at[3]), Vector3.new(0, at[4], 0))
 end
 
--- 엔딩 카메라: 바깥 시점과 같은 쪽에서 조금 더 멀리, 로켓 전체와 그 아래 충격파 면이 함께 보이게 (Config.Ending.Camera).
--- 잡힌 순간부터 엔딩이 끝날 때까지 천천히 물러나고(PullBack), 정산 동안은 가장 물러난 자리에 머묾. 돌려줌: 카메라 자리, 바라보는 곳
+-- 엔딩 카메라: 바깥 시점과 같은 쪽에서 로켓과 그 아래 충격파 면이 함께 보이게 (Config.Ending.Camera).
+-- 충격파가 로켓을 아래부터 집어삼키는 동안(터지기 전) 조금씩 다가가고(PushIn), 면이 다가오면 면보다 Above 위를 지키며 올라감.
+-- 바라보는 높이는 차오른 높이의 LookRise 만큼만 올라가서 면이 화면에서 차오르는 게 보임. 터진 뒤에는 그 높이에서
+-- 정산까지 천천히 물러나며(PullBack) 정산 동안은 가장 물러난 자리에 머묾. 돌려줌: 카메라 자리, 바라보는 곳
+local LIFT_KNEE = 14 -- 카메라가 올라가기 시작할 때 부드럽게 이어 붙이는 폭 (스터드)
+
 local function endingEyeLook(): (Vector3, Vector3)
 	local E = Config.Ending
 	local at = E.Camera
-	local look = Vector3.new(0, at[4], 0)
-	local elapsed = math.max(0, State.now() - State.caughtAt())
-	local u = math.clamp(elapsed / math.max(E.Seconds, 0.1), 0, 1)
-	local back = 1 + E.PullBack * (1 - (1 - u) * (1 - u))
-	return look + (Vector3.new(at[1], at[2], at[3]) - look) * back, look
+	local elapsed = Ending.elapsed() or math.max(0, State.now() - State.caughtAt())
+	local rise = Breakup.rise(elapsed)
+	local over = E.WaveY + rise + E.Above - at[2]
+	local lift = if over >= LIFT_KNEE then over elseif over <= -LIFT_KNEE then 0 else (over + LIFT_KNEE) ^ 2 / (4 * LIFT_KNEE)
+	local look = Vector3.new(0, at[4] + rise * E.LookRise, 0)
+	local eye = Vector3.new(at[1], at[2] + lift, at[3])
+	local scale
+	if elapsed < E.BlastAt then
+		scale = 1 - E.PushIn * rise / math.max(E.SwallowY - E.WaveY, 1)
+	else
+		local u = math.clamp((elapsed - E.BlastAt) / math.max(E.Seconds - E.BlastAt, 0.1), 0, 1)
+		scale = (1 - E.PushIn) * (1 + E.PullBack * (1 - (1 - u) * (1 - u)))
+	end
+	return look + (eye - look) * scale, look
 end
 
 -- 판이 화면에 보이는지 (자기와 위의 판이 모두 보이고 ScreenGui 가 켜져 있음)
@@ -487,6 +502,12 @@ function CameraRig.init()
 	State.on("EndingBlast", function()
 		CameraRig.addShake(ENDING_SHAKE)
 	end)
+	-- 충격파가 로켓을 집어삼키며 큰 부품이 뜯겨 나가는 순간 (Breakup.luau)
+	State.on("EndingCrack", function(strength: any)
+		if type(strength) == "number" then
+			CameraRig.addShake(strength)
+		end
+	end)
 end
 
 -- 흔들림: 발사·미션 성공·위기 때 크게, 비행 중에는 엔진 떨림만 약하게, 대기권에서는 마찰 열만큼.
@@ -497,6 +518,8 @@ local function shakeAmount(dt: number, clock: number): (CFrame, Vector3)
 	if State.flying() then
 		rumble = if State.flag("Crisis") then 0.3 else 0.1
 	end
+	-- 엔딩에서 충격파가 로켓을 집어삼키는 동안 갈수록 크게 떨림 (터지는 순간의 큰 흔들림 전까지)
+	rumble = math.max(rumble, Ending.rumble())
 	local strength = shake * shake + rumble * rumble
 	local turn = CFrame.new()
 	local offset = Vector3.zero

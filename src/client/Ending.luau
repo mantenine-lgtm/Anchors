@@ -1,16 +1,18 @@
--- 엔딩 (Nick 11-28): 충격파에 잡히면(탈출이 아니면) 로켓에 탄 모두가 바깥에서 로켓이 터지는 장면을 봅니다.
+-- 엔딩 (Nick 11-28, 12-10 집어삼킴): 충격파에 잡히면(탈출이 아니면) 로켓에 탄 모두가 바깥에서 로켓의 최후를 봅니다.
 -- 서버는 잡힌 시각(RoundState 속성 CaughtAt)을 알리고 비행 페이즈를 Config.Ending.Seconds 만큼 더 둔 뒤 정산으로 넘어갑니다.
 --  · 카메라: CameraRig 가 엔딩·정산 동안 바깥 엔딩 카메라로 강제로 옮김 (시점 버튼 숨김)
---  · 충격파 면: Backdrop 이 로켓 꼬리 바로 아래(Config.Ending.WaveY)에 둠. 면이 꼬리에 닿으면 터짐 (전광판 추격 화면과 같음)
---  · 0 ~ BlastAt 초: 엔진음이 끊긴 채 조용하고, 꼬리부터 불이 붙음
---  · BlastAt 초: 번쩍임·흔들림·폭발음(EndingBlast 알림을 Hud·CameraRig·Sfx 가 받음) + 로켓을 내 화면에서 숨기고,
---    아래에서 위로 번지는 불덩이 기둥, 가운데 섬광, 파편(달아올랐다 식으며 충격파 면으로 떨어짐), 불티, 연기, 충격파 면 위로 퍼지는 고리
+--  · 충격파 면: Backdrop 이 그림. 높이는 Ending.waveY() (잡힌 순간 로켓 꼬리 바로 아래 = Config.Ending.WaveY)
+--  · 0 ~ BlastAt 초 (집어삼킴, Breakup.luau): 엔진음이 끊긴 채 충격파 면이 아래부터 차오르며 로켓을 집어삼킴.
+--    엔진 노즐 → 뒤쪽 핀 → 선체 판이 하나씩 뜯겨 면으로 떨어지고, 카메라는 조금씩 다가가며 차츰 크게 떨림
+--  · BlastAt 초 (면이 선실 바로 아래에 닿음): 번쩍임·흔들림·폭발음(EndingBlast 알림을 Hud·CameraRig·Sfx 가 받음) + 로켓을 내 화면에서 숨기고,
+--    남은 로켓 높이를 덮는 불덩이 기둥, 가운데 섬광, 파편(달아올랐다 식으며 충격파 면으로 떨어짐), 불티, 연기, 충격파 면 위로 퍼지는 고리.
+--    터진 바람에 충격파 면은 다시 꼬리 아래로 가라앉음
 --  · 탄 사람(승무원·관전자)과 봇은 숨기지 않음: 터지는 순간부터 우주로 둥둥 떠서 퍼져 나감 (Drift.luau, Nick 11-29)
 --  · 정산 동안: 연기가 걷히고 로켓 자리는 비어 있음. 엔딩이 끝나면(다음 판·내림) 숨긴 것을 모두 되돌림
 -- 파편이 튀는 모양은 잡힌 시각으로 정해서 모든 사람에게 같게 보입니다.
 -- 전부 내 화면에서만 만들고 숨기는 것이라 서버·다른 사람에게 영향이 없습니다.
--- 폰 사양(프로젝트 규칙): 파트 37개를 미리 만들어 두고 판마다 다시 씀(파티클·빛 없음). 연출이 끝나면(약 5초) 매 프레임 일을 하지 않고,
--- 숨긴 것은 1초마다 한 번 다시 확인만 합니다.
+-- 폰 사양(프로젝트 규칙): 터지는 연출 파트 37개를 미리 만들어 두고 판마다 다시 씀(파티클·빛 없음). 연출이 끝나면(터진 뒤 약 5초)
+-- 매 프레임 일을 하지 않고, 숨긴 것은 1초마다 한 번 다시 확인만 합니다. 집어삼킴 파트는 Breakup.luau 에 따로.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
+local Breakup = require(script.Parent:WaitForChild("Breakup"))
 local State = require(script.Parent:WaitForChild("State"))
 
 local Ending = {}
@@ -27,10 +30,11 @@ local W = Config.World
 local R = W.HullRadius
 local player = Players.LocalPlayer
 
-local AXIS_LOW = W.RocketBaseY + 14 -- 불덩이 기둥 아래 끝 (엔진 바로 위)
+local WAVE_HALF = 3 -- 충격파 면(두께 6 원판)의 윗면은 가운데보다 이만큼 위
+local AXIS_LOW = E.SwallowY + WAVE_HALF + 12 -- 불덩이 기둥 아래 끝 (터질 때 차오른 충격파 면 바로 위: 그 아래는 이미 집어삼켜짐)
 local AXIS_HIGH = W.RocketTopY + 40 -- 위 끝 (코 가운데쯤)
 local CENTER_Y = (W.CabinFloorY + W.CabinCeilY) / 2 -- 가운데 섬광 (선실)
-local TAIL_FIRES = 2 -- 잡히자마자 꼬리에서 붙는 불
+local TAIL_FIRES = 0 -- 잡히자마자 꼬리에서 붙는 불 (집어삼킴 뒤로는 없음: 꼬리는 충격파 면 띠가 태움, Breakup)
 local FIRE_COUNT = 7 -- 불덩이 (앞의 TAIL_FIRES 개는 꼬리 불, 나머지는 터질 때)
 local SMOKE_COUNT = 6
 local DEBRIS_COUNT = 14
@@ -38,6 +42,7 @@ local EMBER_COUNT = 8
 local GRAVITY = 62 -- 파편이 떨어지는 가속(스터드/초²)
 local EMBER_GRAVITY = 40
 local LATE = 1.5 -- 터질 시각보다 이만큼 넘게 늦게 처음 보면(정산 중에 들어옴 등) 터지는 장면 없이 빈자리만
+local SINK = 1 -- 파편·불티 가운데가 충격파 면 가운데보다 이만큼 아래로 가면 잠긴 것으로 숨김 (면 윗면보다 4 아래)
 local RESCAN = 1 -- 숨긴 것을 다시 확인하는 간격(초)
 local BOTS = "Bots" -- 로켓 모델 안의 봇 폴더 (봇은 숨기지 않고 Drift 가 우주로 띄워 보냄)
 local END_AFTER = E.BlastAt + 4.8 -- 잡힌 뒤 이 시각이 지나면 연출 파트를 모두 숨기고 멈춤 (가장 늦은 파편까지)
@@ -244,7 +249,7 @@ local function plan(caughtAt: number)
 	for _, piece in ipairs(embers) do
 		local dir = randomUnit(rng)
 		dir = Vector3.new(dir.X, math.abs(dir.Y) * 0.8 + 0.1, dir.Z).Unit
-		piece.origin = Vector3.new(0, CENTER_Y + (rng:NextNumber() - 0.5) * 80, 0)
+		piece.origin = Vector3.new(0, math.max(CENTER_Y + (rng:NextNumber() - 0.5) * 80, AXIS_LOW - 6), 0) -- 차오른 면 위에서
 		piece.velocity = dir * (120 + rng:NextNumber() * 80)
 		piece.gravity = EMBER_GRAVITY
 		piece.axis = randomUnit(rng)
@@ -256,10 +261,10 @@ local function plan(caughtAt: number)
 		piece.part.Size = Vector3.new(size, size, size)
 	end
 
-	-- 충격파 면 위로 퍼지는 고리
+	-- 충격파 면 위로 퍼지는 고리 (면이 가라앉으면 같이 내려감: 높이는 그릴 때 면을 따름)
 	ring.start = E.BlastAt + 0.03
 	ring.life = 1.2
-	ring.origin = Vector3.new(0, E.WaveY + 0.8, 0)
+	ring.origin = Vector3.new(0, E.SwallowY + WAVE_HALF + 0.4, 0)
 end
 
 -- ------------------------------------------------------------ 그리기 (모두 잡힌 뒤 흐른 시간 t 로 계산: 프레임이 끊겨도 같은 자리)
@@ -305,10 +310,10 @@ local function stepSmoke(piece: Piece, tau: number)
 	showBall(piece, piece.origin + piece.velocity * tau, piece.size * (0.3 + 0.7 * k), 0.3 + 0.7 * age ^ 1.6, SMOKE_DARK:Lerp(SMOKE_LIGHT, age))
 end
 
--- 파편·불티: 던진 물체처럼 날아가며 돎. 충격파 면 아래로 잠기거나 카메라 가까이 오면 사라짐
-local function stepThrown(piece: Piece, tau: number, color: Color3, transparency: number, eye: Vector3?): boolean
+-- 파편·불티: 던진 물체처럼 날아가며 돎. 충격파 면(floor 아래)으로 잠기거나 카메라 가까이 오면 사라짐
+local function stepThrown(piece: Piece, tau: number, color: Color3, transparency: number, eye: Vector3?, floor: number): boolean
 	local position = piece.origin + piece.velocity * tau - Vector3.new(0, 0.5 * piece.gravity * tau * tau, 0)
-	if position.Y < E.WaveY - 4 or (eye and (position - eye).Magnitude < CAMERA_NEAR) then
+	if position.Y < floor or (eye and (position - eye).Magnitude < CAMERA_NEAR) then
 		return false
 	end
 	local part = piece.part
@@ -322,6 +327,8 @@ end
 local function step(t: number)
 	local camera = Workspace.CurrentCamera
 	local eye = if camera then camera.CFrame.Position else nil
+	local waveY = Breakup.waveY(t)
+	local floor = waveY - SINK
 	for _, piece in ipairs(all) do
 		local tau = t - piece.start
 		if tau < 0 or tau >= piece.life then
@@ -338,7 +345,7 @@ local function step(t: number)
 			local part = piece.part
 			piece.shown = true
 			part.Size = Vector3.new(0.6, diameter, diameter)
-			part.CFrame = CFrame.new(piece.origin) * CFrame.Angles(0, 0, math.pi / 2)
+			part.CFrame = CFrame.new(piece.origin.X, waveY + WAVE_HALF + 0.4, piece.origin.Z) * CFrame.Angles(0, 0, math.pi / 2)
 			part.Transparency = 0.15 + 0.85 * age
 			part.Color = RING
 		elseif kind == "fire" then
@@ -348,13 +355,13 @@ local function step(t: number)
 		elseif kind == "debris" then
 			local heat = math.clamp((tau - 0.15) / 0.9, 0, 1)
 			local fade = math.clamp((tau - (piece.life - 0.4)) / 0.4, 0, 1)
-			if not stepThrown(piece, tau, HOT_METAL:Lerp(piece.color, heat), fade, eye) then
+			if not stepThrown(piece, tau, HOT_METAL:Lerp(piece.color, heat), fade, eye, floor) then
 				hidePiece(piece)
 			end
 		else
 			local age = tau / piece.life
 			local fade = math.clamp((age - 0.55) / 0.45, 0, 1)
-			if not stepThrown(piece, tau, EMBER_HOT:Lerp(EMBER_COOL, age), fade, eye) then
+			if not stepThrown(piece, tau, EMBER_HOT:Lerp(EMBER_COOL, age), fade, eye, floor) then
 				hidePiece(piece)
 			end
 		end
@@ -449,6 +456,7 @@ local function finish()
 	blasted = false
 	animating = false
 	hidePieces()
+	Breakup.clear()
 	restore()
 end
 
@@ -460,6 +468,7 @@ local function begin(caughtAt: number, clock: number)
 	local elapsed = math.max(0, State.now() - caughtAt)
 	startClock = clock - elapsed
 	plan(caughtAt)
+	Breakup.plan(caughtAt)
 	if elapsed > E.BlastAt + LATE then
 		-- 정산 중에 들어왔거나 한참 늦게 받음: 터지는 장면 없이 빈자리만 (번쩍임·폭발음 없음)
 		blasted = true
@@ -476,8 +485,29 @@ function Ending.status(): (boolean, boolean)
 	return runningFor ~= 0, blasted
 end
 
+-- 잡힌 뒤 흐른 시간(초). 엔딩 중이 아니면 nil (CameraRig·Backdrop 이 집어삼킴과 같은 시계를 쓰게)
+function Ending.elapsed(): number?
+	if runningFor == 0 then
+		return nil
+	end
+	return os.clock() - startClock
+end
+
+-- 지금 충격파 면 높이 (면 가운데 y). 엔딩 중이 아니면 꼬리 아래(WaveY)
+function Ending.waveY(): number
+	local t = Ending.elapsed()
+	return if t then Breakup.waveY(t) else E.WaveY
+end
+
+-- 집어삼키는 동안 카메라가 떨리는 세기 (0 = 떨림 없음)
+function Ending.rumble(): number
+	local t = Ending.elapsed()
+	return if t and animating then Breakup.rumble(t) else 0
+end
+
 function Ending.init()
 	build()
+	Breakup.init()
 end
 
 function Ending.update(_dt: number)
@@ -507,8 +537,10 @@ function Ending.update(_dt: number)
 		if t >= END_AFTER then
 			animating = false
 			hidePieces()
+			Breakup.clear()
 		else
 			step(t)
+			Breakup.step(t, hideInstance)
 		end
 	end
 end
@@ -526,6 +558,7 @@ Ending._internal = {
 	smokes = smokes,
 	debris = debris,
 	embers = embers,
+	breakup = Breakup._internal,
 	hiddenCount = function(): number
 		local n = 0
 		for _ in pairs(hidden) do
