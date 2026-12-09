@@ -209,6 +209,7 @@ local function buildCard(product: any, index: number, width: number)
 		Size = UDim2.new(1, -28, 0, 64),
 	})
 	Ui.stroke(buy, C.Green, 2, 0)
+	Ui.shine(buy) -- UI 틀 그림이 있으면 몇 초마다 은은한 빛 띠 (주 버튼)
 	buy.Activated:Connect(function()
 		if ShopUi.buy(product.Id) then
 			State.emit("Sound", "Press")

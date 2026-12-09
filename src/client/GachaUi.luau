@@ -1322,6 +1322,8 @@ local function buildPanel()
 		Position = UDim2.fromOffset(16, 108),
 		Size = UDim2.new(1, -32, 0, 66),
 	})
+	Ui.shine(pullOne) -- UI 틀 그림이 있으면 몇 초마다 은은한 빛 띠 (주 버튼)
+	Ui.shine(pullTen)
 	Ui.label(buttons, "TenNote", Lang.f("10회는 %d개 (%d개 덤)", G.TenCount, G.TenCount - 10), 16, {
 		Position = UDim2.fromOffset(16, 180),
 		Size = UDim2.new(1, -32, 0, 24),

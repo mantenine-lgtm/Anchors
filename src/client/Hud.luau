@@ -22,6 +22,7 @@ local BoosterMenu = require(script.Parent:WaitForChild("BoosterMenu"))
 local ResultsUi = require(script.Parent:WaitForChild("ResultsUi"))
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
+local UiSkin = require(script.Parent:WaitForChild("UiSkin"))
 local UiIcons = require(script.Parent:WaitForChild("UiIcons"))
 
 local Hud = {}
@@ -247,6 +248,7 @@ local function buildJoin()
 	})
 	Ui.stroke(joinButton, C.White, 3, 0.4)
 	UiIcons.beside(joinButton, "Rocket", 56) -- 그림이 있으면 글자 왼쪽에 로켓 (UiIcons)
+	Ui.shine(joinButton) -- UI 틀 그림이 있으면 몇 초마다 은은한 빛 띠 (주 버튼)
 	joinButton.Activated:Connect(function()
 		if State.phase() == "Join" then
 			State.emit("Sound", "Press")
@@ -470,8 +472,9 @@ local function buildLaunch()
 		BackgroundTransparency = 0.4,
 	})
 	Ui.corner(gauge, 8)
+	UiSkin.overlay(gauge, "Track") -- UI 틀 그림 (게이지 홈). 그림이 없으면 아무것도 안 함
 	local goodHalf = Config.Captain.GoodWindow / total
-	Ui.frame(gauge, "Good", {
+	local good = Ui.frame(gauge, "Good", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(target, 0),
 		Size = UDim2.fromScale(goodHalf * 2, 1),
@@ -479,13 +482,20 @@ local function buildLaunch()
 		BackgroundTransparency = 0.55,
 	})
 	local perfectHalf = Config.Captain.PerfectWindow / total
-	Ui.frame(gauge, "Perfect", {
+	local perfect = Ui.frame(gauge, "Perfect", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(target, 0),
 		Size = UDim2.fromScale(perfectHalf * 2, 1),
 		BackgroundColor3 = C.Yellow,
 		BackgroundTransparency = 0,
 	})
+	if UiSkin.has() then
+		-- 좋음·완벽 칸도 채움 그림 (위쪽 얇은 빛)
+		for _, zone in ipairs({ good, perfect }) do
+			Ui.corner(zone, 4)
+			UiSkin.overlay(zone, "Fill")
+		end
+	end
 	launchMarker = Ui.frame(gauge, "Marker", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0, 0.5),
@@ -494,6 +504,7 @@ local function buildLaunch()
 		BackgroundTransparency = 0,
 	})
 	Ui.corner(launchMarker, 4)
+	UiSkin.needle(launchMarker) -- UI 틀 그림이 있으면 가는 막대 + 위·아래 끝 촉
 	launchButton = Ui.button(launchPanel, "LaunchButton", Lang.t("발사!"), 44, C.Red, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 1),
@@ -501,6 +512,7 @@ local function buildLaunch()
 	})
 	Ui.stroke(launchButton, C.White, 3, 0.3)
 	UiIcons.beside(launchButton, "Rocket", 64)
+	Ui.shine(launchButton, 2.5)
 end
 
 local function pressLaunch()
