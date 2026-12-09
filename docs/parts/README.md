@@ -27,6 +27,8 @@ Nick 12-09: "뽑기 화면 슬롯형태로 바꾸고 외곽선 하얀 까만 실
   칸 30~34 = 효과 그림 (빛 번짐·별·빛줄기·빛 꼬리·폭발).
 - `make_slot_art.py <parts 폴더> <출력>`: `parts_<종류>.png` 의 금속 층 알파로 실루엣을 만듦 (둥근 붓으로 둘레를 넓혀 하얀 선,
   안쪽 작은 구멍은 메움). 효과 그림도 같이 그림. 이 폴더에서 `python3 make_slot_art.py . slot_art.png`.
+- 12-09 게임 계정(AnchorWorks99)에 올림: `rbxassetid://129550077397581` (Nick 결정 카드 "올리기"). 다시 만들면 새로 올리고
+  `Catalog.SlotArt` 를 바꿈.
 - 게임(`src/client/GachaSlot.luau`)은 `Catalog.SlotArt` 가 비어 있으면 종류 그림(`IconImages`) 금속 층을 까맣게 칠하고
   하얗게 칠한 4장을 살짝 비껴 깔아 둘레를 만듦. 그것도 없으면 PartIcon 의 실루엣 모드, 효과는 Frame.
 
