@@ -5,6 +5,7 @@
 --  · 빛: 햇빛 받는 면과 반대쪽 면의 색(ColorShift), 화면 밝기 보정
 --  · 색감: 채도·대비·전체 색 (RoflyMood 색 보정. 번개·위기 때 색은 Backdrop 의 RoflyTint 가 따로 함)
 --  · 빛 번짐(Bloom), 햇살 줄기(SunRays)와 해 둘레 눈부심(Atmosphere.Glare), 별 개수, 엔진이 그리는 해·달 보이기
+--    (대기권 하늘 그림이 씌워져 있으면 해·달·별은 숨김, AirSky.luau)
 --  · 행성 위: 공기 중에 떠다니는 입자, 빛나는 소품의 불빛, 발사장 불빛 색. Planet.luau 가 행성을 만들 때 부르므로
 --    행성과 함께 움직이고, 높이 오르면 소품과 함께 숨습니다.
 -- 하늘빛과 안개(시각·밝기·Atmosphere 짙기와 색)는 Planets.luau 의 Sky 를 Backdrop 이 씁니다.
@@ -18,6 +19,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local PlanetMoods = require(Shared:WaitForChild("PlanetMoods"))
 local Route = require(Shared:WaitForChild("Route"))
 
+local AirSky = require(script.Parent:WaitForChild("AirSky"))
 local State = require(script.Parent:WaitForChild("State"))
 
 local PlanetMood = {}
@@ -338,6 +340,11 @@ function PlanetMood.update(dt: number)
 		local mood = PlanetMoods.get(id)
 		sunShown = neutralSunShown and mood.SunShown
 		stars = mood.Stars
+	end
+	-- 대기권 하늘 그림이 씌워져 있으면 엔진 해·달·별을 숨김 (하늘은 그림에 다 있고, 낮으로 당긴 시각의 해가 그림 위에 뜨지 않게)
+	if AirSky.pictured() then
+		sunShown = false
+		stars = 0
 	end
 	apply(sunShown, stars)
 end

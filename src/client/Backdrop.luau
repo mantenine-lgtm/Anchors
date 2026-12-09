@@ -5,7 +5,8 @@
 --  · 대기권(100 km까지): 마찰로 코와 외창 바깥면이 빨갛게 달아오름(빠를수록 셈). 화면 흔들림은 CameraRig
 --  · 별빛 줄기: 대기권을 벗어난 뒤에만, 속도가 빠를수록 빠르게 아래로 흐름 (발사 전에는 천천히 떠오르는 불티)
 --  · 하늘: 스테이지마다 빛과 안개 색이 바뀜, 폭풍 구름층에서는 번개. 우주에서는 구역마다 빛깔이 조금씩 다르고
---    안정권(폭발권 밖 근처)에 다가가면 새벽빛으로 바뀜 (SpaceZones.luau. 창밖 풍경은 Cosmos.luau)
+--    안정권(폭발권 밖 근처)에 다가가면 새벽빛으로 바뀜 (SpaceZones.luau. 창밖 풍경은 Cosmos.luau).
+--    대기권의 하늘 그림(행성·단계마다 다른 하늘 상자 그림)은 AirSky.luau
 --  · 위기: 경보등이 깜박이고 화면이 붉어짐
 --  · 엔진 불꽃과 추진운은 Exhaust.luau
 -- 전부 내 화면에서만 바꾸는 것이라 다른 사람에게 영향이 없습니다.
@@ -26,6 +27,12 @@ local Backdrop = {}
 
 -- 지금 배경이 아래로 흐르는 빠르기(스터드/초, 별빛 줄기 기준). 우주 풍경(Cosmos)의 떠내려가는 물체가 같은 값을 씀
 Backdrop.flow = 0
+-- 대기권 하늘 그림(AirSky)이 씌워졌을 때 AirSky 가 바꾸는 값 (그 밖에는 1, 1, 0):
+-- 대기 안개(Atmosphere) Haze·Density 배율 (안개가 그림을 덮지 않게), 시각을 낮으로 당기는 정도 0~1
+-- (하늘 상자는 해가 지면 어두워지므로 저녁·밤 시각을 Config.AirSky.ClockMax 로)
+Backdrop.airHaze = 1
+Backdrop.airDensity = 1
+Backdrop.airClock = 0
 
 local W = Config.World
 local random = Random.new()
@@ -342,13 +349,28 @@ local function blendSky(target: Sky, t: number)
 	sky.Clouds = lerpNumber(sky.Clouds, target.Clouds, t)
 end
 
+-- 하늘 그림이 씌워졌을 때 시각: 낮 범위(Config.AirSky.ClockMin~ClockMax) 밖이면 ClockMax 로 Backdrop.airClock 만큼 당김
+-- (가까운 쪽으로 돌려 섞음)
+local function airClock(clock: number): number
+	local w = math.clamp(Backdrop.airClock, 0, 1)
+	if w <= 0 then
+		return clock
+	end
+	local limits = Config.AirSky
+	if clock >= limits.ClockMin and clock <= limits.ClockMax then
+		return clock
+	end
+	local hours = (limits.ClockMax - clock + 12) % 24 - 12
+	return (clock + hours * w) % 24
+end
+
 local function applySky(flashBoost: number, crisisPulse: number)
-	Lighting.ClockTime = sky.ClockTime
+	Lighting.ClockTime = airClock(sky.ClockTime)
 	Lighting.Brightness = sky.Brightness + flashBoost * 3
 	Lighting.Ambient = sky.Ambient
 	Lighting.OutdoorAmbient = sky.Outdoor
-	atmosphere.Density = sky.Density
-	atmosphere.Haze = sky.Haze
+	atmosphere.Density = sky.Density * Backdrop.airDensity
+	atmosphere.Haze = sky.Haze * Backdrop.airHaze
 	atmosphere.Color = sky.Color
 	atmosphere.Decay = sky.Decay
 	correction.Brightness = flashBoost * 0.25
