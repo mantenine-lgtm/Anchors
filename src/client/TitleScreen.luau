@@ -45,13 +45,15 @@ local IGNORED_KEYS = {
 	F1 = true, F2 = true, F3 = true, F4 = true, F5 = true, F6 = true, F7 = true, F8 = true, F9 = true, F10 = true, F11 = true, F12 = true,
 }
 
--- 플레이 방법 (색, 제목, 설명)
-local STEPS = {
-	{ C.Cyan, "탑승", "엘리베이터로 올라가 브릿지를 건너 로켓에 타요" },
-	{ C.Green, "조립", "내 부품을 로켓 칸에 꽂아 힘을 모아요" },
-	{ C.Yellow, "비행", "화면에 뜨는 방향 미션을 다 같이 맞혀요" },
-	{ C.Orange, "보상", "멀리 갈수록 코인! 뽑기로 더 센 부품을 얻어요" },
-}
+-- 플레이 방법 (색, 제목, 설명): 화면을 만들 때 내 언어로
+local function steps(): { { any } }
+	return {
+		{ C.Cyan, Lang.t("탑승"), Lang.t("엘리베이터로 올라가 브릿지를 건너 로켓에 타요") },
+		{ C.Green, Lang.t("조립"), Lang.t("내 부품을 로켓 칸에 꽂아 힘을 모아요") },
+		{ C.Yellow, Lang.t("비행"), Lang.t("화면에 뜨는 방향 미션을 다 같이 맞혀요") },
+		{ C.Orange, Lang.t("보상"), Lang.t("멀리 갈수록 코인! 뽑기로 더 센 부품을 얻어요") },
+	}
+end
 
 -- "open" 떠 있음 → "out" 어두워지는 중 → "in" 내 캐릭터 카메라로 넘어간 뒤 밝아지는 중 → "done".
 -- 처음은 "done": 화면을 다 만든 뒤에만 띄움 (만들다 오류가 나도 카메라·조작이 잠긴 채 남지 않게)
@@ -215,7 +217,7 @@ local function build()
 		TextColor3 = C.Cyan,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-	for index, step in ipairs(STEPS) do
+	for index, step in ipairs(steps()) do
 		local y = 40 + (index - 1) * 54
 		local row = Ui.frame(guide, "Step" .. index, { Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 52) })
 		local badge = Ui.frame(row, "Badge", {
@@ -227,14 +229,14 @@ local function build()
 		})
 		Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = badge })
 		Ui.label(badge, "Number", tostring(index), 20, { TextColor3 = C.Panel, TextStrokeTransparency = 1 })
-		local name = Lang.t(step[2])
+		local name = step[2]
 		Ui.label(row, "StepName", name, Ui.fitText(name, 21, 14, 76), {
 			Position = UDim2.fromOffset(58, 0),
 			Size = UDim2.new(0, 76, 1, 0),
 			TextColor3 = step[1],
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
-		local text = Lang.t(step[3])
+		local text = step[3]
 		Ui.label(row, "StepText", text, Ui.fitText(text, 17, 13, 324, 46, Ui.FontLight), {
 			Position = UDim2.fromOffset(138, 3),
 			Size = UDim2.fromOffset(324, 46),
@@ -272,7 +274,9 @@ local function build()
 		ZIndex = 15,
 		Parent = root,
 	})
-	start.Activated:Connect(accept)
+	start.Activated:Connect(function()
+		accept()
+	end)
 
 	fade = Ui.frame(root, "Fade", {
 		Size = UDim2.fromScale(1, 1),

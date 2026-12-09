@@ -132,7 +132,7 @@ local function buildPad(parent: Instance): Model
 	spawnLocation.Anchored = true
 	spawnLocation.Neutral = true
 	spawnLocation.Duration = 0
-	spawnLocation.Size = Vector3.new(16, 1, 16)
+	spawnLocation.Size = Vector3.new(12, 1, 12) -- 엔진이 이 위 아무 곳에나 세움: 교각 받침(x 68 부터)에 닿지 않는 크기
 	spawnLocation.CFrame = CFrame.lookAt(spawnPosition, Vector3.new(W.LobbyFace[1], 0.5, W.LobbyFace[2]))
 	spawnLocation.Color = STEEL_DARK
 	spawnLocation.Material = Enum.Material.DiamondPlate

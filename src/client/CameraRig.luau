@@ -399,6 +399,7 @@ end
 -- 판 도중에 들어와 타 있으면(관전) 이어서 아래 선실 시점 코드가 맡음
 local function releaseTitle(camera: Camera)
 	lockMovement(false)
+	blockReset(false) -- 아직 타 있으면 이어서 아래 선실 시점 코드가 다시 막음
 	camera.CameraType = Enum.CameraType.Custom
 	camera.FieldOfView = FIELD_OF_VIEW
 	local character = player.Character
@@ -408,10 +409,10 @@ local function releaseTitle(camera: Camera)
 		local look = rootPart.CFrame.LookVector
 		local flat = Vector3.new(look.X, 0, look.Z)
 		flat = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(1, 0, 0)
-		local focus = rootPart.Position + Vector3.new(0, 1.5, 0)
+		local head = rootPart.Position + Vector3.new(0, 1.5, 0)
 		local direction = flat * math.cos(RELEASE_PITCH) - Vector3.new(0, math.sin(RELEASE_PITCH), 0)
-		camera.CFrame = CFrame.lookAt(focus - direction * RELEASE_DISTANCE, focus)
-		camera.Focus = CFrame.new(focus)
+		camera.CFrame = CFrame.lookAt(head - direction * RELEASE_DISTANCE, head)
+		camera.Focus = CFrame.new(head)
 		camera.CameraSubject = humanoid
 		subjectPending = false
 	else
@@ -524,6 +525,7 @@ function CameraRig.update(dt: number)
 		updateHighlight(false)
 		clearOffset()
 		lockMovement(true)
+		blockReset(State.aboard()) -- 판 도중에 들어와 관전 중이면 시작 화면 동안에도 초기화 막음 (선실 밖으로 리스폰되지 않게)
 		if camera.CameraType ~= Enum.CameraType.Scriptable then
 			camera.CameraType = Enum.CameraType.Scriptable
 		end

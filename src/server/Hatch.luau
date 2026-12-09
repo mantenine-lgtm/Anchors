@@ -5,6 +5,8 @@
 --    선실 밖으로 나갈 수 없고, 비행 중 바깥에서는 보통 선체 벽으로 보입니다.
 --  · 열려 있는 동안 광장에 있던 사람(Role Lobby)이 걸어서 선실 안에 들어오면 탑승(Joined = true)으로 칩니다 = 탑승 버튼을 누른 것.
 --    나가도 그대로이고(취소는 탑승 취소 버튼), 선실 안에서 취소했으면 나갔다가 다시 들어올 때 다시 탑승합니다.
+--  · 같은 캐릭터가 선실 밖에 있는 것을 본 뒤 안에서 보일 때만 셉니다. 판이 끝나 참여 확인이 시작될 때 엔진이 캐릭터를 늦게
+--    바꿔 옛 캐릭터가 아직 선실에 남아 있어도, 그 사람을 다음 판에 태우지 않게.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,7 +31,8 @@ local saved: { [BasePart]: Saved } = {}
 local light: BasePart? = nil
 local state: Instance? = nil
 local isOpen = false
-local inside: { [Player]: true } = {} -- 지난번에 선실 안에 있던 사람 (들어오는 순간만 탑승으로 침)
+-- 열려 있는 동안 사람마다 지난번에 본 캐릭터와 그때 선실 안이었는지 (밖에 있던 그 캐릭터가 들어오는 순간만 탑승으로 침)
+local seen: { [Player]: { character: Model, inside: boolean } } = {}
 
 local function phase(): string
 	local current = state and state:GetAttribute("Phase")
@@ -74,24 +77,37 @@ end
 local function scan()
 	local open = isOpen and phase() == OPEN_PHASE
 	for _, player in ipairs(Players:GetPlayers()) do
-		local now = false
 		local role = player:GetAttribute("Role")
-		if open and (role == nil or role == "Lobby") then
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 and character:IsDescendantOf(Workspace) then
-				now = Cabin.contains(root.Position, 0)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if
+			open
+			and (role == nil or role == "Lobby")
+			and character
+			and root
+			and root:IsA("BasePart")
+			and humanoid
+			and humanoid.Health > 0
+			and character:IsDescendantOf(Workspace)
+		then
+			local now = Cabin.contains(root.Position, 0)
+			local last = seen[player]
+			if last and last.character == character then
+				if now and not last.inside then
+					player:SetAttribute("Joined", true)
+				end
+				last.inside = now
+			else
+				seen[player] = { character = character, inside = now }
 			end
+		else
+			seen[player] = nil
 		end
-		if now and not inside[player] then
-			player:SetAttribute("Joined", true)
-		end
-		inside[player] = if now then true else nil
 	end
-	for player in pairs(inside) do
+	for player in pairs(seen) do
 		if player.Parent ~= Players then
-			inside[player] = nil
+			seen[player] = nil
 		end
 	end
 end
