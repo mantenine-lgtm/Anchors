@@ -43,6 +43,7 @@ type Member = {
 	isCaptain: boolean,
 	loadout: { [string]: number },
 	parts: Parts.PartLevels?, -- '각자 부품'일 때 사람의 부품 레어도·레벨 (조립 화면에 보임)
+	levels: { [string]: number }, -- 종류별 부품 레벨 (조립이 시작할 때 정해짐. 부품 피버 확률이 레벨에 따라 오름, Fever.levelScale)
 	power: number,
 	successes: number,
 	attempts: number,
@@ -281,6 +282,13 @@ local function newMember(id: string, name: string, player: Player?, botIndex: nu
 	else
 		loadout = Parts.loadout(options.gear)
 	end
+	-- 종류별 부품 레벨: 자기 부품이면 그 레벨(없는 종류는 Lv1, Parts.ownLoadout 과 같음), 아니면 장비 묶음 레벨
+	local levels: { [string]: number } = {}
+	local gearLevel = Parts.preset(options.gear).Level
+	for _, info in ipairs(Config.Parts.Types) do
+		local part = parts and parts[info.Id]
+		levels[info.Id] = if parts then (if part then part.level else 1) else gearLevel
+	end
 	return {
 		id = id,
 		name = name,
@@ -292,6 +300,7 @@ local function newMember(id: string, name: string, player: Player?, botIndex: nu
 		isCaptain = false,
 		loadout = loadout,
 		parts = parts,
+		levels = levels,
 		power = Parts.loadoutPower(loadout),
 		successes = 0,
 		attempts = 0,
@@ -359,7 +368,16 @@ local function refreshAssembly(round: any, force: boolean)
 	local rate = Config.Rewards.ExpectedRate
 	round.expectedTap = TapMission.expected(#round.crew, options.tap) -- 연타 미션 평균 배율 (승무원 × 한 사람 평균 횟수)
 	local rules = round.rules
-	round.expectedKm = FlightSim.predict(totals, 0, rate, Fever.expected(rate, options.fever, rules.Fever), round.expectedTap, options.tap, rules)
+	-- 부품 피버 평균은 꽂힌 부품들의 레벨로 (레벨이 높을수록 피버가 잘 걸림)
+	local levels: { number } = {}
+	for _, member: Member in ipairs(round.crew) do
+		for _, info in ipairs(Config.Parts.Types) do
+			if Assembly.hasPart(session, member, info.Id) then
+				table.insert(levels, member.levels[info.Id])
+			end
+		end
+	end
+	round.expectedKm = FlightSim.predict(totals, 0, rate, Fever.expected(rate, options.fever, rules.Fever, levels), round.expectedTap, options.tap, rules)
 	state:SetAttribute("ExpectedKm", round.expectedKm)
 	showBuild(totals :: any, round.gearName)
 end
@@ -780,18 +798,19 @@ local function applyFever(round: any, multiplier: number, count: number, placed:
 end
 
 -- 부품 피버 (Config.Fever, Fever.luau): 미션 판정 직후 로켓에 꽂힌 부품 하나하나가 따로 피버를 뽑음.
--- 부품 주인이 이번 미션에 성공했으면 SuccessChance, 아니면 FailChance. 다음 미션 판정까지 이어지고 그때 다시 뽑음.
--- 승무원마다 자기 부품 중 피버에 들어간 수를 돌려줌 (미션 결과에 '내 부품 피버 N개')
+-- 부품 주인이 이번 미션에 성공했으면 SuccessChance, 아니면 FailChance. 부품 레벨이 높을수록 그 확률에 배율 (Fever.levelScale).
+-- 다음 미션 판정까지 이어지고 그때 다시 뽑음. 승무원마다 자기 부품 중 피버에 들어간 수를 돌려줌 (미션 결과에 '내 부품 피버 N개')
 local function rollFever(round: any): { [Member]: number }
 	local session = round.assembly
 	local mine: { [Member]: number } = {}
 	local fevered, placed = 0, 0
 	for _, member: Member in ipairs(round.crew) do
-		local chance = Fever.chance(member.lastResult == "success", options.fever, round.rules.Fever)
+		local success = member.lastResult == "success"
 		local count = 0
 		for _, info in ipairs(Config.Parts.Types) do
 			if Assembly.hasPart(session, member, info.Id) then
 				placed += 1
+				local chance = Fever.chance(success, options.fever, round.rules.Fever, member.levels[info.Id])
 				local on = feverRng:NextNumber() < chance
 				Assembly.setFever(session, member, info.Id, on)
 				if on then
