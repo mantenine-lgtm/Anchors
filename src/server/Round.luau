@@ -20,6 +20,7 @@ local Planets = require(Shared:WaitForChild("Planets"))
 local Route = require(Shared:WaitForChild("Route"))
 local Scoring = require(Shared:WaitForChild("Scoring"))
 local TapMission = require(Shared:WaitForChild("TapMission"))
+local WeekendEvent = require(Shared:WaitForChild("WeekendEvent"))
 
 local Assembly = require(script.Parent.Assembly)
 local Bots = require(script.Parent.Bots)
@@ -78,6 +79,7 @@ local options = {
 	fever = Fever.mode(Config.Fever.Default), -- 부품 피버 시험 방식 (보통 / 전부 피버 / 끄기)
 	tap = TapMission.mode(Config.Tap.Default), -- 연타 미션 시험 방식 (보통 / 전부 연타 / 끄기)
 	planetRules = PlanetRules.mode(Config.PlanetRules.Default), -- 행성마다 다른 규칙 시험 방식 (보통 / 끄기)
+	event = WeekendEvent.mode(Config.WeekendEvent.Default), -- 주말 이벤트 시험 방식 (자동 / 이벤트 시간 / 2배 판 / 끄기)
 }
 
 local function now(): number
@@ -211,6 +213,7 @@ local function showOptions()
 	state:SetAttribute("OptFever", options.fever)
 	state:SetAttribute("OptTap", options.tap)
 	state:SetAttribute("OptPlanetRules", options.planetRules)
+	state:SetAttribute("OptEvent", options.event)
 end
 
 -- 조립 화면에 쓸 값: 부품 종류별 합계와 이번 판 장비 이름.
@@ -352,6 +355,36 @@ local function lockRules(round: any)
 	round.rulesId = id
 	round.rules = PlanetRules.get(id)
 	state:SetAttribute("RulesPlanet", id)
+end
+
+-- 서버 최대 인원 (Roblox 장소 설정 Server Size. 못 읽으면 nil)
+local function maxPlayers(): number?
+	local ok, value = pcall(function()
+		return Players.MaxPlayers
+	end)
+	return if ok and typeof(value) == "number" then value else nil
+end
+
+-- 주말 이벤트 (Nick 12-09, Config.WeekendEvent): 이벤트 시간인지(EventOn), 끝나는 시각(EventEndsAt, 유닉스 시각. 모르면 0),
+-- '다 참' 사람 수(EventNeed)를 RoundState 에 알림. 화면(client/EventBanner)은 이 값과 서버의 사람 수로 안내를 띄움
+local function updateEvent()
+	local on, edge = WeekendEvent.active(os.time(), options.event)
+	state:SetAttribute("EventNeed", WeekendEvent.need(maxPlayers()))
+	state:SetAttribute("EventEndsAt", if on then edge else 0)
+	state:SetAttribute("EventOn", on)
+end
+
+-- 이번 판 주말 이벤트 배율: 판이 시작할 때(조립 시작) 이벤트 시간이고 서버에 사람(봇 제외)이 다 차 있으면 Config.WeekendEvent.Multiplier.
+-- 정산까지 그대로 (나가도 그대로, 도중에 다 차도 다음 판부터). RoundState 의 EventBoost (판이 없으면 1)로 화면도 같은 값을 씀
+local function lockEvent(round: any)
+	updateEvent()
+	round.eventBoost = WeekendEvent.boost(os.time(), #Players:GetPlayers(), maxPlayers(), options.event)
+	state:SetAttribute("EventBoost", round.eventBoost)
+end
+
+-- 이번 판 코인 배율: 행성 규칙의 코인 배율 × 주말 이벤트 배율 (화면의 이번 비행 코인도 같은 값으로 셈: CoinFx)
+local function roundCoinScale(round: any): number
+	return round.rules.Coins * round.eventBoost
 end
 
 -- 조립 중 수치: 꽂힌 부품만으로 종류별 합계와 예상 거리를 계산해 알림 (기획서 '장착 연출': 꽂으면 예상 거리가 오름).
@@ -507,6 +540,7 @@ local function runBuild(joined: { Player }): any
 		planetId = "", -- 이번 판 발사 행성 Id (lockRules)
 		rulesId = "", -- 이번 판 규칙을 정한 행성 Id (lockRules. 규칙 '끄기'면 빈 글자)
 		rules = PlanetRules.default(), -- 이번 판 행성 규칙 (lockRules)
+		eventBoost = 1, -- 이번 판 주말 이벤트 배율 (lockEvent. 이벤트가 아니면 1): 코인·부품 경험치에 곱함
 		rateSum = 0,
 		humanAttempts = 0,
 		humanSuccesses = 0,
@@ -515,6 +549,7 @@ local function runBuild(joined: { Player }): any
 		fastForward = false, -- 디버그: 위기 구간 직전으로 건너뛰기
 	}
 	lockRules(round)
+	lockEvent(round)
 	refreshAssembly(round, true)
 	current = round
 	setPhase("Build", Config.Phase.Build)
@@ -898,6 +933,7 @@ local function awardPartExp(round: any, force: boolean)
 		return
 	end
 	gain *= round.rules.Exp -- 행성 규칙의 경험치 배율
+	gain *= round.eventBoost -- 주말 이벤트 배율 (Config.WeekendEvent)
 	for _, member in ipairs(round.crew) do
 		local player = member.player
 		if player and not member.left and player.Parent == Players then
@@ -910,10 +946,10 @@ local function runFlight(round: any)
 	local sim = FlightSim.new(round.totals, round.captainBonus, round.rules)
 	round.sim = sim
 	-- 미션 보너스: 이번 판 예상 코인으로 한 번 정해서 이 비행의 미션은 모두 같은 값 (Config.Rewards.MissionBonusShare, 행성 코인 배율 포함)
-	round.missionBonus = Scoring.missionBonus(round.expectedKm, round.rules.Coins)
+	round.missionBonus = Scoring.missionBonus(round.expectedKm, roundCoinScale(round))
 	state:SetAttribute("MissionBonus", round.missionBonus)
 	-- 부스터 보너스 (Nick 11-30 "부스터 1개당 4~5배 보상"): 이번 판 예상 코인 × BoosterBonusShare 로 한 번 정해서 이 비행의 부스터는 모두 같은 값
-	round.boosterBonus = Scoring.boosterBonus(round.expectedKm, round.rules.Coins)
+	round.boosterBonus = Scoring.boosterBonus(round.expectedKm, roundCoinScale(round))
 	state:SetAttribute("BoosterBonus", round.boosterBonus)
 	state:SetAttribute("HotTime", sim.stats.hot)
 	state:SetAttribute("FuelTime", sim.stats.fuel)
@@ -1289,6 +1325,7 @@ local function runResults(round: any)
 		savior = awardInfo(saviorId, if save then save.thanks else 0, if save then save.km else 0),
 		saviorItem = if save then itemLabel(save.names) else "", -- 구원자가 위기에 쓴 부스터 이름
 		botSave = if #botSaveNames > 0 then { km = botSaveKm, item = itemLabel(botSaveNames) } else nil,
+		eventBoost = round.eventBoost, -- 주말 이벤트 배율 (1 이 아니면 정산 보상 줄에 '주말 이벤트 ×2')
 	}
 
 	local humans = 0
@@ -1305,7 +1342,7 @@ local function runResults(round: any)
 	local goldenKm = if round.goldenFromKm ~= nil then math.max(0, distance - round.goldenFromKm) else 0
 	local goldenInfo = Boosters.get("Golden")
 	local goldenMultiplier = if goldenInfo then goldenInfo.Value else 1
-	local coinScale = round.rules.Coins -- 행성 규칙의 코인 배율 (화면의 이번 비행 코인도 같은 값으로 셈)
+	local coinScale = roundCoinScale(round) -- 행성 규칙의 코인 배율 × 주말 이벤트 배율 (화면의 이번 비행 코인도 같은 값으로 셈)
 
 	for _, player in ipairs(Players:GetPlayers()) do
 		local member: Member? = round.byPlayer[player]
@@ -1396,6 +1433,7 @@ local function cleanup()
 	state:SetAttribute("CaptainName", "")
 	state:SetAttribute("CaptainSeat", 0)
 	state:SetAttribute("RulesPlanet", "")
+	state:SetAttribute("EventBoost", 1)
 	resetFlightState()
 	Seating.releaseAll()
 	-- 다음 판은 정산 때 슬롯으로 뽑은 행성에서 (모두 발사장으로 돌아간 뒤에 바꿈).
@@ -1614,6 +1652,8 @@ function Round.start()
 	state:SetAttribute("BestKm", 0)
 	state:SetAttribute("LaunchAt", 0)
 	state:SetAttribute("RulesPlanet", "") -- 이번 판 규칙을 정한 행성 (판이 없으면 빈 글자)
+	state:SetAttribute("EventBoost", 1) -- 이번 판 주말 이벤트 배율 (판이 없으면 1)
+	updateEvent()
 	showBuild(nil, "")
 	resetFlightState()
 	showOptions()
@@ -1627,6 +1667,14 @@ function Round.start()
 	for _, player in ipairs(Players:GetPlayers()) do
 		task.spawn(onPlayerAdded, player)
 	end
+
+	-- 주말 이벤트 시간·'다 참' 사람 수를 CheckInterval 초마다 다시 봄
+	task.spawn(function()
+		while true do
+			task.wait(Config.WeekendEvent.CheckInterval)
+			updateEvent()
+		end
+	end)
 
 	task.spawn(function()
 		while true do
@@ -1668,6 +1716,18 @@ function Round.setPlanetRules(id: string)
 	options.planetRules = PlanetRules.mode(id)
 	showOptions()
 	relockRules()
+end
+
+-- 주말 이벤트 시험 방식 (자동 / 이벤트 시간 / 2배 판 / 끄기). 발사 전이면 이번 판부터, 비행 중이면 다음 판부터
+function Round.setEventMode(id: string)
+	options.event = WeekendEvent.mode(id)
+	showOptions()
+	local round = current
+	if round ~= nil and round.sim == nil then
+		lockEvent(round)
+	else
+		updateEvent()
+	end
 end
 
 function Round.setBotFill(count: number)

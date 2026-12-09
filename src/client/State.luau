@@ -75,6 +75,13 @@ function State.rules(): PlanetRules.Rules
 	return rulesNow
 end
 
+-- 이번 판 주말 이벤트 배율 (Config.WeekendEvent): 서버가 조립을 시작할 때 RoundState 의 EventBoost 에 적은 값 (판이 없거나 이벤트가 아니면 1).
+-- 화면의 이번 비행 코인은 행성 규칙 코인 배율 × 이 값으로 셈 (정산과 같음)
+function State.eventBoost(): number
+	local boost = State.number("EventBoost")
+	return if boost >= 1 then boost else 1
+end
+
 -- 비행이 진행 중인지 (비행 페이즈이고 아직 잡히지 않음. 엔딩 동안은 false)
 function State.flying(): boolean
 	return State.phase() == "Flight" and State.number("CaughtAt") <= 0

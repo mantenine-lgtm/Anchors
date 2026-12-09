@@ -10,6 +10,7 @@ local Fever = require(Shared:WaitForChild("Fever"))
 local Net = require(Shared:WaitForChild("Net"))
 local PlanetRules = require(Shared:WaitForChild("PlanetRules"))
 local TapMission = require(Shared:WaitForChild("TapMission"))
+local WeekendEvent = require(Shared:WaitForChild("WeekendEvent"))
 
 local Metrics = require(script.Parent.Metrics)
 local PartProgress = require(script.Parent.PartProgress)
@@ -82,6 +83,9 @@ local function handle(player: Player, command: any, value: any)
 	elseif command == "PlanetRules" and typeof(value) == "string" then
 		Round.setPlanetRules(value)
 		reply(player, "행성 규칙: " .. PlanetRules.modeName(value) .. " (발사 전이면 이번 판부터)")
+	elseif command == "EventMode" and typeof(value) == "string" then
+		Round.setEventMode(value)
+		reply(player, "주말 이벤트: " .. WeekendEvent.modeName(value) .. " (발사 전이면 이번 판부터)")
 	elseif command == "Metrics" then
 		Metrics.print()
 		reply(player, Metrics.summary())

@@ -266,6 +266,11 @@ return {
 	["황금 항로 +%s"] = "Golden Route +%s",
 	["미션 보너스 +%s"] = "Mission bonus +%s",
 	["부스터 +%s"] = "Boosters +%s",
+	[" · 주말 이벤트 ×%d"] = " · Weekend ×%d",
+	-- 주말 이벤트 안내 (EventBanner, Nick 12-09)
+	["주말 이벤트 · 서버 %d/%d명이 다 차면 코인·경험치 %d배"] = "Weekend event · %d/%d players · Full server: %dx coins & EXP",
+	["주말 이벤트 · 서버 %d/%d명이 다 차면 다음 판 코인·경험치 %d배"] = "Weekend event · %d/%d players · Full server: %dx coins & EXP next round",
+	["주말 이벤트 %d배 적용 중! 이번 판 코인·경험치 ×%d"] = "Weekend %dx active! Coins & EXP ×%d this round",
 	[" · 티켓 +%d"] = " · Tickets +%d",
 	[" (자리 비움: 코인 절반)"] = " (AFK: half coins)",
 	["보상"] = "Reward",
