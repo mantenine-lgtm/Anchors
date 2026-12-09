@@ -1,18 +1,21 @@
 -- 카메라와 조작: 로켓에 타 있는 동안(승무원·관전자)과 발사장에 있을 때를 나눠 맡습니다.
 --  · 선실 시점(기본): Roblox 기본 카메라가 내 캐릭터를 따라갑니다. 승무원은 선실 안을 걸어다니고,
---    관전자는 천장 가까이 떠 있는 자리에서 둘러봅니다. 카메라는 선실 벽 너머로 멀어지지 않게 최대 거리를 줄입니다.
+--    관전자는 천장 가까이 떠 있는 자리에서 둘러봅니다. 카메라는 선실 벽 너머로 멀어지지 않게 최대 거리를 줄이고,
+--    외창 유리 밖으로도 나가지 않게 선실 안으로 당깁니다 (keepInCabin).
 --  · 바깥 시점: 오른쪽 위 '시점' 버튼으로 바꾸는 연출 카메라 (로켓을 밖에서 봄)
 --  · 클로즈업: 카운트다운 시작 때 선장, 부스터를 쓴 사람을 잠깐 비춤 (그 사람이 선실 어디에 있든 따라감)
 --  · 엔딩: 충격파에 잡히면 정산이 끝날 때까지 모두 바깥 엔딩 카메라로 강제로 옮김 (시점 버튼 숨김, 조작 잠금. 폭발은 Ending.luau)
 --    로켓이 터진 뒤에는 로켓 둘레를 돌며 내 캐릭터 쪽으로 다가가, 우주로 둥둥 떠가는 나를 비춤 (Drift.luau, Nick 11-29).
 --    정산 판이 뜨면 내가 판 왼쪽 빈 곳에 보이게 카메라를 살짝 돌림
 --  · 시작 화면 (Nick 12-09, TitleScreen.luau): 들어오면 로켓 바깥을 도는 카메라. 넘기면 화면이 어두워진 사이에 내 캐릭터 뒤 기본 카메라로
+--  · 처음 거리 (Nick 12-09 "조금 더 뒤에서"): 기본 카메라는 Roblox 기본 12.5 대신 Config.World.CameraZoom 스터드 뒤에서 시작 (releaseZoom)
 -- 승무원은 내 미션 입력을 받는 동안만 걷기·점프가 잠기고(방향키·스페이스가 미션 입력이 되도록), 관전자는 늘 잠깁니다.
 -- 시작 화면이 떠 있는 동안도 잠깁니다 (아무 키나 눌러 넘기므로). 타 있는 동안은 캐릭터 초기화 버튼을 막습니다.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
 
@@ -42,8 +45,11 @@ local ROCKET_CENTER = Vector3.new(0, 128, 0) -- 바깥 시점에서 조명 초�
 local ENDING_SHAKE = 1.5 -- 엔딩에서 로켓이 터지는 순간의 흔들림
 local DRIFT_LOOK_LEAD = 1.3 -- 내 캐릭터로 다가갈 때 바라보는 곳은 카메라 자리보다 이만큼 빨리 옮겨감
 local SHIFT_SPEED = 3 -- 정산 판을 피해 카메라를 돌리는 빠르기 (1/초)
-local RELEASE_DISTANCE = 12.5 -- 시작 화면을 넘긴 뒤 카메라가 내 캐릭터 머리에서 떨어진 거리 (Roblox 기본 카메라의 처음 거리)
+local RELEASE_DISTANCE = W.CameraZoom -- 시작 화면을 넘긴 뒤 카메라가 내 캐릭터 머리에서 떨어진 거리 (기본 카메라의 처음 거리와 같게)
 local RELEASE_PITCH = math.rad(12) -- 그때 내려다보는 각도
+local ZOOM_HOLD = 0.3 -- 처음 거리: 기본 카메라가 내 캐릭터를 이만큼(초) 따라간 뒤에 올려 둔 최소 거리를 6 으로 내림 (releaseZoom)
+local CABIN_WALL_GAP = 1 -- 선실 시점 카메라를 선실 둘레 벽(외창 유리 포함)·천장·바닥에서 이만큼 안쪽에 둠 (스터드, keepInCabin)
+local CABIN_NEAR = 3 -- 그래도 내 머리에서 이만큼은 떨어짐 (유리에 등을 붙이고 서 있을 때 카메라가 캐릭터 속으로 들어가지 않게)
 -- 엔딩·정산 동안 화면 가운데를 덮는 판: (ScreenGui 이름, 판 이름). 정산 판(Hud)과 다음 행성 슬롯 판(PlanetSlot)
 local CENTER_PANELS = { { "RoflyHud", "Results" }, { "RoflyPlanetSlot", "SlotPanel" } }
 
@@ -65,6 +71,7 @@ local resetBlocked = false -- 지금 바라는 초기화 버튼 상태 (타 있�
 local resetApplied: boolean? = nil -- 초기화 버튼에 마지막으로 적용한 값 (nil = 아직 적용한 적 없음)
 local resetSyncing = false -- 초기화 버튼을 맞추는 반복이 돌고 있는지
 local lobbyMaxZoom: number? = nil -- 발사장에서 쓰는 원래 최대 확대 거리
+local zoomHeld: number? = 0 -- 처음 거리를 잡으려고 최소 거리를 올려 둔 동안 기본 카메라가 내 캐릭터를 따라간 시간(초). nil = 6 으로 내림
 local offsetHumanoid: Humanoid? = nil -- 흔들림을 넣어 둔 Humanoid (CameraOffset 을 되돌릴 대상)
 local panels: { GuiObject } = {} -- 화면 가운데를 덮는 판 (찾아 둔 것)
 local panelsAt = 0 -- 판을 마지막으로 찾은 os.clock()
@@ -169,6 +176,32 @@ local function setCabinZoom(aboard: boolean)
 			player.CameraMaxZoomDistance = want
 		end)
 	end
+end
+
+-- 처음 카메라 거리 (Nick 12-09 "조금 더 뒤에서 캐릭터를 볼 수 있게"). Roblox 기본 카메라는 12.5 스터드에서 시작하고 그 거리를 정하는
+-- 속성은 없음. 그래서 init 에서 최소 거리를 W.CameraZoom 으로 올려 두면 기본 카메라가 그 거리로 물러나고, 최소 거리를 다시 내려도
+-- 그 거리에 머묾 (기본 카메라는 최소·최대 거리가 바뀌거나 다시 켜질 때 지금 거리를 그 사이로 자르기만 함).
+-- 기본 카메라(Custom)가 나타난 내 캐릭터를 ZOOM_HOLD 초 따라가면 최소 거리를 6 으로 내려, 휠·손가락으로 다시 당길 수 있게 함
+-- (시작 화면·연출 카메라 동안은 기다림). 그 뒤 바꾼 거리는 판이 끝나고 리스폰해도 기본 카메라가 그대로 이어감
+local function releaseZoom(camera: Camera, dt: number)
+	local held = zoomHeld
+	if held == nil then
+		return
+	end
+	local character = player.Character
+	if camera.CameraType == Enum.CameraType.Custom and character ~= nil and character:IsDescendantOf(Workspace) then
+		held += dt
+	else
+		held = 0
+	end
+	if held < ZOOM_HOLD then
+		zoomHeld = held
+		return
+	end
+	zoomHeld = nil
+	pcall(function()
+		player.CameraMinZoomDistance = 6
+	end)
 end
 
 -- 기본 카메라의 흔들림(Humanoid.CameraOffset)을 지움
@@ -303,7 +336,7 @@ local function padCFrame(): CFrame
 	local spot = padSpot()
 	local facing = Vector3.new(W.LobbyFace[1] - spot.X, 0, W.LobbyFace[2] - spot.Z)
 	local back = if facing.Magnitude > 0.01 then facing.Unit else Vector3.new(1, 0, 0)
-	return CFrame.lookAt(spot - back * 12 + Vector3.new(0, 4, 0), spot)
+	return CFrame.lookAt(spot - back * W.CameraZoom + Vector3.new(0, W.CameraZoom / 3, 0), spot)
 end
 
 -- 승무원 번호 seat 인 사람(봇)을 앞에서 비추는 자리와 그 사람 머리 위치. 그 사람이 벽을 보고 있으면 선실 가운데 쪽에서 비춤.
@@ -395,6 +428,43 @@ function CameraRig.followsMe(): boolean
 	return view == "Interior" and not CameraRig.closeupActive() and State.aboard() and not State.caught() and not TitleScreen.active()
 end
 
+-- 선실 시점에서 카메라가 외창 유리 너머 선체 밖으로 나가지 않게 함. 기본 카메라는 불투명한 벽은 피하지만 반투명(0.25 넘게 투명)한
+-- 파트는 그냥 지나가서, 창가에서 창을 등지면 카메라가 유리 밖으로 나감 (카메라가 멀수록 자주: Config.World.CameraZoom).
+-- 기본 카메라가 자리를 정한 뒤(RenderPriority.Camera + 1) 내 머리에서 카메라 쪽으로 선실 안에 남는 가장 먼 곳으로 당김.
+-- 보는 방향은 그대로라 기본 카메라의 다음 프레임(지금 카메라 방향을 이어받음)은 바뀌지 않음
+local function keepInCabin()
+	local camera = Workspace.CurrentCamera
+	if not camera or camera.CameraType ~= Enum.CameraType.Custom or not CameraRig.followsMe() then
+		return
+	end
+	local character = player.Character
+	local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+	if not rootPart or not rootPart:IsA("BasePart") then
+		return
+	end
+	local head = rootPart.Position + Vector3.new(0, 1.5, 0)
+	local eye = camera.CFrame.Position
+	if Cabin.contains(eye, -CABIN_WALL_GAP) or not Cabin.contains(head, 0) then
+		return
+	end
+	local away = eye - head
+	local length = away.Magnitude
+	if length <= CABIN_NEAR then
+		return
+	end
+	-- 머리에서 카메라 쪽으로 선실 안(벽에서 CABIN_WALL_GAP)에 남는 가장 먼 곳. 선실은 볼록해서 경계를 한 번만 지남
+	local inside, outside = 0, 1
+	for _ = 1, 10 do
+		local middle = (inside + outside) / 2
+		if Cabin.contains(head + away * middle, -CABIN_WALL_GAP) then
+			inside = middle
+		else
+			outside = middle
+		end
+	end
+	camera.CFrame = camera.CFrame.Rotation + head + away * math.max(inside, CABIN_NEAR / length)
+end
+
 -- 시작 화면이 끝나는 순간(화면이 다 어두워졌을 때): 카메라를 내 캐릭터 뒤에 두고 기본 카메라로 돌려줌.
 -- 기본 카메라는 지금 카메라가 보는 방향을 이어받으므로, 캐릭터가 보는 쪽(발사장이면 엘리베이터)을 뒤에서 살짝 내려다보게 둠.
 -- 판 도중에 들어와 타 있으면(관전) 이어서 아래 선실 시점 코드가 맡음
@@ -423,11 +493,13 @@ local function releaseTitle(camera: Camera)
 end
 
 function CameraRig.init()
-	-- 발사장에서 1인칭까지 확대하면 마우스가 화면 가운데에 묶여 탑승 버튼을 누를 수 없으므로 막음
+	-- 발사장에서 1인칭까지 확대하면 마우스가 화면 가운데에 묶여 탑승 버튼을 누를 수 없으므로 막음 (최소 거리 6).
+	-- 처음에는 기본 카메라가 W.CameraZoom 까지 물러나게 최소 거리를 그만큼 올려 두고, 따라가기 시작하면 6 으로 내림 (releaseZoom)
 	pcall(function()
-		player.CameraMinZoomDistance = 6
+		player.CameraMinZoomDistance = math.max(W.CameraZoom, 6)
 	end)
 	lobbyMaxZoom = player.CameraMaxZoomDistance
+	RunService:BindToRenderStep("RoflyCabinCamera", Enum.RenderPriority.Camera.Value + 1, keepInCabin)
 	local _, root = Ui.screen("RoflyCamera", 11)
 	-- 오른쪽 위 칸 줄의 둘째 (티켓 칸 아래, Ui.Side)
 	viewButton = Ui.button(root, "ViewButton", Lang.t("시점: 선실"), 18, C.PanelLight, {
@@ -527,6 +599,7 @@ function CameraRig.update(dt: number)
 	if not camera then
 		return
 	end
+	releaseZoom(camera, dt)
 	-- 시작 화면: 로켓 바깥을 도는 카메라 (조작 잠금, 시점 버튼·내 테두리 없음). 끝나는 프레임에 기본 카메라로 돌려줌
 	local titleView = TitleScreen.camera(os.clock())
 	if titleView then
