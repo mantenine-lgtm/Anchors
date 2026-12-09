@@ -23,6 +23,6 @@ Round.start()
 Lift.start() -- 발사탑 엘리베이터 (발사장에 있으면)
 DebugCommands.init()
 GachaService.init()
-RarityHalo.start() -- 머리 뒤 희귀도 구
+RarityHalo.start() -- 머리 뒤 희귀도 후광 (부품 그림은 각자 화면의 HaloFx)
 
 print("[ROFLY] 데모 1 서버 시작")
