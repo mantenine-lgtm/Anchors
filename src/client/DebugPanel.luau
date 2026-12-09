@@ -69,10 +69,11 @@ end
 
 function DebugPanel.init()
 	local _, root = Ui.screen("RoflyDebug", 20)
+	-- 오른쪽 위 칸 줄의 셋째 (시점 버튼 아래, Ui.Side). 비행 중 최고 기록 판은 Studio 에서는 이 버튼 아래로 내려감
 	toggleButton = Ui.button(root, "DebugToggle", "디버그", 17, C.PanelLight, {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 108),
-		Size = UDim2.fromOffset(150, 36),
+		Position = UDim2.new(1, -Ui.Side.Right, 0, Ui.Side.DebugTop),
+		Size = UDim2.fromOffset(150, Ui.Side.DebugHeight),
 		BackgroundTransparency = 0.15,
 		Visible = false,
 	})
@@ -87,7 +88,7 @@ function DebugPanel.init()
 	local rowHeight = 20
 	panel = Ui.panel(root, "DebugPanel", {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 150),
+		Position = UDim2.new(1, -Ui.Side.Right, 0, Ui.Side.DebugPanelTop), -- 위 끝 138 (예전 150): 아래 끝도 그만큼 올라감
 		Size = UDim2.fromOffset(300, 8 + (rows - 1) * rowPitch + rowHeight + 8),
 		BackgroundTransparency = 0.1,
 		Visible = false,

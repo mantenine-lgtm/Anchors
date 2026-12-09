@@ -157,12 +157,24 @@ local function promptText(): string
 	return Lang.t("순서대로 누르세요! (방향키 · 점프는 스페이스)")
 end
 
-local SLOT = 80 -- 입력 칸 크기 (기준 화면 픽셀)
-local GAP = 12
-local SLOT_MARGIN = 20 -- 입력이 많으면 칸 줄이 미션 판 양옆에서 이만큼 안쪽에 들어가게 칸을 줄임 (8개면 칸 62·틈 9)
-local TAP_BUTTON = 200 -- 양옆 연타 버튼 지름 (기준 화면 픽셀)
-local TAP_GAUGE_HEIGHT = 44 -- 연타 게이지 높이 (미션 판 안, 기준 화면 픽셀)
-local TAP_GAUGE_Y = 86 -- 연타 게이지 가운데의 높이 (미션 판 위 끝에서): 제목 줄(아래 끝 32)과 남은 시간 막대(위 끝 140) 사이 가운데
+-- 크기·자리 (기준 화면 픽셀). Nick 12-09 "UI가 너무 난잡해, 화면 잘 보이도록 크기나 배치 변경": 미션 판(Ui.Bottom 480x128)·
+-- 입력 칸·연타 버튼·방향 버튼·점프 버튼을 줄여 화면 아래쪽 3D 화면이 더 보이게
+local TOUCH_ONLY = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local SLOT = 62 -- 입력 칸 크기
+local GAP = 9
+local SLOT_MARGIN = 14 -- 입력이 많으면 칸 줄이 미션 판 양옆에서 이만큼 안쪽에 들어가게 칸을 줄임 (8개면 칸 50·틈 7)
+local SLOT_Y = 32 -- 입력 칸 줄의 위 끝 (미션 판 위 끝에서): 제목 줄(아래 끝 28) 아래
+local TITLE_SIZE = 18
+local TIMER_HEIGHT = 10
+local TIMER_BOTTOM = 8 -- 미션 판 아래 끝 ~ 남은 시간 막대 아래 끝
+-- 양옆 연타 버튼 지름: 손가락 기기는 엄지로 누르기 좋게 150, 키보드 기기(← → 키로 누름)는 124. 화면 구석에서 TAP_EDGE 띄움
+local TAP_BUTTON = if TOUCH_ONLY then 150 else 124
+local TAP_EDGE = 24
+local TAP_GAUGE_HEIGHT = 34 -- 연타 게이지 높이 (미션 판 안)
+local TAP_GAUGE_Y = 69 -- 연타 게이지 가운데의 높이 (미션 판 위 끝에서): 제목 줄(아래 끝 28)과 남은 시간 막대(위 끝 110) 사이 가운데
+local PAD_SIZE = 216 -- 방향 버튼 네 개를 담는 칸 (손가락 기기, 왼쪽 아래)
+local PAD_BUTTON = 68
+local JUMP_SIZE = 120 -- 점프 버튼 (손가락 기기, 오른쪽 아래)
 local TAP_BASE = Color3.fromRGB(44, 36, 16) -- 연타 버튼 바탕 (어두운 금색)
 
 local function slotColor(slot: Frame, color: Color3, mark: Color3)
@@ -204,7 +216,7 @@ local function buildSlots(sequence: { string }): { Frame }
 		})
 		Ui.corner(slot, math.floor(12 * fit))
 		if key == "Jump" then
-			Ui.label(slot, "Text", Lang.t("점프"), math.floor(26 * fit), {})
+			Ui.label(slot, "Text", Lang.t("점프"), math.floor(SLOT * 0.33 * fit), {})
 		else
 			Ui.arrow(slot, key, C.Text)
 		end
@@ -547,13 +559,13 @@ local function buildTapPad(name: string, side: number, direction: string, positi
 	local arrow = Ui.arrow(button, direction, C.Yellow)
 	arrow.Position = UDim2.fromScale(0.5, 0.36)
 	arrow.Size = UDim2.fromScale(0.38, 0.38)
-	local word = Ui.label(button, "Word", Lang.t("연타!"), 32, {
+	local word = Ui.label(button, "Word", Lang.t("연타!"), math.floor(TAP_BUTTON * 0.16), {
 		Position = UDim2.fromScale(0, 0.56),
 		Size = UDim2.fromScale(1, 0.18),
 		TextColor3 = C.Yellow,
 		TextStrokeTransparency = 0.3,
 	})
-	local hint = Ui.label(button, "Hint", "", 15, {
+	local hint = Ui.label(button, "Hint", "", math.max(11, math.floor(TAP_BUTTON * 0.1)), {
 		Position = UDim2.fromScale(0, 0.75),
 		Size = UDim2.fromScale(1, 0.09),
 		TextColor3 = C.Dim,
@@ -601,7 +613,7 @@ local function padButton(name: string, direction: string, position: UDim2)
 	local button = Ui.button(padFrame, name, "", 20, C.PanelLight, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = position,
-		Size = UDim2.fromOffset(84, 84),
+		Size = UDim2.fromOffset(PAD_BUTTON, PAD_BUTTON),
 		BackgroundTransparency = 0.15,
 	})
 	Ui.stroke(button, C.Line, 2, 0)
@@ -624,32 +636,32 @@ function MissionUi.init()
 		Visible = false,
 	})
 	Ui.stroke(panel, C.Line, 2, 0)
-	titleLabel = Ui.label(panel, "Title", "", 20, {
-		Position = UDim2.fromOffset(0, 6),
-		Size = UDim2.new(1, 0, 0, 26),
+	titleLabel = Ui.label(panel, "Title", "", TITLE_SIZE, {
+		Position = UDim2.fromOffset(0, 5),
+		Size = UDim2.new(1, 0, 0, 23),
 		TextColor3 = C.Yellow,
 	})
 	slotRow = Ui.frame(panel, "Slots", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 36),
+		Position = UDim2.new(0.5, 0, 0, SLOT_Y),
 		Size = UDim2.fromOffset(0, SLOT),
 	})
 	local back, fill = Ui.bar(panel, "Timer", C.Yellow, {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -10),
-		Size = UDim2.new(1, -40, 0, 12),
+		Position = UDim2.new(0.5, 0, 1, -TIMER_BOTTOM),
+		Size = UDim2.new(1, -32, 0, TIMER_HEIGHT),
 	})
 	back.Visible = false
 	timerBack = back
 	timerFill = fill
-	resultLabel = Ui.label(panel, "Result", "", 34, {
-		Position = UDim2.fromOffset(0, 40),
-		Size = UDim2.new(1, 0, 0, 44),
+	resultLabel = Ui.label(panel, "Result", "", 28, {
+		Position = UDim2.fromOffset(0, 32),
+		Size = UDim2.new(1, 0, 0, 36),
 		Visible = false,
 	})
-	ownLabel = Ui.label(panel, "Own", "", 24, {
-		Position = UDim2.fromOffset(0, 92),
-		Size = UDim2.new(1, 0, 0, 32),
+	ownLabel = Ui.label(panel, "Own", "", 20, {
+		Position = UDim2.fromOffset(0, 72),
+		Size = UDim2.new(1, 0, 0, 26),
 		Visible = false,
 	})
 
@@ -658,7 +670,7 @@ function MissionUi.init()
 	tapBox = Ui.frame(panel, "TapBox", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0, TAP_GAUGE_Y),
-		Size = UDim2.new(1, -40, 0, TAP_GAUGE_HEIGHT),
+		Size = UDim2.new(1, -32, 0, TAP_GAUGE_HEIGHT),
 		Visible = false,
 	})
 	local gauge, gaugeFill = Ui.bar(tapBox, "TapGauge", C.Yellow, {
@@ -681,8 +693,8 @@ function MissionUi.init()
 	-- 방향 버튼 (왼쪽 아래)과 점프 버튼 (오른쪽 아래)
 	padFrame = Ui.frame(root, "Pad", {
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 28, 1, -24),
-		Size = UDim2.fromOffset(264, 264),
+		Position = UDim2.new(0, 24, 1, -20),
+		Size = UDim2.fromOffset(PAD_SIZE, PAD_SIZE),
 		Visible = false,
 	})
 	padButton("Key_Up", "Up", UDim2.fromScale(0.5, 0.17))
@@ -690,10 +702,10 @@ function MissionUi.init()
 	padButton("Key_Right", "Right", UDim2.fromScale(0.83, 0.5))
 	padButton("Key_Down", "Down", UDim2.fromScale(0.5, 0.83))
 
-	jumpButton = Ui.button(root, "Key_Jump", Lang.t("점프"), 30, C.PanelLight, {
+	jumpButton = Ui.button(root, "Key_Jump", Lang.t("점프"), 26, C.PanelLight, {
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -40, 1, -60),
-		Size = UDim2.fromOffset(150, 150),
+		Position = UDim2.new(1, -36, 1, -44),
+		Size = UDim2.fromOffset(JUMP_SIZE, JUMP_SIZE),
 		BackgroundTransparency = 0.15,
 		Visible = false,
 	})
@@ -703,10 +715,12 @@ function MissionUi.init()
 		press("Jump")
 	end)
 
-	-- 연타 버튼 두 개: 양손 엄지 자리(이동 스틱 자리와 점프 버튼 자리). 위 끝이 502 라서 디버그 패널(아래 끝 501)·
-	-- 부스터 메뉴(왼쪽 가운데)와 겹치지 않고, 가운데 미션 판·그 아래 거리 판(340~940)과도 떨어져 있음
-	tapPads[1] = buildTapPad("TapLeft", 1, "Left", UDim2.new(0, 160, 1, -118))
-	tapPads[2] = buildTapPad("TapRight", 2, "Right", UDim2.new(1, -150, 1, -118))
+	-- 연타 버튼 두 개: 양손 엄지 자리(이동 스틱 자리와 점프 버튼 자리), 화면 아래 두 구석에서 TAP_EDGE 띄움.
+	-- 위 끝이 546(손가락 기기)·572(키보드) 라서 디버그 패널(아래 끝 487)·부스터 메뉴(왼쪽 가운데)와 겹치지 않고,
+	-- 가운데 미션 판·그 아래 거리 판(너비 480, 1280 화면에서 400~880)과도 떨어져 있음
+	local tapCenter = TAP_EDGE + TAP_BUTTON / 2
+	tapPads[1] = buildTapPad("TapLeft", 1, "Left", UDim2.new(0, tapCenter, 1, -tapCenter))
+	tapPads[2] = buildTapPad("TapRight", 2, "Right", UDim2.new(1, -tapCenter, 1, -tapCenter))
 
 	UserInputService.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.Touch then

@@ -40,17 +40,38 @@ Ui.RefHeight = 720
 
 -- 비행 화면 아래 가운데에 쌓는 것들 (기준 단위, 화면 아래 끝에서 잰 높이. Nick 11-29: 비행 거리와 충격파와의 거리는
 -- 화면 아래쪽에 같이, 커맨드는 그 위에): 맨 아래 거리 판(Hud) → 그 바로 위 미션 판(MissionUi) → 그 위 감사 버튼(Hud).
--- 너비 600 은 양옆 연타 버튼(왼쪽 끝에서 60~260, 오른쪽 끝에서 50~250) 사이에 들어감 (기준 화면 가로는 늘 1280 이상).
+-- Nick 12-09 "UI가 너무 난잡해, 화면 잘 보이도록 크기나 배치 변경": 600x56 + 600x162 에서 줄여 화면 아래쪽 3D 화면이 더 보이게.
+-- 너비 480 은 양옆 연타 버튼(구석에서 24 띄운 지름 150, MissionUi) 사이에 넉넉히 들어감 (기준 화면 가로는 늘 1280 이상).
 -- 그 위 한 줄 안내·위기 경고·아이템 알림(화면 높이 33% 쯤부터)과 닿지 않게 틈은 작게: 휴대폰 안전 영역(홈 막대)에서도 안 닿음.
 Ui.Bottom = {
-	Width = 600,
-	DistanceGap = 10, -- 화면 아래 끝 ~ 거리 판 아래 끝
-	DistanceHeight = 56,
+	Width = 480,
+	DistanceGap = 8, -- 화면 아래 끝 ~ 거리 판 아래 끝
+	DistanceHeight = 46,
 	MissionGap = 6, -- 거리 판 위 끝 ~ 미션 판 아래 끝
-	MissionHeight = 162,
+	MissionHeight = 128,
 }
 Ui.Bottom.Mission = Ui.Bottom.DistanceGap + Ui.Bottom.DistanceHeight + Ui.Bottom.MissionGap -- 미션 판 아래 끝
 Ui.Bottom.MissionTop = Ui.Bottom.Mission + Ui.Bottom.MissionHeight -- 미션 판 위 끝 (코인은 이보다 아래로 안 감)
+
+-- 오른쪽 위 칸 줄 (기준 단위, 화면 위 끝에서 잰 높이. Nick 12-09 "UI가 너무 난잡해"): 모두 오른쪽 끝에서 Right 만큼 띄우고
+-- 위에서부터 티켓 칸(Hud) → 시점 버튼(CameraRig) → 디버그 버튼(DebugPanel, Studio 테스트에서만) → 이 서버 최고 기록 판(Hud, 비행 중).
+-- 보유 코인 칸과 그 아래 이번 비행 '+N'(CoinFx)은 티켓 칸·시점 버튼 왼쪽. 최고 기록 판은 화면 가운데 오른쪽에 떠 있던 것을
+-- 이 줄 맨 아래로 올려 가운데 3D 화면을 비움 (디버그 버튼이 있으면 그 아래, 없으면 시점 버튼 바로 아래).
+Ui.Side = {
+	Right = 16,
+	Gap = 8,
+	TicketTop = 8, -- 보유 코인 칸(CoinFx.Top)과 같은 높이
+	TicketHeight = 40,
+	ViewHeight = 36,
+	DebugHeight = 32,
+	RecordWidth = 186,
+	RecordHeight = 66,
+}
+Ui.Side.ViewTop = Ui.Side.TicketTop + Ui.Side.TicketHeight + Ui.Side.Gap
+Ui.Side.DebugTop = Ui.Side.ViewTop + Ui.Side.ViewHeight + Ui.Side.Gap
+Ui.Side.DebugPanelTop = Ui.Side.DebugTop + Ui.Side.DebugHeight + 6 -- 열면 디버그 버튼 바로 아래 (최고 기록 판을 덮어도 됨: 개발용)
+Ui.Side.RecordTop = Ui.Side.DebugTop -- 디버그 버튼이 없을 때 (공개 서버)
+Ui.Side.RecordTopDebug = Ui.Side.DebugTop + Ui.Side.DebugHeight + Ui.Side.Gap -- 디버그 버튼이 있을 때 (Studio)
 
 -- 인스턴스를 만들고 속성을 한 번에 넣음 (Parent 는 맨 마지막에)
 function Ui.make(className: string, props: { [string]: any }?): any
