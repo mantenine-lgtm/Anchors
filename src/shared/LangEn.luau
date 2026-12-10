@@ -143,6 +143,8 @@ return {
 	["미션 실패"] = "Mission failed",
 	["위기 탈출!"] = "Safe again!",
 	["탑승 완료!"] = "You're aboard!",
+	["완벽한 발사"] = "Perfect launch", -- 발사 도장 (예전 정산 둘째 줄 글자. 시상식 2차가 그 줄을 없앴지만 MomentFx 의 발사 도장이 씀)
+	["좋은 발사"] = "Good launch",
 	["티켓 %d"] = "Tickets %d",
 	["티켓 …"] = "Tickets …",
 	["이번 행성: %s"] = "This planet: %s",
