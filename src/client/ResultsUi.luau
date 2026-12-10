@@ -1,17 +1,28 @@
--- 정산 화면 (시상식). Nick 11-29: "정산 결과 너무 결과만 딱 보여줌, 시상되는 케릭터들은 케릭터 외형 띄워주고
--- 좀 더 보기 이쁘게". Hud 가 바탕(RoflyHud)에 만들고(init) 매 프레임 부릅니다(update).
+-- 정산 화면 (시상식). Nick 11-29: "정산 결과 너무 결과만 딱 보여줌, 시상되는 케릭터들은 케릭터 외형 띄워주고 좀 더 보기 이쁘게".
+-- Nick 12-09: "시상식 화면 아직 너무 평범함, 시상대에 케릭터도 부품 보여주고 더 화려하게 변경, 텍스트는 최소화".
+-- Hud 가 바탕(RoflyHud)에 만들고(init) 매 프레임 부릅니다(update).
 --
--- 정산 신호를 받고 Config.Results.ShowDelay 초 뒤(비행 끝 문구를 먼저 보여 줌) 판이 나와 차례로 펼쳐집니다.
+-- 무대 (판 756x516, 글자는 거리 숫자·상 이름·받은 사람 이름·내 보상 숫자만):
+--   위       거리 숫자 하나 (0 에서 올라감). 서버 신기록이면 오른쪽 위 도장
+--   가운데   시상대 셋: 미션왕(왼쪽) · 영웅(가운데, 가장 높은 단) · 구원자(오른쪽). 단 위에 받은 사람의 아바타 전신,
+--            그 둘레에 게임 속 후광처럼 장착 부품 6개(왼쪽 어깨 → 머리 위 → 오른쪽 어깨, 종류 순서)와 맨 위 가운데에 상 표.
+--            부품 그림은 후광과 같은 그림(Catalog.IconImages) + 아이템 모양 빛(Config.Halo.GlowImage, 희귀도 색), 전설은 반짝 별.
+--            부품 자료는 정산 자료의 받은 사람 gear (서버 RarityHalo.gear = 그 사람 후광과 같은 6개). 단에는 상 이름·이름만
+--   아래     내 보상 칩: 내가 받은 상 표 · 코인 +N(숫자가 올라감) · 티켓 +N · 내 최고 기록 (낱말 대신 그림 + 숫자)
+-- 빛 연출은 뽑기 슬롯 그림(Catalog.SlotArt: 빛·별·빛살·꼬리 칸)을 다시 씀 (새 그림 없음): 무대 바닥 빛, 받은 사람마다 위에서
+-- 내리는 빛 기둥과 뒤 빛무리, 단이 오를 때 솟는 빛줄기, 영웅 뒤에 서로 반대로 도는 빛살 두 겹, 떠오르는 금빛 먼지, 영웅 색종이.
 -- 시각은 판이 나온 뒤 초 (Config.Results):
---   0         판이 살짝 커지며 나타나고 거리 숫자가 0 에서 올라감(CountSeconds). 서버 신기록이면 끝에 도장
---   AwardAt   시상대: 미션왕(왼쪽) → 구원자(오른쪽) → 영웅(가운데·가장 높은 단) 차례로 AwardGap 간격.
---             단이 올라오고 받은 사람의 아바타 전신이 튀어나오고 머리 위에 표(왕관·과녁·하트).
---             영웅은 뒤에 도는 빛줄기·빛 고리·색종이. 내가 받은 상에는 '나' 딱지
---   MineAt    내 보상·기여·기록 줄이 MineGap 간격으로
+--   0          판이 살짝 커지며 나타나고 거리 숫자가 0 에서 올라감(CountSeconds). 서버 신기록이면 끝에 도장
+--   AwardAt    시상대: 미션왕 → 구원자 → 영웅 차례로 AwardGap 간격. 단이 올라오고 빛줄기가 솟고 아바타가 튀어나오고,
+--              상 표가 돌며 맨 위에 앉고, 부품이 아바타 가운데에서 하나씩(PartsAt 부터 PartGap 간격, PartFly 동안) 날아 자리에 앉음.
+--              앉을 때마다 반짝 (희귀도가 높을수록 크게, 전설은 빛살까지). 영웅은 번쩍 고리·색종이
+--   MineAt     내 보상 칩이 MineGap 간격으로 (코인 숫자는 0 에서 올라감)
 -- 다음 행성 슬롯이 나오는 순간(PlanetSlot 과 같은 조건) 사라집니다. 슬롯 판(760x520)이 이 판(756x516)을 다 덮음.
 --
 -- 아바타는 Roblox 가 그려 두는 전신 썸네일(rbxthumb, 투명 배경 352px)이라 3D 모델·뷰포트가 없어 가볍습니다(폰 사양).
 -- 불러오기 전이거나 불러올 수 없으면(Studio 의 가상 플레이어는 UserId 가 0 이하) 그 자리에 실루엣을 그립니다.
+-- 폰 사양: 그림은 모두 이미 올린 아틀라스의 칸(ImageRectOffset)이라 새로 받을 그림이 없음. 부품 그림 18개(층 3장씩) ·
+-- 빛 조각 60개 안팎, 날아오는 꼬리·도착 반짝은 끝나면 숨김, 색종이는 ConfettiSeconds 뒤 지움.
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -19,10 +30,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Catalog = require(Shared:WaitForChild("Catalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
 local Lang = require(Shared:WaitForChild("Lang"))
 
+local PartIcon = require(script.Parent:WaitForChild("PartIcon"))
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 local UiIcons = require(script.Parent:WaitForChild("UiIcons"))
@@ -31,7 +44,12 @@ local ResultsUi = {}
 
 local C = Ui.Colors
 local R = Config.Results
+local HALO = Config.Halo
+local TYPES = Config.Parts.Types
 local player = Players.LocalPlayer
+local WHITE = Color3.new(1, 1, 1)
+local GOLD = Color3.fromRGB(255, 200, 60)
+local CHAMPAGNE = Color3.fromRGB(255, 236, 190)
 
 -- 판 크기 (기준 단위). 다음 행성 슬롯 판(760x520, 같은 가운데)이 다 덮는 크기
 local W = 756
@@ -39,46 +57,52 @@ local H = 516
 ResultsUi.Width = W
 ResultsUi.Height = H
 
--- 위쪽: 'N판 결과' · 거리 · 둘째 줄
-local HEAD_Y = 8
-local DISTANCE_Y = 26
-local DISTANCE_SIZE = 50
+-- 위쪽: 거리
+local DISTANCE_Y = 4
+local DISTANCE_SIZE = 56
 local DISTANCE_MIN_SIZE = 30
 local DISTANCE_WIDTH = W - 2 * 176 -- 거리 글자가 들어갈 너비 (오른쪽 위 신기록 도장과 겹치지 않게)
-local LINE_Y = 84
 
 -- 시상대: 단 아래 끝을 맞추고 가운데(영웅) 단이 더 높고 넓음
-local PODIUM_BOTTOM = 370
-local PODIUM_GAP = 8
-local HERO_BLOCK = Vector2.new(236, 96)
-local SIDE_BLOCK = Vector2.new(214, 76)
-local HERO_AVATAR = 150
-local SIDE_AVATAR = 124
+local PODIUM_BOTTOM = 414
+local PODIUM_GAP = 10
+local HERO_BLOCK = Vector2.new(236, 84)
+local SIDE_BLOCK = Vector2.new(214, 68)
+local HERO_AVATAR = 186
+local SIDE_AVATAR = 152
 local FEET_SINK = 20 -- 아바타 발이 단 뒤로 살짝 묻힘 (썸네일 아래 여백만큼. 아바타는 단 뒤에 그려서 떠 보이지 않게)
 local NAME_MIN_SIZE = 12
+local SHINE_EVERY = 3.2 -- 받은 사람 단을 빛 띠가 다시 훑는 간격(초)
 
--- 아래쪽: 내 줄
-local DIVIDER_Y = 378
-local ROW_TITLE_X = 56
-local ROW_TEXT_LEFT = 176
-local ROW_TEXT_WIDTH = W - ROW_TEXT_LEFT - 56
-local ROW_MIN_SIZE = 14
-local ROW_MIN_SIZE_EN = 11 -- 영어는 같은 줄이 더 길어서 (보상 줄의 코인 내역) 14 로도 넘치면 여기까지 줄임
+-- 부품 후광 (아바타 칸 한 변 대비): 게임 속 후광처럼 왼쪽 어깨 → 머리 위 → 오른쪽 어깨. 자리 7개 중 가운데(맨 위)는 상 표
+local HALO_CENTER = 0.40 -- 후광 가운데 높이 (아바타 칸 위에서)
+local HALO_RADIUS = 0.53
+local HALO_ICON = 0.23 -- 부품 그림 한 변
+local HALO_MEDAL = 0.30 -- 상 표 한 변
+local HALO_FROM = 194 -- 첫 자리(엔진) 각도: 화면 기준 0 = 오른쪽, 90 = 위 (0 보다 아래면 어깨 쪽)
+local HALO_TO = -14
+local HALO_SLOTS = 7
+local MEDAL_SLOT = 4
+local PART_SLOTS = { 1, 2, 3, 5, 6, 7 } -- 종류 차례 → 자리
 
--- 영웅 색종이: 아바타 가운데에서 위로 터져 나풀나풀 떨어짐 (기준 단위/초)
+-- 아래: 내 보상 칩
+local CHIP_Y = 440
+local CHIP_H = 52
+local CHIP_GAP = 12
+local CHIP_ICON = 32
+local CHIP_TEXT = 26
+local CHIP_MIN_TEXT = 16
+local CHIP_SIDE = 24 -- 칩 줄이 판 가장자리에서 떨어지는 거리 (칩이 많으면 줄 전체를 줄여 이 안에)
+
+-- 영웅 색종이: 아바타 가운데에서 위로 터져 나풀나풀 떨어짐 (기준 단위/초). 금·흰빛만 (Nick: 유치한 색 장식 싫음)
 local CONFETTI_GRAVITY = 900
 local CONFETTI_FALL = 220 -- 떨어지는 빠르기 한도 (공기 저항)
-local CONFETTI_COLORS = { C.Yellow, C.Cyan, C.Pink, C.Green, C.Purple, C.Orange, C.White }
+local CONFETTI_COLORS = { GOLD, C.Yellow, CHAMPAGNE, WHITE }
 
 local AVATAR_URL = "rbxthumb://type=Avatar&id=%d&w=352&h=352"
 
-local LAUNCH_TEXT = {
-	perfect = "완벽한 발사",
-	good = "좋은 발사",
-	early = "이른 발사",
-	late = "늦은 발사",
-	auto = "자동 발사",
-}
+-- 뽑기 슬롯 그림의 빛 칸 (Catalog.SlotArt, GachaSlot 과 같은 칸)
+local SPRITE = { Glow = 30, Star = 31, Rays = 32, Streak = 33 }
 
 -- 시상 3종. order: 나오는 차례(0 부터), side: -1 왼쪽 · 0 가운데 · 1 오른쪽
 type Spec = { key: string, title: string, color: Color3, order: number, side: number }
@@ -89,6 +113,24 @@ local SPECS: { Spec } = {
 }
 ResultsUi.Specs = SPECS
 
+-- 부품 하나 (후광 자리로 날아와 앉음)
+type HaloPart = {
+	holder: Frame,
+	scale: UIScale,
+	glow: GuiObject?,
+	glowAlpha: number,
+	glint: GuiObject?,
+	trail: GuiObject?,
+	pop: GuiObject?,
+	rarity: number,
+	x: number,
+	y: number,
+	fromX: number,
+	fromY: number,
+	start: number, -- 날기 시작 (단이 나온 뒤 초)
+	sounded: boolean,
+}
+
 type Podium = {
 	spec: Spec,
 	at: number, -- 나오는 시각 (판이 나온 뒤 초)
@@ -96,16 +138,29 @@ type Podium = {
 	mine: boolean,
 	x: number,
 	centerY: number, -- 아바타 가운데 높이
+	haloY: number, -- 후광 가운데 높이
+	avatarSize: number,
 	block: Frame,
 	blockSize: Vector2,
+	shine: Frame,
+	title: TextLabel,
+	name: TextLabel?,
 	avatar: Frame,
 	avatarScale: UIScale,
 	image: ImageLabel?,
 	silhouette: Frame,
-	glows: { Frame },
-	badge: Frame?,
-	badgeScale: UIScale?,
-	badgeY: number,
+	backGlow: GuiObject?,
+	beam: GuiObject?,
+	pillar: GuiObject?,
+	ring: Frame?,
+	ringStroke: UIStroke?,
+	medal: Frame,
+	medalScale: UIScale,
+	medalGlow: GuiObject?,
+	twinkle: GuiObject?,
+	medalX: number,
+	medalY: number,
+	parts: { HaloPart },
 	meTag: Frame?,
 	meScale: UIScale?,
 	sounded: boolean,
@@ -113,7 +168,9 @@ type Podium = {
 
 type Piece = { frame: Frame, x: number, y: number, vx: number, vy: number, rot: number, spin: number, sway: number, born: number }
 
-type Row = { title: TextLabel?, text: TextLabel, x: number, y: number, at: number, stroke: number }
+type Mote = { sprite: GuiObject, x: number, y: number, speed: number, sway: number, size: number, phase: number }
+
+type Chip = { frame: Frame, scale: UIScale, fit: number, at: number, label: TextLabel?, coins: number?, sounded: boolean }
 
 type View = {
 	prefix: string,
@@ -121,22 +178,21 @@ type View = {
 	record: boolean,
 	counted: boolean,
 	distance: TextLabel,
-	line: TextLabel,
+	distanceGlow: GuiObject?,
 	stamp: Frame?,
 	stampScale: UIScale?,
 	stampSounded: boolean,
+	floor: GuiObject?,
 	podiums: { Podium },
 	hero: Podium?,
-	rays: { Frame },
-	ring: Frame?,
-	ringStroke: UIStroke?,
+	rays: { GuiObject },
 	confetti: { Piece },
 	confettiDone: boolean,
+	motes: { Mote },
 	rng: Random,
-	badges: TextLabel?,
-	badgesScale: UIScale?,
-	badgesSounded: boolean,
-	rows: { Row },
+	chips: { Chip },
+	spectator: TextLabel?,
+	chipsSounded: boolean,
 }
 
 local panel: Frame
@@ -145,6 +201,12 @@ local pending: any = nil -- 받은 정산 자료
 local showAt = 0 -- 판을 보일 시각 (os.clock)
 local shownAt = 0 -- 판이 처음 보인 시각 (os.clock)
 local view: View? = nil -- 지금 판에 만든 것들
+
+-- 빛 그림 세로 칸 = 종류 차례 (docs/parts/make_glow.py, HaloFx 와 같음)
+local typeRow: { [string]: number } = {}
+for index, info in ipairs(TYPES) do
+	typeRow[info.Id] = index - 1
+end
 
 -- ------------------------------------------------------------ 도우미
 local function clamp01(x: number): number
@@ -162,8 +224,20 @@ local function easeBack(x: number): number
 	return 1 + 2.70158 * u * u * u + 1.70158 * u * u
 end
 
+-- 0 → 1 → 0 (한 번 번쩍)
+local function blip(x: number): number
+	if x <= 0 or x >= 1 then
+		return 0
+	end
+	return math.sin(x * math.pi)
+end
+
 local function mix(a: Color3, b: Color3, t: number): Color3
 	return a:Lerp(b, t)
+end
+
+local function rarityColor(rarity: number): Color3
+	return Catalog.RarityColors[math.clamp(math.floor(rarity), 1, #Catalog.RarityColors)]
 end
 
 -- 아바타 전신 썸네일 주소. 진짜 계정이 아니면(UserId 0 이하) nil
@@ -177,13 +251,27 @@ end
 -- 글자가 width 안에 한 줄로 들어가는 가장 큰 크기: size 에서 2씩 줄여 minSize 까지.
 -- TextScaled 와 UITextSizeConstraint 는 화면 전체를 줄이는 UIScale 아래에서 어떻게 되는지 문서로 확인되지
 -- 않아 쓰지 않고, 글자 너비를 직접 잽니다 (너비는 글자 크기에 비례하므로 기준 단위 그대로 견줌).
+local function textWidth(text: string, size: number): number
+	local ok, bounds = pcall(function()
+		return TextService:GetTextSize(text, size, Ui.Font, Vector2.new(100000, 1000))
+	end)
+	return if ok then bounds.X else #text * size * 0.55
+end
+
+-- 효과음. 시상식 새 소리(효과음 작업, Nick 12-10)가 Config.Sounds 에 있으면 그 소리, 아직 없으면 예전 소리
+-- opts = { pitch = 높이 배율, volume = 크기 배율 } (그 소리를 틀 때만 씀)
+local function cue(name: string, fallback: string, opts: { [string]: number }?)
+	if (Config.Sounds :: any)[name] ~= nil then
+		State.emit("Sound", name, opts)
+	else
+		State.emit("Sound", fallback)
+	end
+end
+
 local function fitSize(text: string, size: number, width: number, minSize: number): number
 	local fit = size
 	while fit > minSize do
-		local ok, bounds = pcall(function()
-			return TextService:GetTextSize(text, fit, Ui.Font, Vector2.new(100000, 1000))
-		end)
-		if not ok or bounds.X <= width then
+		if textWidth(text, fit) <= width then
 			break
 		end
 		fit = math.max(fit - 2, minSize)
@@ -191,11 +279,6 @@ local function fitSize(text: string, size: number, width: number, minSize: numbe
 	return fit
 end
 ResultsUi.fitSize = fitSize
-
-local function rowTextSize(text: string, size: number): number
-	local fit = fitSize(text, size, ROW_TEXT_WIDTH, ROW_MIN_SIZE)
-	return math.min(fit, Ui.fitText(text, fit, ROW_MIN_SIZE_EN, ROW_TEXT_WIDTH)) -- 한국어는 fit 그대로
-end
 
 -- 이름 첫 글자 (실루엣 머리에)
 local function initialOf(name: string): string
@@ -225,7 +308,61 @@ local function gradient(parent: Instance, top: Color3, bottom: Color3)
 	})
 end
 
--- ------------------------------------------------------------ 머리 위 표 (왕관·과녁·하트)
+-- ------------------------------------------------------------ 빛 조각 (뽑기 슬롯 그림의 빛 칸)
+local function hasArt(): boolean
+	return type(Catalog.SlotArt) == "string" and Catalog.SlotArt ~= ""
+end
+
+-- 빛 조각 하나 (가운데 기준, 처음엔 안 보임). 슬롯 그림이 없으면 Glow 만 둥근 판으로(옅게), 나머지는 없음(nil)
+local function sprite(parent: Instance, name: string, kind: string, color: Color3, w: number, h: number, z: number): GuiObject?
+	if hasArt() then
+		local tile = Catalog.SlotTile
+		local index = SPRITE[kind]
+		return Ui.make("ImageLabel", {
+			Name = name,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(w, h),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Image = Catalog.SlotArt,
+			ImageRectOffset = Vector2.new((index % Catalog.SlotGrid) * tile, math.floor(index / Catalog.SlotGrid) * tile),
+			ImageRectSize = Vector2.new(tile, tile),
+			ImageColor3 = color,
+			ImageTransparency = 1,
+			ZIndex = z,
+			Parent = parent,
+		})
+	end
+	if kind ~= "Glow" then
+		return nil
+	end
+	local frame = circle(parent, name, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(w, h),
+		BackgroundColor3 = color,
+		BackgroundTransparency = 1,
+		ZIndex = z,
+	})
+	frame:SetAttribute("Fade", 0.35) -- 번지는 그림이 없어 납작한 원이라 옅게
+	return frame
+end
+
+-- 빛 조각의 진하기 (0 = 안 보임, 1 = 그림 그대로)
+local function setAlpha(obj: GuiObject?, alpha: number)
+	if obj == nil then
+		return
+	end
+	local a = clamp01(alpha)
+	obj.Visible = a > 0.002
+	if obj:IsA("ImageLabel") then
+		obj.ImageTransparency = 1 - a
+	else
+		local fade = obj:GetAttribute("Fade")
+		obj.BackgroundTransparency = 1 - a * (if type(fade) == "number" then fade else 1)
+	end
+end
+
+-- ------------------------------------------------------------ 상 표 (그림이 없으면 예전 도형: 왕관·과녁·하트)
 local function crown(parent: Frame, color: Color3)
 	local base = Ui.frame(parent, "Base", {
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -233,7 +370,7 @@ local function crown(parent: Frame, color: Color3)
 		Size = UDim2.new(0.9, 0, 0.3, 0),
 		BackgroundColor3 = color,
 		BackgroundTransparency = 0,
-		ZIndex = 9,
+		ZIndex = 3,
 	})
 	Ui.corner(base, 2)
 	for i, spot in ipairs({ { 0.2, 0.42 }, { 0.5, 0.28 }, { 0.8, 0.42 } }) do
@@ -244,7 +381,7 @@ local function crown(parent: Frame, color: Color3)
 			Rotation = 45,
 			BackgroundColor3 = color,
 			BackgroundTransparency = 0,
-			ZIndex = 9,
+			ZIndex = 3,
 		})
 		Ui.make("UIAspectRatioConstraint", { AspectRatio = 1, Parent = tip })
 		Ui.corner(tip, 2)
@@ -258,7 +395,7 @@ local function target(parent: Frame, color: Color3)
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.86, 0.86),
 		BackgroundTransparency = 1,
-		ZIndex = 9,
+		ZIndex = 3,
 	})
 	Ui.make("UIAspectRatioConstraint", { AspectRatio = 1, Parent = ring })
 	Ui.stroke(ring, color, 3, 0)
@@ -268,79 +405,203 @@ local function target(parent: Frame, color: Color3)
 		Size = UDim2.fromScale(0.32, 0.32),
 		BackgroundColor3 = color,
 		BackgroundTransparency = 0,
-		ZIndex = 9,
+		ZIndex = 3,
 	})
 	Ui.make("UIAspectRatioConstraint", { AspectRatio = 1, Parent = dot })
 end
 
-local BADGE_ICON = 48 -- GPT 그림(UiIcons, Nick 12-09)이 있을 때 머리 위 표 크기
-
-local function buildBadge(spec: Spec, x: number, y: number): (Frame, UIScale)
-	local icon = UiIcons.has(spec.key)
-	local badge = Ui.frame(panel, "Badge_" .. spec.key, {
+-- 상 표 그림 (holder 를 꽉 채움). 받은 사람이 없으면 흐린 회색
+local function medalArt(holder: Frame, spec: Spec, px: number, winner: boolean)
+	local icon = UiIcons.make(holder, spec.key, px, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		-- 그림 표는 커서 아래 끝이 예전 표와 같은 높이가 되게 올림 (아바타 머리를 덜 가림)
-		Position = UDim2.fromOffset(x, if icon then y - 11 else y),
-		Size = if icon then UDim2.fromOffset(BADGE_ICON, BADGE_ICON) else UDim2.fromOffset(30, 26),
-		ZIndex = 9,
-		Visible = false,
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 3,
 	})
-	local scale = Ui.make("UIScale", { Scale = 0, Parent = badge })
 	if icon then
-		UiIcons.make(badge, spec.key, BADGE_ICON, { Size = UDim2.fromScale(1, 1), ZIndex = 9 })
-	elseif spec.key == "Hero" then
-		crown(badge, spec.color)
+		if not winner then
+			icon.ImageColor3 = Color3.fromRGB(70, 78, 100)
+			icon.ImageTransparency = 0.35
+		end
+		return
+	end
+	local color = if winner then spec.color else C.Line
+	if spec.key == "Hero" then
+		crown(holder, color)
 	elseif spec.key == "King" then
-		target(badge, spec.color)
+		target(holder, color)
 	else
-		local heart = Ui.heart(badge, 26, spec.color)
+		local heart = Ui.heart(holder, math.floor(px * 0.6), color)
 		heart.Position = UDim2.fromScale(0.5, 0.5)
-		heart.ZIndex = 9
+		heart.ZIndex = 3
 		for _, piece in ipairs(heart:GetChildren()) do
 			if piece:IsA("GuiObject") then
-				piece.ZIndex = 9
+				piece.ZIndex = 3
 			end
 		end
 	end
-	return badge, scale
+end
+
+-- ------------------------------------------------------------ 부품 그림 (후광과 같은 그림·빛)
+local LAYERS = { "Metal", "Paint", "Light" } -- 부품 그림 층 (PartIcon 과 같은 차례: 금속 → 칠 → 빛)
+
+-- 받은 사람의 그 종류 부품 (정산 자료 gear[i] = { r = 희귀도, l = 모양 Id }). 모양이 그 종류·희귀도가 아니면 그 희귀도의 첫 부품
+local function variantOf(typeId: string, entry: any): (Catalog.Variant?, number)
+	local rarity = 1
+	if type(entry) == "table" and type(entry.r) == "number" and entry.r == entry.r then
+		rarity = math.clamp(math.floor(entry.r), 1, #Catalog.RarityColors)
+	end
+	local variant = if type(entry) == "table" then Catalog.get(entry.l) else nil
+	if variant and variant.Type == typeId and variant.Rarity == rarity then
+		return variant, rarity
+	end
+	return Catalog.ofRarity(typeId, rarity)[1], rarity
+end
+
+-- 그림 3층 (금속·칠·빛, PartIcon 과 같은 칸·색). 그림 Id 가 없으면 도감 아이콘 칸 그대로
+local function partArt(holder: Frame, variant: Catalog.Variant, px: number)
+	local image = Catalog.IconImages[variant.Type]
+	if image == nil or image == "" then
+		local tile = PartIcon.make(holder, variant, px)
+		tile.AnchorPoint = Vector2.new(0.5, 0.5)
+		tile.Position = UDim2.fromScale(0.5, 0.5)
+		tile.ZIndex = 3
+		return
+	end
+	local paint = variant.Look
+	local shape = math.clamp(math.floor(paint.Shape), 1, Catalog.Shapes)
+	local tile = Catalog.IconTile
+	local colors = {
+		WHITE:Lerp(paint.Accent, 0.25), -- 금속: 장식 색을 조금
+		paint.Main, -- 칠
+		paint.Glow:Lerp(WHITE, 0.15), -- 빛: 조금 더 밝게
+	}
+	for layer = 1, 3 do
+		local n = (shape - 1) * 3 + (layer - 1)
+		Ui.make("ImageLabel", {
+			Name = LAYERS[layer],
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Image = image,
+			ImageRectOffset = Vector2.new((n % Catalog.IconGrid) * tile, math.floor(n / Catalog.IconGrid) * tile),
+			ImageRectSize = Vector2.new(tile, tile),
+			ImageColor3 = colors[layer],
+			ZIndex = 2 + layer,
+			Parent = holder,
+		})
+	end
+end
+
+-- 아이템 모양 빛 (희귀도 색). 일반은 후광엔 빛이 없지만 어두운 판에서 모양이 보이게 옅게.
+-- 빛 그림이 없으면 둥근 빛 조각. 돌려주는 값: 빛, 다 나왔을 때 진하기
+local function partGlow(holder: Frame, variant: Catalog.Variant, rarity: number): (GuiObject?, number)
+	local look = HALO.Looks[rarity] or HALO.Looks[1]
+	local size = HALO.GlowCanvas * (look.Glow or 1)
+	local alpha = if look.Glow then 1 - look.GlowTransparency else 0.4
+	local color = rarityColor(rarity)
+	local image = HALO.GlowImage
+	if type(image) == "string" and image ~= "" then
+		local tile = HALO.GlowTile
+		local shape = math.clamp(math.floor(variant.Look.Shape), 1, Catalog.Shapes)
+		local glow = Ui.make("ImageLabel", {
+			Name = "Glow",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(size, size),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Image = image,
+			ImageRectOffset = Vector2.new((shape - 1) * tile, (typeRow[variant.Type] or 0) * tile),
+			ImageRectSize = Vector2.new(tile, tile),
+			ImageColor3 = color,
+			ImageTransparency = 1,
+			ZIndex = 1,
+			Parent = holder,
+		})
+		return glow, alpha
+	end
+	local glow = sprite(holder, "Glow", "Glow", color, 1, 1, 1)
+	if glow then
+		glow.Position = UDim2.fromScale(0.5, 0.5)
+		glow.Size = UDim2.fromScale(size * 1.3, size * 1.3)
+	end
+	return glow, alpha
 end
 
 -- ------------------------------------------------------------ 시상 내용
--- 구원자 줄의 부스터 이름. 한국어는 "터보 엔진으로". 영어는 짧은 이름 (Rescue Fuel → Rescue, 영어 표의 "short|…"):
--- 시상 칸이 좁아서 긴 이름이면 줄이 가장 작은 글자가 되고, 'Resonance Core +123.4K km · Thanks 49' 는 그러고도 끝이 잘림
-local function itemText(item: string): string
-	return if Lang.Code == "ko" then Fmt.josa(item, "으로", "로") else Lang.t(item, "short")
+-- 받은 사람(없으면 nil), 이름
+local function awardWinner(spec: Spec, common: any): (any, string)
+	local info = if spec.key == "Hero" then common.hero elseif spec.key == "King" then common.king else common.savior
+	if type(info) == "table" then
+		return info, Lang.name(info.name)
+	end
+	return nil, ""
 end
 
--- 받은 사람(없으면 nil), 이름 줄, 내용 줄
-local function awardText(spec: Spec, common: any): (any, string, string)
-	if spec.key == "Hero" then
-		local hero = common.hero
-		if type(hero) == "table" then
-			return hero, Lang.name(hero.name), Lang.f("기여 %s", Fmt.km(hero.value))
-		end
-	elseif spec.key == "King" then
-		local king = common.king
-		if type(king) == "table" then
-			return king, Lang.name(king.name), Lang.f("%d연속 성공", king.value)
-		end
-	else
-		local savior = common.savior
-		if type(savior) == "table" then
-			local item = if type(common.saviorItem) == "string" and common.saviorItem ~= "" then common.saviorItem else "부스터"
-			return savior, Lang.name(savior.name), Lang.f("%s +%s · 감사 %d", itemText(item), Fmt.km(savior.extra), savior.value)
-		end
-		local botSave = common.botSave
-		if type(botSave) == "table" and type(botSave.km) == "number" and botSave.km > 0 then
-			return nil, Lang.t("없음"), Lang.f("봇의 %s +%s", itemText(tostring(botSave.item)), Fmt.km(botSave.km))
+-- 후광 자리 k (1 ~ HALO_SLOTS) 의 판 좌표
+local function slotPos(cx: number, cy: number, radius: number, k: number): (number, number)
+	local angle = math.rad(HALO_FROM + (HALO_TO - HALO_FROM) * (k - 1) / (HALO_SLOTS - 1))
+	return cx + math.cos(angle) * radius, cy - math.sin(angle) * radius
+end
+
+local function buildPart(p: any, index: number, entry: any, cx: number, cy: number, radius: number, px: number): HaloPart?
+	local info = TYPES[index]
+	local variant, rarity = variantOf(info.Id, entry)
+	if variant == nil then
+		return nil
+	end
+	local x, y = slotPos(cx, cy, radius, PART_SLOTS[index])
+	local look = HALO.Looks[rarity] or HALO.Looks[1]
+	-- 꼬리: 날아오는 길을 따라 늘어나는 빛 (밝은 끝이 앞)
+	local trail = sprite(panel, "PartTrail", "Streak", mix(rarityColor(rarity), WHITE, 0.45), 10, px * 0.55, 5)
+	local holder = Ui.frame(panel, "Part_" .. info.Id, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(px, px),
+		ZIndex = 6,
+		Visible = false,
+	})
+	holder:SetAttribute("Variant", variant.Id)
+	holder:SetAttribute("Rarity", rarity)
+	local scale = Ui.make("UIScale", { Scale = 0, Parent = holder })
+	local glow, glowAlpha = partGlow(holder, variant, rarity)
+	local glint = nil
+	if look.Glint then
+		glint = sprite(holder, "Glint", "Star", mix(WHITE, rarityColor(rarity), 0.25), px * look.Glint, px * look.Glint, 2)
+		if glint then
+			glint.Position = UDim2.fromScale(0.5, 0.5)
 		end
 	end
-	return nil, Lang.t("없음"), ""
+	partArt(holder, variant, px)
+	-- 도착 반짝 (희귀도가 높을수록 크게)
+	local pop = sprite(panel, "PartPop", if rarity >= 4 then "Rays" else "Star", mix(WHITE, rarityColor(rarity), 0.3), px, px, 7)
+	if pop then
+		pop.Position = UDim2.fromOffset(x, y)
+	end
+	return {
+		holder = holder,
+		scale = scale,
+		glow = glow,
+		glowAlpha = glowAlpha,
+		glint = glint,
+		trail = trail,
+		pop = pop,
+		rarity = rarity,
+		x = x,
+		y = y,
+		fromX = cx,
+		fromY = cy + radius * 0.25,
+		start = R.PartsAt + (index - 1) * R.PartGap,
+		sounded = false,
+	}
 end
 
 local function buildPodium(spec: Spec, common: any): Podium
 	local hero = spec.side == 0
-	local winnerInfo, nameText, statText = awardText(spec, common)
+	local winnerInfo, nameText = awardWinner(spec, common)
 	local winner = winnerInfo ~= nil
 	local mine = winner and winnerInfo.userId == player.UserId
 	local size = if hero then HERO_BLOCK else SIDE_BLOCK
@@ -349,25 +610,30 @@ local function buildPodium(spec: Spec, common: any): Podium
 	local avatarSize = if hero then HERO_AVATAR else SIDE_AVATAR
 	local avatarTop = blockTop + FEET_SINK - avatarSize
 	local centerY = avatarTop + avatarSize * 0.5
+	local haloY = avatarTop + avatarSize * HALO_CENTER
+	local radius = avatarSize * HALO_RADIUS
 	local accent = if winner then spec.color else C.Line
 
-	-- 뒤 빛무리 (겹친 원 3개)
-	local glows = {}
+	-- 위에서 내리는 빛 기둥 · 뒤 빛무리 (받은 사람이 있을 때). 빛은 모두 판 안에서 끝남 (판 밖 화면·위쪽 안내 띠를 덮지 않게)
+	local beam, backGlow, pillar = nil, nil, nil
 	if winner then
-		for i, k in ipairs({ 0.8, 1.08, 1.36 }) do
-			local d = avatarSize * k
-			glows[i] = circle(panel, "Glow", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromOffset(x, centerY),
-				Size = UDim2.fromOffset(d, d),
-				BackgroundColor3 = spec.color,
-				BackgroundTransparency = 1,
-				ZIndex = 3,
-			})
+		beam = sprite(panel, "Beam", "Glow", mix(spec.color, WHITE, 0.35), avatarSize * 1.05, blockTop, 2)
+		if beam then
+			beam.Position = UDim2.fromOffset(x, blockTop * 0.5)
+		end
+		backGlow = sprite(panel, "Glow", "Glow", spec.color, avatarSize * 1.85, avatarSize * 1.85, 3)
+		if backGlow then
+			backGlow.Position = UDim2.fromOffset(x, haloY)
+		end
+		-- 단이 오를 때 위로 솟는 빛줄기 (꼬리 그림을 세워서: 밝은 끝이 위)
+		pillar = sprite(panel, "Pillar", "Streak", mix(spec.color, WHITE, 0.5), blockTop - 8, avatarSize * 0.7, 7)
+		if pillar then
+			pillar.Rotation = -90
+			pillar.Position = UDim2.fromOffset(x, blockTop * 0.5)
 		end
 	end
 
-	-- 단: 위가 상 색으로 살짝 물든 판, 윗면에 상 색 띠, 안에 상 이름·받은 사람·내용
+	-- 단: 위가 상 색으로 살짝 물든 판, 윗면에 상 색 띠, 안에 상 이름(작게)·받은 사람 이름
 	local block = Ui.frame(panel, "Podium_" .. spec.key, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromOffset(x, PODIUM_BOTTOM),
@@ -378,44 +644,57 @@ local function buildPodium(spec: Spec, common: any): Podium
 		ZIndex = 5,
 		Visible = false,
 	})
-	Ui.corner(block, 10)
-	gradient(block, mix(C.PanelLight, accent, if winner then 0.22 else 0.05), mix(C.Panel, accent, if winner then 0.06 else 0))
-	Ui.stroke(block, if mine then C.Pink else accent, if mine then 3 else 1.5, if mine then 0 elseif winner then 0.25 else 0.55)
+	Ui.corner(block, 12)
+	gradient(block, mix(C.PanelLight, accent, if winner then 0.26 else 0.05), mix(C.Panel, accent, if winner then 0.05 else 0))
+	Ui.stroke(block, if mine then C.Pink else accent, if mine then 3 else 1.5, if mine then 0 elseif winner then 0.2 else 0.55)
 	local band = Ui.frame(block, "Band", {
-		Position = UDim2.fromOffset(10, 0),
-		Size = UDim2.new(1, -20, 0, 4),
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -24, 0, 3),
 		BackgroundColor3 = accent,
 		BackgroundTransparency = if winner then 0 else 0.4,
 		ZIndex = 5,
 	})
 	Ui.corner(band, 2)
+	-- 단이 다 오르면 한 번 훑고 지나가는 빛 띠 (판 밖은 잘림)
+	local shine = Ui.frame(block, "Shine", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromOffset(-60, 0),
+		Size = UDim2.new(0, 46, 1, 0),
+		BackgroundColor3 = C.White,
+		BackgroundTransparency = if winner then 0.55 else 1,
+		ZIndex = 6,
+	})
+	Ui.make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Parent = shine,
+	})
 	-- 폰에서는 화면 전체가 0.5배쯤 줄어드므로 작은 글자도 16 이상
-	local titleSize = if hero then 18 else 16
-	local nameSize = if hero then 24 else 20
-	local statSize = if hero then 18 else 16
-	local inner = size.X - 16
-	local nameY = if hero then 30 else 24
-	local statY = if hero then 61 else 50
-	Ui.label(block, "AwardTitle", Lang.t(spec.title, "award"), titleSize, {
-		Position = UDim2.fromOffset(0, 8),
+	local titleSize = if hero then 17 else 16
+	local nameSize = if hero then 26 else 22
+	local inner = size.X - 20
+	local titleY = if hero then 12 else 9
+	local title = Ui.label(block, "AwardTitle", Lang.t(spec.title, "award"), titleSize, {
+		Position = UDim2.fromOffset(0, titleY),
 		Size = UDim2.new(1, 0, 0, titleSize + 4),
-		TextColor3 = if winner then spec.color else C.Dim,
-		ZIndex = 5,
+		TextColor3 = if winner then spec.color else C.Line,
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+		ZIndex = 7,
 	})
-	Ui.label(block, "AwardName", nameText, fitSize(nameText, nameSize, inner, NAME_MIN_SIZE), {
-		Position = UDim2.fromOffset(8, nameY),
-		Size = UDim2.fromOffset(inner, nameSize + 6),
-		TextColor3 = if winner then C.Text else C.Dim,
-		TextTruncate = Enum.TextTruncate.AtEnd, -- 가장 작게 해도 넘치면 끝을 줄임
-		ZIndex = 5,
-	})
-	if statText ~= "" then
-		Ui.label(block, "AwardStat", statText, fitSize(statText, statSize, inner, NAME_MIN_SIZE), {
-			Position = UDim2.fromOffset(8, statY),
-			Size = UDim2.fromOffset(inner, statSize + 4),
-			TextColor3 = if winner then spec.color else C.Dim,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			ZIndex = 5,
+	local name = nil
+	if winner then
+		name = Ui.label(block, "AwardName", nameText, fitSize(nameText, nameSize, inner, NAME_MIN_SIZE), {
+			Position = UDim2.fromOffset(10, titleY + titleSize + 6),
+			Size = UDim2.fromOffset(inner, nameSize + 6),
+			TextColor3 = C.Text,
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+			TextTruncate = Enum.TextTruncate.AtEnd, -- 가장 작게 해도 넘치면 끝을 줄임
+			ZIndex = 7,
 		})
 	end
 
@@ -436,7 +715,7 @@ local function buildPodium(spec: Spec, common: any): Podium
 		Position = UDim2.fromScale(0.5, 0.08),
 		Size = UDim2.fromScale(0.32, 0.32),
 		BackgroundColor3 = tint,
-		BackgroundTransparency = if winner then 0.35 else 0.55,
+		BackgroundTransparency = if winner then 0.35 else 0.6,
 		ZIndex = 6,
 	})
 	local body = Ui.frame(silhouette, "Body", {
@@ -444,7 +723,7 @@ local function buildPodium(spec: Spec, common: any): Podium
 		Position = UDim2.fromScale(0.5, 0.43),
 		Size = UDim2.fromScale(0.48, 0.5),
 		BackgroundColor3 = tint,
-		BackgroundTransparency = if winner then 0.35 else 0.55,
+		BackgroundTransparency = if winner then 0.35 else 0.6,
 		ZIndex = 6,
 	})
 	Ui.make("UICorner", { CornerRadius = UDim.new(0.3, 0), Parent = body })
@@ -467,28 +746,76 @@ local function buildPodium(spec: Spec, common: any): Podium
 		})
 	end
 
-	-- 머리 위 표 (받은 사람이 있을 때)
-	local badge, badgeScale = nil, nil
-	local badgeY = avatarTop - 4
+	-- 상 표: 후광 맨 위 가운데 (받은 사람이 없으면 흐린 회색으로 빈 자리)
+	local medalPx = math.floor(avatarSize * HALO_MEDAL + 0.5)
+	local medalX, medalY = slotPos(x, haloY, radius, MEDAL_SLOT)
+	local medalGlow = nil
 	if winner then
-		badge, badgeScale = buildBadge(spec, x, badgeY)
+		medalGlow = sprite(panel, "MedalGlow", "Glow", spec.color, medalPx * 2.4, medalPx * 2.4, 6)
+		if medalGlow then
+			medalGlow.Position = UDim2.fromOffset(medalX, medalY)
+		end
+	end
+	local medal = Ui.frame(panel, "Badge_" .. spec.key, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(medalX, medalY),
+		Size = UDim2.fromOffset(medalPx, medalPx),
+		ZIndex = 8,
+		Visible = false,
+	})
+	local medalScale = Ui.make("UIScale", { Scale = 0, Parent = medal })
+	medalArt(medal, spec, medalPx, winner)
+	-- 영웅 상 표 위에서 가끔 반짝이는 별
+	local twinkle = nil
+	if winner and hero then
+		twinkle = sprite(panel, "Twinkle", "Star", WHITE, medalPx * 1.3, medalPx * 1.3, 9)
+		if twinkle then
+			twinkle.Position = UDim2.fromOffset(medalX + medalPx * 0.3, medalY - medalPx * 0.28)
+		end
 	end
 
-	-- 내가 받은 상: 분홍 '나' 딱지 (다른 화면의 내 칸 표시와 같은 색)
+	-- 장착 부품 6개 (받은 사람이 있고 정산 자료에 부품이 있을 때)
+	local parts: { HaloPart } = {}
+	local gear = if winner then winnerInfo.gear else nil
+	if type(gear) == "table" then
+		local px = math.floor(avatarSize * HALO_ICON + 0.5)
+		for index = 1, #TYPES do
+			local part = buildPart(nil, index, gear[index], x, haloY, radius, px)
+			if part then
+				table.insert(parts, part)
+			end
+		end
+	end
+
+	-- 번쩍 고리 (받은 사람이 나올 때 한 번 퍼짐)
+	local ring, ringStroke = nil, nil
+	if winner then
+		ring = circle(panel, "FlashRing", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x, haloY),
+			Size = UDim2.fromOffset(40, 40),
+			BackgroundTransparency = 1,
+			ZIndex = 7,
+			Visible = false,
+		})
+		ringStroke = Ui.stroke(ring :: Frame, mix(spec.color, WHITE, 0.3), if hero then 5 else 3, 0)
+	end
+
+	-- 내가 받은 상: 단 오른쪽 위 모서리에 분홍 '나' 딱지 (다른 화면의 내 칸 표시와 같은 색)
 	local meTag, meScale = nil, nil
 	if mine then
 		meTag = Ui.frame(panel, "MeTag", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(x + avatarSize * 0.36, avatarTop + avatarSize * 0.3),
-			Size = UDim2.fromOffset(36, 24),
+			Position = UDim2.fromOffset(x + size.X / 2 - 22, blockTop + 2),
+			Size = UDim2.fromOffset(40, 24),
 			BackgroundColor3 = C.Pink,
 			BackgroundTransparency = 0,
-			ZIndex = 10,
+			ZIndex = 9,
 			Visible = false,
 		})
 		Ui.corner(meTag :: Frame, 12)
 		Ui.stroke(meTag :: Frame, C.White, 2, 0)
-		Ui.label(meTag :: Frame, "Text", Lang.t("나"), 16, { ZIndex = 11, TextStrokeTransparency = 1 })
+		Ui.label(meTag :: Frame, "Text", Lang.t("나"), 16, { ZIndex = 10, TextStrokeTransparency = 1 })
 		meScale = Ui.make("UIScale", { Scale = 0, Parent = meTag })
 	end
 
@@ -499,74 +826,192 @@ local function buildPodium(spec: Spec, common: any): Podium
 		mine = mine,
 		x = x,
 		centerY = centerY,
+		haloY = haloY,
+		avatarSize = avatarSize,
 		block = block,
 		blockSize = size,
+		shine = shine,
+		title = title,
+		name = name,
 		avatar = avatar,
 		avatarScale = avatarScale,
 		image = image,
 		silhouette = silhouette,
-		glows = glows,
-		badge = badge,
-		badgeScale = badgeScale,
-		badgeY = badgeY,
+		backGlow = backGlow,
+		beam = beam,
+		pillar = pillar,
+		ring = ring,
+		ringStroke = ringStroke,
+		medal = medal,
+		medalScale = medalScale,
+		medalGlow = medalGlow,
+		twinkle = twinkle,
+		medalX = medalX,
+		medalY = medalY,
+		parts = parts,
 		meTag = meTag,
 		meScale = meScale,
 		sounded = false,
 	}
 end
 
--- 영웅 뒤 빛줄기 (막대 6개가 가운데에서 겹쳐 12갈래)
-local function buildRays(x: number, y: number): { Frame }
-	local rays = {}
-	for i = 1, 6 do
-		local bar = Ui.frame(panel, "Ray", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(x, y),
-			Size = UDim2.fromOffset(22, 250),
-			Rotation = (i - 1) * 30,
-			BackgroundColor3 = C.Yellow,
-			BackgroundTransparency = 1,
-			ZIndex = 2,
+-- ------------------------------------------------------------ 내 보상 칩 (그림 + 숫자)
+local function chipFrame(name: string, width: number, at: number, accent: Color3?): (Frame, UIScale)
+	local frame = Ui.frame(panel, name, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(width, CHIP_H),
+		BackgroundColor3 = C.PanelLight,
+		BackgroundTransparency = 0.15,
+		ZIndex = 9,
+		Visible = false,
+	})
+	Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = frame })
+	gradient(frame, Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 165))
+	Ui.stroke(frame, accent or C.Line, 1.5, if accent then 0.35 else 0.5)
+	local scale = Ui.make("UIScale", { Scale = 0, Parent = frame })
+	return frame, scale
+end
+
+-- 그림 + 글자 칩 하나. 그림이 없으면 글자만
+local function textChip(chips: { Chip }, name: string, icon: string, text: string, color: Color3, at: number, coins: number?): Chip
+	local hasIcon = UiIcons.has(icon)
+	local size = fitSize(text, CHIP_TEXT, 220, CHIP_MIN_TEXT)
+	size = math.min(size, Ui.fitText(text, size, CHIP_MIN_TEXT, 220))
+	local tw = math.ceil(textWidth(text, size))
+	local left = if hasIcon then 10 + CHIP_ICON + 8 else 18
+	local width = left + tw + 18
+	local frame, scale = chipFrame(name, width, at, nil)
+	if hasIcon then
+		UiIcons.make(frame, icon, CHIP_ICON, {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 10, 0.5, 0),
+			ZIndex = 10,
 		})
-		Ui.make("UIGradient", {
-			Rotation = 90,
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.5, 0.2),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-			Parent = bar,
-		})
-		rays[i] = bar
 	end
-	return rays
+	local label = Ui.label(frame, "Text", text, size, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, left, 0.5, 0),
+		Size = UDim2.fromOffset(tw + 4, CHIP_H),
+		TextColor3 = color,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextStrokeTransparency = 0.5,
+		ZIndex = 10,
+	})
+	local chip = { frame = frame, scale = scale, fit = 1, at = at, label = label, coins = coins, sounded = false }
+	table.insert(chips, chip)
+	return chip
+end
+
+-- 내가 받은 상 표만 (글자 없음)
+local function medalChip(chips: { Chip }, spec: Spec, at: number)
+	local frame, scale = chipFrame("Chip_" .. spec.key, CHIP_H, at, spec.color)
+	local glow = sprite(frame, "Glow", "Glow", spec.color, CHIP_H * 1.6, CHIP_H * 1.6, 9)
+	if glow then
+		glow.Position = UDim2.fromScale(0.5, 0.5)
+		setAlpha(glow, 0.45)
+	end
+	local holder = Ui.frame(frame, "Medal", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(CHIP_H - 10, CHIP_H - 10),
+		ZIndex = 10,
+	})
+	medalArt(holder, spec, CHIP_H - 10, true)
+	table.insert(chips, { frame = frame, scale = scale, fit = 1, at = at, label = nil, coins = nil, sounded = false })
+end
+
+local function buildChips(me: any, common: any): ({ Chip }, TextLabel?)
+	local chips: { Chip } = {}
+	if me == nil then
+		local note = Ui.label(panel, "Spectator", Lang.t("관전했습니다. 다음 판에 탑승하면 보상을 받습니다."), 22, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(W / 2, CHIP_Y + CHIP_H / 2),
+			Size = UDim2.fromOffset(W - 68, 30),
+			TextColor3 = C.Dim,
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+			ZIndex = 9,
+			Visible = false,
+		})
+		note.TextSize = fitSize(note.Text, 22, W - 68, 16)
+		return chips, note
+	end
+	local at = R.MineAt
+	for _, spec in ipairs({ SPECS[3], SPECS[1], SPECS[2] }) do -- 영웅 · 미션왕 · 구원자
+		local won = (spec.key == "Hero" and me.isHero) or (spec.key == "King" and me.isKing) or (spec.key == "Savior" and me.isSavior)
+		if won then
+			medalChip(chips, spec, at)
+			at += R.MineGap
+		end
+	end
+	local coins = if type(me.coins) == "number" then me.coins else 0
+	local coinChip = textChip(chips, "Chip_Coins", "Coin", "+" .. Fmt.comma(coins), C.Yellow, at, coins)
+	-- 주말 이벤트 2배 판 (Nick 12-09, Config.WeekendEvent): 코인 칩 오른쪽 위에 작은 '×2'
+	local boost = if type(common.eventBoost) == "number" then common.eventBoost else 1
+	if boost > 1 then
+		local tag = Ui.frame(coinChip.frame, "Boost", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -6, 0, 4),
+			Size = UDim2.fromOffset(40, 22),
+			BackgroundColor3 = C.Yellow,
+			BackgroundTransparency = 0,
+			ZIndex = 11,
+		})
+		Ui.corner(tag, 11)
+		Ui.label(tag, "Text", string.format("×%d", math.floor(boost + 0.5)), 16, {
+			TextColor3 = Color3.fromRGB(70, 40, 0),
+			TextStrokeTransparency = 1,
+			ZIndex = 12,
+		})
+	end
+	at += R.MineGap
+	if type(me.tickets) == "number" and me.tickets > 0 then
+		textChip(chips, "Chip_Tickets", "Ticket", "+" .. Fmt.comma(me.tickets), C.Cyan, at, nil)
+		at += R.MineGap
+	end
+	if me.newBest then
+		textChip(chips, "Chip_Best", "Trophy", Lang.t("최고 기록 갱신!"), C.Yellow, at, nil)
+		at += R.MineGap
+	end
+	if me.afk then
+		textChip(chips, "Chip_Afk", "", Lang.t("자리 비움: 코인 절반"), C.Dim, at, nil)
+	end
+	-- 가운데 맞춰 한 줄로. 칩이 많아(상 표 여럿 + 최고 기록 + 자리 비움 등) 판보다 넓으면 줄 전체를 같은 비율로 줄임
+	local total = -CHIP_GAP
+	for _, chip in ipairs(chips) do
+		total += chip.frame.Size.X.Offset + CHIP_GAP
+	end
+	local fit = math.min(1, (W - 2 * CHIP_SIDE) / math.max(1, total))
+	local left = (W - total * fit) / 2
+	for _, chip in ipairs(chips) do
+		local width = chip.frame.Size.X.Offset
+		chip.frame.Position = UDim2.fromOffset(left + width * fit / 2, CHIP_Y + CHIP_H / 2)
+		chip.fit = fit
+		left += (width + CHIP_GAP) * fit
+	end
+	return chips, nil
 end
 
 -- ------------------------------------------------------------ 만들기
-local function resultRow(rows: { Row }, y: number, at: number, title: string, text: string, color: Color3, size: number)
-	local titleLabel = Ui.label(panel, "RowTitle", title, 18, {
-		Position = UDim2.fromOffset(ROW_TITLE_X, y),
-		Size = UDim2.fromOffset(ROW_TEXT_LEFT - ROW_TITLE_X - 8, size + 8),
-		TextColor3 = C.Dim,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTransparency = 1,
-		TextStrokeTransparency = 1,
-		ZIndex = 5,
-		Visible = false,
-	})
-	-- 이름이 길면 판 밖으로 나가는 대신 글자를 줄여 한 줄에 맞춤 (가장 클 때가 size, 뒤쪽 숫자가 잘리지 않음)
-	local textLabel = Ui.label(panel, "RowText", text, rowTextSize(text, size), {
-		Position = UDim2.fromOffset(ROW_TEXT_LEFT, y),
-		Size = UDim2.fromOffset(ROW_TEXT_WIDTH, size + 8),
-		TextColor3 = color,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd, -- 가장 작게 해도 넘치면 끝을 줄임
-		TextTransparency = 1,
-		TextStrokeTransparency = 1,
-		ZIndex = 5,
-		Visible = false,
-	})
-	table.insert(rows, { title = titleLabel, text = textLabel, x = ROW_TEXT_LEFT, y = y, at = at, stroke = 0.6 })
+local function buildMotes(rng: Random): { Mote }
+	local motes = {}
+	for i = 1, R.Motes do
+		local size = rng:NextNumber(5, 11)
+		local color = if i % 3 == 0 then WHITE else CHAMPAGNE
+		local spark = sprite(panel, "Mote", "Glow", color, size * 2.2, size * 2.2, 2)
+		if spark then
+			table.insert(motes, {
+				sprite = spark,
+				x = rng:NextNumber(30, W - 30),
+				y = rng:NextNumber(90, PODIUM_BOTTOM),
+				speed = rng:NextNumber(14, 30),
+				sway = rng:NextNumber(6, 16),
+				size = size,
+				phase = rng:NextNumber(0, 6.28),
+			})
+		end
+	end
+	return motes
 end
 
 local function build(data: any): View
@@ -574,30 +1019,35 @@ local function build(data: any): View
 	local common = data.common
 	local me = data.me
 	local record = common.newServerBest == true
+	local rng = Random.new(math.floor((tonumber(common.round) or 0) * 7919 + 17))
 
-	Ui.corner(panel, 14)
+	Ui.corner(panel, 16)
 	-- 판 바탕: 위가 살짝 밝은 남색. 서버 신기록이면 금색 테두리
 	Ui.make("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(32, 36, 66)),
-			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(17, 20, 35)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 14, 24)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 34, 64)),
+			ColorSequenceKeypoint.new(0.6, Color3.fromRGB(16, 19, 34)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(11, 13, 23)),
 		}),
 		Parent = panel,
 	})
-	Ui.stroke(panel, if record then C.Yellow else C.Line, 2, 0)
+	Ui.stroke(panel, if record then C.Yellow else C.Line, 2, if record then 0 else 0.2)
 	panelScale = Ui.make("UIScale", { Scale = 0.9, Parent = panel })
 
-	-- 위쪽
-	Ui.label(panel, "Head", Lang.f("%d판 결과", common.round), 18, {
-		Position = UDim2.fromOffset(0, HEAD_Y),
-		Size = UDim2.new(1, 0, 0, 22),
-		TextColor3 = C.Dim,
-		ZIndex = 5,
-	})
+	-- 무대 바닥 빛 (단 아래로 넓게 퍼짐)
+	local floor = sprite(panel, "Floor", "Glow", Color3.fromRGB(110, 130, 255), W * 0.98, 120, 1)
+	if floor then
+		floor.Position = UDim2.fromOffset(W / 2, PODIUM_BOTTOM + 4)
+	end
+
+	-- 위쪽: 거리 숫자 하나
 	local prefix = if common.escaped then Lang.t("탈출 성공! ") else ""
 	local final = prefix .. Fmt.km(common.km)
+	local distanceGlow = sprite(panel, "DistanceGlow", "Glow", GOLD, 420, 72, 4)
+	if distanceGlow then
+		distanceGlow.Position = UDim2.fromOffset(W / 2, DISTANCE_Y + DISTANCE_SIZE / 2 + 4)
+	end
 	local distance = Ui.label(panel, "Distance", prefix .. Fmt.km(0), fitSize(final, DISTANCE_SIZE, DISTANCE_WIDTH, DISTANCE_MIN_SIZE), {
 		Position = UDim2.fromOffset(0, DISTANCE_Y),
 		Size = UDim2.new(1, 0, 0, DISTANCE_SIZE + 8),
@@ -605,35 +1055,28 @@ local function build(data: any): View
 		TextStrokeTransparency = 0.4,
 		ZIndex = 5,
 	})
-	local lineText = Lang.f("%s · 비행 %d초 · 팀 성공률 %s · %s", common.stageName, math.floor(common.seconds + 0.5), Fmt.percent(common.teamRate), LAUNCH_TEXT[common.launch] or "")
-	local line = Ui.label(panel, "Line", lineText, 18, {
-		Position = UDim2.fromOffset(0, LINE_Y),
-		Size = UDim2.new(1, 0, 0, 22),
-		TextColor3 = C.Dim,
-		TextTransparency = 1,
-		TextStrokeTransparency = 1,
-		ZIndex = 5,
-	})
 	local stamp, stampScale = nil, nil
 	if record then
 		-- 서버 신기록 도장 (오른쪽 위, 거리 숫자가 다 오른 뒤 쾅)
 		stamp = Ui.frame(panel, "RecordStamp", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(W - 96, 40),
-			Size = UDim2.fromOffset(142, 34),
-			Rotation = 8,
-			BackgroundColor3 = C.Yellow,
-			BackgroundTransparency = 0,
+			Position = UDim2.fromOffset(W - 98, 36),
+			Size = UDim2.fromOffset(152, 38),
+			BackgroundColor3 = Color3.fromRGB(52, 40, 12),
+			BackgroundTransparency = 0.05,
 			ZIndex = 8,
 			Visible = false,
 		})
-		Ui.corner(stamp :: Frame, 17)
-		Ui.stroke(stamp :: Frame, C.White, 2, 0.15)
-		Ui.label(stamp :: Frame, "Text", Lang.t("서버 신기록!"), 19, {
-			TextColor3 = Color3.fromRGB(70, 40, 0),
+		Ui.corner(stamp :: Frame, 19)
+		Ui.stroke(stamp :: Frame, C.Yellow, 2, 0)
+		local text = Lang.t("서버 신기록!")
+		local stampLabel = Ui.label(stamp :: Frame, "Text", text, 18, {
+			TextColor3 = C.Yellow,
 			TextStrokeTransparency = 1,
 			ZIndex = 9,
 		})
+		stampLabel.TextSize = Ui.fitAny(text, 18, 13, if UiIcons.has("Trophy") then 112 else 140)
+		UiIcons.beside(stampLabel, "Trophy", 24, 4)
 		stampScale = Ui.make("UIScale", { Scale = 1, Parent = stamp })
 	end
 
@@ -647,115 +1090,20 @@ local function build(data: any): View
 			heroPodium = podium
 		end
 	end
+	-- 영웅 뒤 빛살 두 겹 (서로 반대로 천천히 돎)
 	local rays = {}
-	local ring, ringStroke = nil, nil
 	if heroPodium then
-		rays = buildRays(heroPodium.x, heroPodium.centerY)
-		ring = circle(panel, "FlashRing", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(heroPodium.x, heroPodium.centerY),
-			Size = UDim2.fromOffset(40, 40),
-			BackgroundTransparency = 1,
-			ZIndex = 7,
-			Visible = false,
-		})
-		ringStroke = Ui.stroke(ring :: Frame, C.Yellow, 5, 0)
+		local big = sprite(panel, "Ray", "Rays", GOLD, heroPodium.avatarSize * 2.5, heroPodium.avatarSize * 2.5, 2)
+		local small = sprite(panel, "Ray", "Rays", CHAMPAGNE, heroPodium.avatarSize * 1.9, heroPodium.avatarSize * 1.9, 2)
+		for _, ray in ipairs({ big, small }) do
+			if ray then
+				ray.Position = UDim2.fromOffset(heroPodium.x, heroPodium.haloY)
+				table.insert(rays, ray)
+			end
+		end
 	end
 
-	-- 아래쪽: 내 줄
-	local divider = Ui.frame(panel, "Divider", {
-		Position = UDim2.fromOffset(34, DIVIDER_Y),
-		Size = UDim2.new(1, -68, 0, 2),
-		BackgroundColor3 = C.Line,
-		BackgroundTransparency = 0,
-		ZIndex = 4,
-	})
-	local rows: { Row } = {}
-	local badgesLabel, badgesScale = nil, nil
-	local y = DIVIDER_Y + 8
-	local at = R.MineAt
-	if me then
-		local badges = {}
-		if me.isHero then
-			table.insert(badges, Lang.t("이번 비행의 영웅"))
-		end
-		if me.isKing then
-			table.insert(badges, Lang.t("미션왕"))
-		end
-		if me.isSavior then
-			table.insert(badges, Lang.t("구원자"))
-		end
-		if #badges > 0 then
-			badgesLabel = Ui.label(panel, "Badges", table.concat(badges, " · ") .. "!", 24, {
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.fromOffset(W / 2, y),
-				Size = UDim2.fromOffset(W - 68, 30),
-				TextColor3 = C.Yellow,
-				TextStrokeTransparency = 0.3,
-				ZIndex = 6,
-				Visible = false,
-			})
-			badgesScale = Ui.make("UIScale", { Scale = 0, Parent = badgesLabel })
-			y += 32
-			at += R.MineGap
-		end
-		local reward = Lang.f("코인 +%s", Fmt.comma(me.coins))
-		local parts = {}
-		-- 부스터 보너스 (Nick 11-30): 가장 큰 몫이라 맨 앞 (줄이 길어 끝이 줄어도 보이게)
-		if type(me.boosterCoins) == "number" and me.boosterCoins > 0 then
-			table.insert(parts, Lang.f("부스터 +%s", Fmt.comma(me.boosterCoins)))
-		end
-		if type(me.goldenCoins) == "number" and me.goldenCoins > 0 then
-			table.insert(parts, Lang.f("황금 항로 +%s", Fmt.comma(me.goldenCoins)))
-		end
-		if type(me.bonusCoins) == "number" and me.bonusCoins > 0 then
-			table.insert(parts, Lang.f("미션 보너스 +%s", Fmt.comma(me.bonusCoins)))
-		end
-		-- 대기권 층 돌파 보너스 (Nick 12-09, Config.AirLayers)
-		if type(me.airCoins) == "number" and me.airCoins > 0 then
-			table.insert(parts, Lang.f("돌파 보너스 +%s", Fmt.comma(me.airCoins)))
-		end
-		if #parts > 0 then
-			reward ..= string.format(" (%s)", table.concat(parts, " · "))
-		end
-		-- 주말 이벤트 2배 판 (Nick 12-09, Config.WeekendEvent): 코인(괄호 안 몫 포함)과 부품 경험치가 이미 그 배율로 들어 있음
-		local boost = if type(common.eventBoost) == "number" then common.eventBoost else 1
-		if boost > 1 then
-			reward ..= Lang.f(" · 주말 이벤트 ×%d", math.floor(boost + 0.5))
-		end
-		if me.tickets > 0 then
-			reward ..= Lang.f(" · 티켓 +%d", me.tickets)
-		end
-		if me.afk then
-			reward ..= Lang.t(" (자리 비움: 코인 절반)")
-		end
-		resultRow(rows, y, at, Lang.t("보상"), reward, C.Green, 24)
-		y += 31
-		at += R.MineGap
-		-- 순위는 사람끼리만 견줌 (봇은 시상에서 빠지므로). 혼자면 순위를 적지 않음
-		local mine = Fmt.km(me.contributionKm)
-		if me.crew >= 2 then
-			mine ..= Lang.f(" · 사람 %d명 중 %d위", me.crew, me.rank)
-		end
-		mine ..= Lang.f(" · 미션 %d/%d", me.successes, me.attempts)
-		resultRow(rows, y, at, Lang.t("내 기여"), mine, C.Text, 22)
-		y += 29
-		at += R.MineGap
-		if me.newBest then
-			resultRow(rows, y, at, Lang.t("내 기록"), Lang.t("개인 최고 기록 갱신!"), C.Yellow, 22)
-		end
-	else
-		local note = Ui.label(panel, "Spectator", Lang.t("관전했습니다. 다음 판에 탑승하면 보상을 받습니다."), 22, {
-			Position = UDim2.fromOffset(0, y + 14),
-			Size = UDim2.new(1, 0, 0, 30),
-			TextColor3 = C.Dim,
-			TextTransparency = 1,
-			TextStrokeTransparency = 1,
-			ZIndex = 5,
-			Visible = false,
-		})
-		table.insert(rows, { title = nil, text = note, x = 0, y = y + 14, at = at, stroke = 0.6 })
-	end
+	local chips, spectator = buildChips(me, common)
 
 	return {
 		prefix = prefix,
@@ -763,45 +1111,42 @@ local function build(data: any): View
 		record = record,
 		counted = false,
 		distance = distance,
-		line = line,
+		distanceGlow = distanceGlow,
 		stamp = stamp,
 		stampScale = stampScale,
 		stampSounded = false,
+		floor = floor,
 		podiums = podiums,
 		hero = heroPodium,
 		rays = rays,
-		ring = ring,
-		ringStroke = ringStroke,
 		confetti = {},
 		confettiDone = false,
-		rng = Random.new(math.floor((tonumber(common.round) or 0) * 7919 + 17)),
-		badges = badgesLabel,
-		badgesScale = badgesScale,
-		badgesSounded = false,
-		rows = rows,
+		motes = buildMotes(rng),
+		rng = rng,
+		chips = chips,
+		spectator = spectator,
+		chipsSounded = false,
 	}
 end
 
 -- ------------------------------------------------------------ 움직임
-local GLOW_ALPHA = { 0.2, 0.13, 0.08 } -- 빛무리 원 3개의 진하기 (1 - 투명도)
-
 local function spawnConfetti(v: View, x: number, y: number, t: number)
 	for _ = 1, R.Confetti do
 		local rng = v.rng
 		local frame = Ui.frame(panel, "Confetti", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(x, y),
-			Size = UDim2.fromOffset(rng:NextInteger(6, 9), rng:NextInteger(10, 14)),
+			Size = UDim2.fromOffset(rng:NextInteger(5, 8), rng:NextInteger(9, 13)),
 			BackgroundColor3 = CONFETTI_COLORS[rng:NextInteger(1, #CONFETTI_COLORS)],
 			BackgroundTransparency = 0,
-			ZIndex = 12,
+			ZIndex = 8, -- 단·부품 앞, 내 보상 칩(9) 뒤
 		})
 		table.insert(v.confetti, {
 			frame = frame,
 			x = x,
 			y = y,
-			vx = rng:NextNumber(-300, 300),
-			vy = rng:NextNumber(-460, -200),
+			vx = rng:NextNumber(-320, 320),
+			vy = rng:NextNumber(-480, -200),
 			rot = rng:NextNumber(0, 360),
 			spin = rng:NextNumber(-420, 420),
 			sway = rng:NextNumber(0, 6.28),
@@ -831,52 +1176,172 @@ local function updateConfetti(v: View, t: number, dt: number)
 	end
 end
 
+-- 부품 하나: 아바타 가운데에서 자리로 날아와(꼬리) 톡 앉고(반짝) 빛이 번짐. s = 단이 나온 뒤 초
+local function animatePart(p: Podium, q: HaloPart, s: number, t: number)
+	local u = (s - q.start) / R.PartFly
+	q.holder.Visible = u >= 0
+	if u < 0 then
+		setAlpha(q.trail, 0)
+		setAlpha(q.pop, 0)
+		return
+	end
+	local e = easeOut(u)
+	-- 살짝 바깥으로 휘어 날아옴
+	local bow = math.sin(clamp01(u) * math.pi) * 14
+	local dx, dy = q.x - p.x, q.y - p.haloY
+	local len = math.max(1, math.sqrt(dx * dx + dy * dy))
+	local px = q.fromX + (q.x - q.fromX) * e + dx / len * bow
+	local py = q.fromY + (q.y - q.fromY) * e + dy / len * bow
+	q.holder.Position = UDim2.fromOffset(px, py)
+	q.scale.Scale = if u < 1 then 0.4 + 0.6 * e else 1 + 0.18 * blip((u - 1) * R.PartFly / 0.22)
+	-- 꼬리: 출발점에서 지금 자리까지, 앉은 뒤 금방 사라짐
+	local trail = q.trail
+	if trail then
+		local tx, ty = px - q.fromX, py - q.fromY
+		local tl = math.sqrt(tx * tx + ty * ty)
+		trail.Position = UDim2.fromOffset((px + q.fromX) / 2, (py + q.fromY) / 2)
+		trail.Size = UDim2.fromOffset(math.max(4, tl), trail.Size.Y.Offset)
+		trail.Rotation = math.deg(math.atan2(ty, tx))
+		setAlpha(trail, 0.8 * (1 - clamp01((u - 0.7) / 0.6)))
+	end
+	-- 앉는 순간 반짝 (희귀도가 높을수록 크게·오래)
+	local pop = q.pop
+	if pop then
+		local life = 0.3 + 0.08 * q.rarity
+		local a = (s - q.start - R.PartFly) / life
+		local px2 = q.holder.Size.X.Offset * (1 + 0.45 * q.rarity) * (0.5 + easeOut(a))
+		pop.Size = UDim2.fromOffset(px2, px2)
+		pop.Rotation = t * 40
+		setAlpha(pop, if a >= 0 and a < 1 then 1 - a else 0)
+	end
+	-- 아이템 모양 빛: 앉을 때 진하게 번쩍였다가 제 빛으로, 영웅·전설은 숨쉬듯
+	local landed = clamp01((u - 0.8) / 0.4)
+	local look = HALO.Looks[q.rarity] or HALO.Looks[1]
+	local breathe = if look.Pulse then 1 + 0.12 * math.sin(t * 2 * math.pi / look.Pulse) else 1
+	local flash = 0.6 * blip((s - q.start - R.PartFly) / 0.5)
+	setAlpha(q.glow, (q.glowAlpha * landed + flash) * breathe)
+	local glint = q.glint
+	if glint then
+		setAlpha(glint, landed * (0.75 + 0.25 * math.sin(t * 3.1)))
+		glint.Rotation = t * 360 / HALO.GlintSpin
+	end
+	if u >= 1 and not q.sounded then
+		q.sounded = true
+		if q.rarity >= 4 then
+			State.emit("Sound", "Combo")
+		end
+	end
+end
+
 local function animatePodium(v: View, p: Podium, t: number)
 	local s = t - p.at
 	local shown = s >= 0
 	p.block.Visible = shown
 	p.avatar.Visible = s >= 0.12
-	for _, glow in ipairs(p.glows) do
-		glow.Visible = s >= 0.12
-	end
+	p.medal.Visible = s >= 0.38
 	if not shown then
-		if p.badge then
-			p.badge.Visible = false
+		setAlpha(p.beam, 0)
+		setAlpha(p.backGlow, 0)
+		setAlpha(p.pillar, 0)
+		setAlpha(p.medalGlow, 0)
+		setAlpha(p.twinkle, 0)
+		for _, q in ipairs(p.parts) do
+			q.holder.Visible = false
+			setAlpha(q.trail, 0)
+			setAlpha(q.pop, 0)
 		end
 		if p.meTag then
 			p.meTag.Visible = false
+		end
+		if p.ring then
+			p.ring.Visible = false
 		end
 		return
 	end
 	if not p.sounded then
 		p.sounded = true
 		if p.winner then
-			State.emit("Sound", if p.spec.key == "Hero" or p.mine then "Combo" else "LevelUp")
+			-- 영웅은 팡파르, 다른 단은 솟는 소리(차례마다 조금씩 높게, 내 상은 조금 크게)
+			if p.spec.key == "Hero" then
+				cue("Fanfare", "Combo")
+			else
+				cue("PodiumRise", if p.mine then "Combo" else "LevelUp", {
+					pitch = 1 + 0.06 * p.spec.order,
+					volume = if p.mine then 1.2 else 1,
+				})
+			end
 		end
 	end
-	-- 단이 올라옴 (아래 끝 고정)
+	-- 단이 올라옴 (아래 끝 고정), 다 오르면 빛 띠가 훑고 지나감 (받은 사람 단은 SHINE_EVERY 초마다 다시)
 	local size = p.blockSize
 	p.block.Size = UDim2.fromOffset(size.X, math.max(1, math.floor(size.Y * easeBack(s / 0.32) + 0.5)))
+	local since = s - 0.35
+	if p.winner and since > SHINE_EVERY then
+		since = (since - SHINE_EVERY) % SHINE_EVERY
+	end
+	local sweep = clamp01(since / 0.6)
+	p.shine.Visible = since > 0 and sweep < 1
+	p.shine.Position = UDim2.fromOffset(-60 + (size.X + 120) * sweep, 0)
+	-- 상 이름·이름
+	local textIn = clamp01((s - 0.3) / 0.3)
+	p.title.TextTransparency = 1 - textIn
+	p.title.TextStrokeTransparency = 1 - 0.5 * textIn
+	if p.name then
+		local nameIn = clamp01((s - 0.42) / 0.3)
+		p.name.TextTransparency = 1 - nameIn
+		p.name.TextStrokeTransparency = 1 - 0.5 * nameIn
+	end
 	-- 아바타가 발을 축으로 튀어나옴
 	p.avatarScale.Scale = math.max(0, easeBack((s - 0.12) / 0.36))
-	-- 빛무리: 나온 뒤 천천히 숨쉬듯
-	local glowIn = clamp01((s - 0.12) / 0.4)
-	local breathe = 1 + 0.25 * math.sin(t * 2.6 + p.spec.order)
-	for i, glow in ipairs(p.glows) do
-		glow.BackgroundTransparency = 1 - GLOW_ALPHA[i] * glowIn * breathe
+	-- 빛: 위에서 내리는 기둥, 뒤 빛무리(숨쉬듯), 솟는 빛줄기(한 번)
+	local glowIn = clamp01((s - 0.1) / 0.5)
+	local breathe = 1 + 0.12 * math.sin(t * 2.4 + p.spec.order)
+	setAlpha(p.beam, 0.22 * glowIn * breathe)
+	setAlpha(p.backGlow, (if p.spec.side == 0 then 0.55 else 0.42) * glowIn * breathe)
+	local pillar = p.pillar
+	if pillar then
+		local k = (s - 0.05) / 0.55
+		setAlpha(pillar, 0.95 * blip(k))
+		pillar.Size = UDim2.fromOffset(pillar.Size.X.Offset, p.avatarSize * (0.35 + 0.5 * easeOut(k)))
 	end
-	-- 머리 위 표: 톡 튀어나와 살짝 둥둥
-	if p.badge and p.badgeScale then
-		local b = (s - 0.32) / 0.28
-		p.badge.Visible = b >= 0
-		p.badgeScale.Scale = math.max(0, easeBack(b))
-		p.badge.Position = UDim2.fromOffset(p.x, p.badgeY + math.sin(t * 2.4 + p.spec.order * 1.7) * 3)
+	-- 번쩍 고리: 아바타가 튀어나올 때 한 번 퍼짐
+	local ring, ringStroke = p.ring, p.ringStroke
+	if ring and ringStroke then
+		local r = (s - 0.1) / 0.5
+		ring.Visible = r >= 0 and r < 1
+		if ring.Visible then
+			local d = 40 + p.avatarSize * (if p.spec.side == 0 then 1.5 else 1.1) * easeOut(r)
+			ring.Size = UDim2.fromOffset(d, d)
+			ringStroke.Transparency = clamp01(r)
+		end
+	end
+	-- 상 표: 돌며 맨 위에 앉고 살짝 둥둥
+	local m = (s - 0.38) / 0.34
+	p.medalScale.Scale = math.max(0, easeBack(m))
+	p.medal.Rotation = -90 * (1 - easeOut(m))
+	local bob = math.sin(t * 2.2 + p.spec.order * 1.7) * 2.5
+	p.medal.Position = UDim2.fromOffset(p.medalX, p.medalY + bob)
+	local medalGlow = p.medalGlow
+	if medalGlow then
+		medalGlow.Position = UDim2.fromOffset(p.medalX, p.medalY + bob)
+		setAlpha(medalGlow, 0.6 * clamp01(m) * breathe)
+	end
+	local twinkle = p.twinkle
+	if twinkle then
+		-- 상 표가 앉은 뒤 1.6초마다 한 번 반짝
+		local k = ((s - 0.75) % 1.6) / 0.5
+		setAlpha(twinkle, if s >= 0.75 then blip(k) else 0)
+		twinkle.Rotation = t * 60
+	end
+	-- 부품
+	for _, q in ipairs(p.parts) do
+		animatePart(p, q, s, t)
 	end
 	-- '나' 딱지
 	if p.meTag and p.meScale then
-		local m = (s - 0.45) / 0.25
-		p.meTag.Visible = m >= 0
-		p.meScale.Scale = math.max(0, easeBack(m)) * (1 + 0.06 * math.sin(t * 5))
+		local k = (s - 0.5) / 0.25
+		p.meTag.Visible = k >= 0
+		p.meScale.Scale = math.max(0, easeBack(k)) * (1 + 0.06 * math.sin(t * 5))
 	end
 	-- 썸네일이 오면 실루엣을 숨김
 	local image = p.image
@@ -891,37 +1356,43 @@ local function animateHero(v: View, t: number, dt: number)
 		return
 	end
 	local s = t - p.at
-	-- 빛줄기: 천천히 돎
-	local raysIn = clamp01((s - 0.1) / 0.5)
-	for i, bar in ipairs(v.rays) do
-		bar.Visible = s >= 0.1
-		bar.BackgroundTransparency = 1 - 0.5 * raysIn
-		bar.Rotation = (i - 1) * 30 + t * 12
-	end
-	-- 빛 고리: 아바타가 튀어나올 때 한 번 퍼짐
-	local ring, ringStroke = v.ring, v.ringStroke
-	if ring and ringStroke then
-		local r = (s - 0.1) / 0.5
-		ring.Visible = r >= 0 and r < 1
-		if ring.Visible then
-			local d = 40 + 260 * easeOut(r)
-			ring.Size = UDim2.fromOffset(d, d)
-			ringStroke.Transparency = clamp01(r)
-		end
+	-- 빛살 두 겹: 서로 반대로 천천히 돎
+	local raysIn = clamp01((s - 0.1) / 0.6)
+	for i, ray in ipairs(v.rays) do
+		setAlpha(ray, (if i == 1 then 0.42 else 0.3) * raysIn)
+		ray.Rotation = if i == 1 then t * 9 else -t * 6 + 15
 	end
 	-- 색종이: 한 번 터짐
 	if not v.confettiDone and s >= 0.15 then
 		v.confettiDone = true
-		spawnConfetti(v, p.x, p.centerY, t)
+		spawnConfetti(v, p.x, p.haloY, t)
 	end
 	updateConfetti(v, t, dt)
+end
+
+-- 떠오르는 금빛 먼지 (판이 나오고 조금 뒤부터, 단 위 무대에서 천천히)
+local function animateMotes(v: View, t: number, dt: number)
+	local fadeIn = clamp01((t - 0.6) / 1.2)
+	for _, mote in ipairs(v.motes) do
+		mote.y -= mote.speed * dt
+		if mote.y < 80 then
+			mote.y = PODIUM_BOTTOM - 10
+			mote.x = v.rng:NextNumber(30, W - 30)
+		end
+		local x = mote.x + math.sin(t * 0.9 + mote.phase) * mote.sway
+		mote.sprite.Position = UDim2.fromOffset(x, mote.y)
+		-- 위로 갈수록 옅어지고 반짝반짝
+		local height = clamp01((mote.y - 80) / 120)
+		setAlpha(mote.sprite, fadeIn * height * (0.35 + 0.3 * math.sin(t * 3 + mote.phase * 2)))
+	end
 end
 
 local function animate(v: View, t: number, dt: number)
 	-- 판이 살짝 커지며 나타남
 	panelScale.Scale = 0.9 + 0.1 * easeBack(t / 0.3)
+	setAlpha(v.floor, 0.32 * clamp01(t / 0.6))
 
-	-- 거리 숫자가 0 에서 올라감
+	-- 거리 숫자가 0 에서 올라가고, 다 오르면 뒤가 한 번 빛남
 	if not v.counted then
 		local u = clamp01(t / R.CountSeconds)
 		v.distance.Text = v.prefix .. Fmt.km(v.km * easeOut(u))
@@ -931,9 +1402,7 @@ local function animate(v: View, t: number, dt: number)
 			v.distance.TextColor3 = if v.record then C.Yellow else C.Text
 		end
 	end
-	local lineIn = clamp01((t - 0.5) / 0.35)
-	v.line.TextTransparency = 1 - lineIn
-	v.line.TextStrokeTransparency = 1 - 0.4 * lineIn
+	setAlpha(v.distanceGlow, (if v.record then 0.5 else 0.3) * blip((t - R.CountSeconds + 0.1) / 0.8))
 
 	-- 서버 신기록 도장: 크게 찍혔다가 제자리로
 	local stamp, stampScale = v.stamp, v.stampScale
@@ -949,37 +1418,38 @@ local function animate(v: View, t: number, dt: number)
 		end
 	end
 
+	animateMotes(v, t, dt)
 	-- 시상대
 	for _, podium in ipairs(v.podiums) do
 		animatePodium(v, podium, t)
 	end
 	animateHero(v, t, dt)
 
-	-- 내 줄: 오른쪽에서 살짝 밀려 들어오며 나타남
-	local badges, badgesScale = v.badges, v.badgesScale
-	if badges and badgesScale then
-		local s = t - R.MineAt
-		badges.Visible = s >= 0
-		badgesScale.Scale = math.max(0, easeBack(s / 0.3))
-		if s >= 0 and not v.badgesSounded then
-			v.badgesSounded = true
-			State.emit("Sound", "MissionSuccess")
+	-- 내 보상 칩: 톡톡 튀어나오고 코인 숫자는 0 에서 올라감
+	for _, chip in ipairs(v.chips) do
+		local s = t - chip.at
+		chip.frame.Visible = s >= 0
+		chip.scale.Scale = chip.fit * math.max(0, easeBack(s / 0.3))
+		if s >= 0 and not chip.sounded then
+			chip.sounded = true
+			if not v.chipsSounded then
+				v.chipsSounded = true
+				State.emit("Sound", "MissionSuccess")
+			end
+		end
+		local coins = chip.coins
+		if coins and chip.label then
+			local u = clamp01((s - 0.1) / 0.9)
+			chip.label.Text = "+" .. Fmt.comma(math.floor(coins * easeOut(u) + 0.5))
 		end
 	end
-	for _, row in ipairs(v.rows) do
-		local s = t - row.at
-		local a = clamp01(s / 0.25)
-		local shift = 24 * (1 - easeOut(a))
-		row.text.Visible = s >= 0
-		row.text.TextTransparency = 1 - a
-		row.text.TextStrokeTransparency = 1 - (1 - row.stroke) * a
-		row.text.Position = UDim2.fromOffset(row.x + shift, row.y)
-		local title = row.title
-		if title then
-			title.Visible = s >= 0
-			title.TextTransparency = 1 - a
-			title.TextStrokeTransparency = 1 - (1 - row.stroke) * a
-		end
+	local note = v.spectator
+	if note then
+		local s = t - R.MineAt
+		local a = clamp01(s / 0.3)
+		note.Visible = s >= 0
+		note.TextTransparency = 1 - a
+		note.TextStrokeTransparency = 1 - 0.4 * a
 	end
 end
 
