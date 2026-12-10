@@ -2,10 +2,14 @@
 -- 스튜디오상에서 넣어서 자연스럽게 구성"). 로켓은 원점에 서 있으므로 풍경 쪽을 움직입니다.
 -- 발사장과 대기권(스테이지 1~4, 100 km까지)에서 보이고, 무엇이 나오는지는 행성·단계마다 다름 (표는 shared/AirScenes.luau):
 --  · 구름: 가장자리가 부드러운 빛 덩이 여러 장을 겹친 덩어리(뭉게구름·탑구름·폭풍 구름 둑·연기 기둥)와 가늘고 긴 새털구름.
---    덩이마다 위는 밝고 아래는 어두워 하늘 그림 속 구름과 자연스럽게 이어짐. 발사 전에는 높은 하늘에서 바람을 타고 옆으로 천천히 흐르고,
+--    덩이마다 위는 밝고 아래는 어두워 하늘 그림 속 구름과 자연스럽게 이어짐. 발사 전에는 먼 하늘에서 바람을 타고 옆으로 천천히 흐르고,
 --    날아오르면 로켓이 오르는 빠르기만큼 아래로 흘러 지나감 (가까운 구름은 빠르게, 먼 구름은 천천히 지나가 보임).
 --    아래로 다 지나가면 지금 단계의 구름으로 위에서 다시 나옴 → 높이 오를수록 위에서 다음 단계의 구름이 내려옴.
 --    색은 그 행성·단계 하늘 그림에서 뽑은 색
+--    발사 전의 구름은 먼 하늘의 것: 카메라에서 본 방향을 지킨 채 카메라를 따라다녀, 걸어다니거나 시점을 바꿔도, 시작 화면 카메라가
+--    로켓 둘레를 돌아도 제자리에 떠 있는 먼 구름으로 보임 (로켓·발사탑 앞에는 놓이지 않음). 날아오르면 낮게 떠 있던 것부터 하나씩
+--    수평선 아래로 가라앉으며 사라지고, 사라진 칸을 이어받은 구름이 위에서 차례로 흘러 들어옴 (하늘이 한꺼번에 비지 않음).
+--    하늘 그림을 못 받아 예전 하늘인 밤 행성의 발사장에서는 그 행성의 바깥 빛 색으로 어둡게 (그림이 씌워지면 그림 색 그대로)
 --  · 부스러기: 그 행성의 것(용암 돌·얼음 조각·나뭇잎·사암·수정·물방울, 불티·눈송이·포자…)이 구름보다 가까이에서 빠르게 지나감
 --  · 번개(폭풍 구름층): Backdrop 이 번개를 치는 순간 보이는 폭풍 구름 하나가 속에서 번쩍이고 번개 줄기가 내려침.
 --    그 사이사이 다른 구름 속이 소리 없이 번쩍임
@@ -19,12 +23,14 @@
 -- 대기권 밖에서는 Workspace 에서 빼 둠. Backdrop 의 예전 구름 공 9개는 이 모듈이 켜지면 안 씀.
 -- 전부 내 화면에서만 만들고 움직이는 것이라 다른 사람에게 영향이 없습니다.
 
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AirScenes = require(Shared:WaitForChild("AirScenes"))
 local Config = require(Shared:WaitForChild("Config"))
+local Planets = require(Shared:WaitForChild("Planets"))
 local Route = require(Shared:WaitForChild("Route"))
 
 local Backdrop = require(script.Parent:WaitForChild("Backdrop"))
@@ -41,11 +47,13 @@ local NEON = Enum.Material.Neon
 local BALL = Enum.PartType.Ball
 local BLOCK = Enum.PartType.Block
 
-local OUTSIDE_X, OUTSIDE_Y, OUTSIDE_Z = W.OutsideCamera[1], W.OutsideCamera[2], W.OutsideCamera[3]
-local NOSE_TOP = 282 -- 로켓 코 끝의 높이
+local OUTSIDE_X, OUTSIDE_Z = W.OutsideCamera[1], W.OutsideCamera[3]
+local GOLDEN = 137.508 -- 황금각(도): 칸마다 이만큼씩 건너뛰면 몇 칸을 쓰든 둘레에 고르게 퍼짐
+local WHITE = Color3.new(1, 1, 1)
 local ORIGIN = Vector3.new(0, 132, 0) -- 카메라가 없을 때의 기준 자리: 선실 가운데
 local MAX_LOBES = 7 -- 구름 한 덩어리의 빛 덩이 수 상한
 local STEPS = 16 -- 보이는 정도는 이 단계로만 바꿈 (조금씩 바뀔 때마다 모든 파트를 건드리지 않게)
+local NIGHT_STEPS = 8 -- 발사 전 구름을 어둡게 하는 정도도 이 단계로만 바꿈
 local BOLT_PARTS = 6
 
 local random = Random.new()
@@ -134,7 +142,7 @@ local SHAPES: { [string]: Shape } = {
 	} },
 }
 
--- 발사 전에는 높은 하늘에 뭉게구름만 떠 있음 (연기 기둥·폭풍 구름은 날아오른 뒤 아래에서부터 지나감)
+-- 발사 전에는 먼 하늘에 뭉게구름(과 새털구름)만 떠 있음 (연기 기둥·폭풍 구름은 날아오른 뒤 아래에서부터 지나감)
 local PAD_KINDS: { [string]: string } = { plume = "puff", tower = "puff", bank = "puff" }
 local STREAK_TILT = 6 -- 새털구름 줄이 기우는 각(도)의 한도
 
@@ -160,7 +168,7 @@ type Lobe = {
 	beam: Beam,
 	head: Attachment, -- 위 끝 (새털구름은 줄의 한쪽 끝)
 	foot: Attachment, -- 아래 끝 (새털구름은 다른 쪽 끝)
-	top: Color3, -- 위 끝의 색
+	top: Color3, -- 위 끝의 색 (꾸민 색. 발사 전의 밤 색은 빛 띠에 칠할 때 곱함)
 	low: Color3, -- 아래 끝의 색
 }
 type Cloud = {
@@ -179,7 +187,15 @@ type Cloud = {
 	speed: number, -- 흐르는 빠르기 배율
 	fade: number, -- 나타난 정도 0~1
 	out: boolean, -- 흐려지며 사라지는 중 (다 사라지면 다시 나옴)
-	wrap: boolean, -- 발사 전 바람 길 끝에 닿아 사라지는 중 (반대쪽 끝에서 다시 나옴)
+	far: boolean, -- 발사 전에 나온 먼 하늘의 구름: 자리(x, y, z)는 카메라에서 본 방향(az, el)으로 매 프레임 정함
+	az: number, -- 먼 구름: 카메라에서 본 방위(라디안, 0 = +Z, +X 쪽으로 +)
+	el: number, -- 먼 구름: 올려본 각(라디안)
+	spin: number, -- 먼 구름: 바람을 타고 방위가 돈 만큼 덩어리도 돌려 둠 (늘 넓은 쪽이 카메라를 향하게)
+	drop: number, -- 먼 구름: 날아오른 뒤 가라앉은 높이
+	sink: number, -- 먼 구름: 이만큼 가라앉으면 사라짐 (날아오르는 순간 낮게 떠 있던 것부터 차례로 정함)
+	cover: number, -- 먼 구름: 로켓·발사탑 앞에 놓여 가려진 정도의 반대 (1 = 다 보임, 0 = 가려짐)
+	night: number, -- 먼 구름: 색에 곱해 둔 밤 색의 세기 0~1 (0 = 꾸민 색 그대로)
+	relay: number, -- 먼 구름이 가라앉아 사라진 칸: 이 칸을 이어받는 구름이 위쪽 끝에서 이만큼 위에서 들어옴 (-1 = 이어받는 칸이 아님)
 	q: number, -- 마지막으로 빛 띠에 넣은 보이는 단계 (0~STEPS)
 	glow: Color3,
 	flashUntil: number,
@@ -247,33 +263,60 @@ local function placeFlight(half: number, cx: number, cz: number, outside: boolea
 	return nil, nil
 end
 
--- 발사 전 구름의 아래 끝이 이보다는 높아야 함: 바깥 시점 카메라와 시작 화면 카메라(로켓 둘레를 돎)에서 로켓 코 끝을 보는
--- 시선보다 위 (구름이 로켓 앞을 가리며 지나가지 않게). z = 구름 줄의 자리, half = 구름 가로 절반
-local function padSight(z: number, half: number): number
-	local range = math.max(math.abs(z) - half, 0)
-	local need = 0
-	if z * OUTSIDE_Z > 0 and range < math.abs(OUTSIDE_Z) then
-		need = OUTSIDE_Y + (NOSE_TOP - OUTSIDE_Y) * (1 - range / math.abs(OUTSIDE_Z))
+-- 발사 전 구름이 가려져야 하는지: 카메라(cx, cz)에서 구름(x, z, 가로 절반 half)을 볼 때 발사장에 서 있는 것(로켓·발사탑, 로켓 축 둘레
+-- C.PadClear)의 앞이나 그 안에 놓임. 구름은 카메라에서 C.PadDistance 떨어져 있으므로, 카메라가 발사장 가까이(선실·광장·시작 화면)
+-- 있으면 구름은 늘 그 뒤라 가려지지 않고, 멀리서 볼 때(바깥 시점)만 로켓 쪽 하늘이 빔
+local function padCovers(x: number, z: number, half: number, cx: number, cz: number): boolean
+	local dx, dz = x - cx, z - cz
+	local range = math.sqrt(dx * dx + dz * dz)
+	if range < 1 then
+		return true
 	end
-	local orbit = Config.Title
-	if range < orbit.Radius then
-		need = math.max(need, orbit.Height + (NOSE_TOP - orbit.Height) * (1 - range / orbit.Radius))
-	end
-	return need
+	local along = -(cx * dx + cz * dz) / range -- 시선 위에서 로켓 축에 가장 가까운 곳까지의 거리 (+ 면 그곳이 카메라 앞쪽)
+	local side = math.abs(cx * dz - cz * dx) / range -- 그곳에서 로켓 축까지
+	return along > 0 and side - half < C.PadClear and range < along + C.PadClear
 end
 
--- 발사 전 구름이 놓일 자리 (x, z)와 가운데 높이의 아래 한도. 구름은 바람(+X)과 나란한 줄을 따라 흐르고, 줄은 로켓 양옆(+Z, -Z)으로
--- C.PadNear~PadFar 떨어져 있음 (카메라가 다니는 높이보다 한참 위라 화면을 덮지 않음). slot = 구름 칸 번호 (로켓 양옆에 번갈아)
-local function placePad(half: number, tall: number, wrap: boolean, slot: number): (number?, number?, number)
-	for _ = 1, 16 do
-		local side = if slot % 2 == 0 then 1 else -1
-		local z = side * random:NextNumber(C.PadNear, C.PadFar)
-		local low = math.max(C.PadLow, padSight(z, half) + tall + C.PadSightGap)
-		if low <= C.PadHigh then
-			return if wrap then -C.PadSpan else random:NextNumber(-C.PadSpan, C.PadSpan), z, low
-		end
-	end
-	return nil, nil, C.PadLow
+-- 발사 전 구름을 둘 방향 (방위, 올려본 각. 라디안). slot = 구름 칸 번호: 칸마다 방위를 황금각씩 건너뛰어 하늘 둘레에 고르게 퍼지고
+-- 종류가 섞임. streak = 새털구름 (더 높이), turn = 이번에 하늘 전체를 돌려 둔 각(라디안)
+local function placePad(slot: number, streak: boolean, turn: number): (number, number)
+	local band = if streak then C.PadWisp else C.PadPuff
+	local azimuth = turn + math.rad(slot * GOLDEN + random:NextNumber(-C.PadJitter, C.PadJitter))
+	return azimuth % (2 * math.pi), math.rad(random:NextNumber(band[1], band[2]))
+end
+
+-- 그 방향에 있는 먼 구름 가운데의 자리 (x, y, z): 카메라(eye)에서 C.PadDistance. tall = 구름 높이의 절반 (아래 끝은 발사장 땅에서
+-- C.PadFloor 위), drop = 날아오른 뒤 가라앉은 높이
+local function padSpot(eye: Vector3, azimuth: number, elevation: number, tall: number, drop: number): (number, number, number)
+	local flat = math.cos(elevation) * C.PadDistance
+	local y = math.max(eye.Y + math.sin(elevation) * C.PadDistance, C.PadFloor + tall) - drop
+	return eye.X + math.sin(azimuth) * flat, y, eye.Z + math.cos(azimuth) * flat
+end
+
+-- 먼 구름이 날아오른 뒤 사라지는 깊이(가라앉은 높이). 날아오르는 순간 떠 있던 먼 구름 count 개를 낮게 떠 있던 것부터 세운 차례
+-- (rank, 1 = 가장 낮음)로 정함: 가장 낮은 구름(올려본 각 lowest)이 수평선(카메라 눈높이) 아래 C.PadBelow 에 닿는 깊이부터 C.PadSink 까지를
+-- 차례대로 고르게 나눔. 어느 구름이든 제 높이(올려본 각 elevation)에서 수평선 아래 C.PadBelow 까지는 가라앉은 뒤에 사라짐.
+-- 구름이 다 비슷한 높이에 떠 있던 하늘(뭉게구름만 뜨는 행성)에서도 한꺼번에 사라지지 않고 하나씩 사라지므로, 사라진 칸을 이어받은
+-- 구름이 위에서 흘러 들어오는 동안에도 아직 가라앉는 먼 구름이 남아 있어 하늘이 비지 않음
+local function padDepth(elevation: number, lowest: number, rank: number, count: number): number
+	local own = math.sin(elevation) * C.PadDistance + C.PadBelow
+	local first = math.sin(lowest) * C.PadDistance + C.PadBelow
+	local even = first + (C.PadSink - first) * (rank - 1) / math.max(count - 1, 1)
+	return math.min(math.max(own, even), C.PadSink)
+end
+
+-- 발사장이 밤인 정도 0~1 (NIGHT_STEPS 단계): 지금 하늘의 시각(clock = Lighting.ClockTime)이 17.5시부터 18.5시까지(새벽은 6.5시부터
+-- 5.5시까지) 서서히 오름. 하늘 그림이 씌워져 있으면 Backdrop 이 시각을 낮으로 당겨 두므로 0 (그림 속 하늘은 밝음):
+-- 그림을 아직 못 받았거나 받지 못해 예전 하늘인 밤 행성의 발사장에서만 오름
+local function padNight(clock: number): number
+	local night = math.clamp(math.max(clock - 17.5, 6.5 - clock), 0, 1) * C.PadNight
+	return math.floor(math.clamp(night, 0, 1) * NIGHT_STEPS + 0.5) / NIGHT_STEPS
+end
+
+-- 발사 전 구름에 곱하는 색: 밤인 정도(night)만큼 그 행성의 바깥 빛 색으로 어둡게
+-- (구름 빛 띠는 조명을 받지 않으므로, 어두운 예전 하늘 앞에서 혼자 밝게 뜨지 않게 이렇게 맞춤)
+local function padTint(planetId: string, night: number): Color3
+	return WHITE:Lerp(Planets.get(planetId).Sky.Outdoor, math.clamp(night, 0, 1))
 end
 
 local HIDDEN = NumberSequence.new(1)
@@ -343,12 +386,31 @@ local function dress(cloud: Cloud, kind: string, scene: AirScenes.Scene, key: st
 	cloud.speed = random:NextNumber(0.85, 1.15)
 	cloud.fade = 0
 	cloud.out = false
-	cloud.wrap = false
+	cloud.far = false
+	cloud.spin = 0
+	cloud.drop = 0
+	cloud.sink = C.PadSink
+	cloud.cover = 1
+	cloud.night = 0
+	cloud.relay = -1
 	cloud.q = 0
 	cloud.glow = color(scene.Glow)
 	cloud.flashUntil = 0
 	cloud.flashLevel = 0
 	cloud.flashShown = 0
+end
+
+-- 먼 구름의 덩이 색에 발사 전의 밤 색을 곱해 다시 칠함 (night = 0 이면 꾸민 색 그대로)
+local function dim(cloud: Cloud, planetId: string, night: number)
+	cloud.night = night
+	local tint = padTint(planetId, night)
+	for i = 1, cloud.used do
+		local lobe = cloud.lobes[i]
+		lobe.beam.Color = ColorSequence.new(
+			Color3.new(lobe.top.R * tint.R, lobe.top.G * tint.G, lobe.top.B * tint.B),
+			Color3.new(lobe.low.R * tint.R, lobe.low.G * tint.G, lobe.low.B * tint.B)
+		)
+	end
 end
 
 local function buildClouds(parent: Instance)
@@ -382,7 +444,7 @@ local function buildClouds(parent: Instance)
 		table.insert(clouds, {
 			anchor = anchor, lobes = lobes, used = 0, kind = "", key = "", storm = false, alpha = 1,
 			x = 0, y = C.Top, z = -C.Far, half = 0, tall = 0, speed = 1,
-			fade = 0, out = false, wrap = false, q = 0,
+			fade = 0, out = false, far = false, az = 0, el = 0, spin = 0, drop = 0, sink = 0, cover = 1, night = 0, relay = -1, q = 0,
 			glow = Color3.new(1, 1, 1), flashUntil = 0, flashLevel = 0, flashShown = 0,
 		})
 	end
@@ -787,11 +849,30 @@ local function showAurora(target: number, level: number, dt: number, planetId: s
 end
 
 -- ------------------------------------------------------------ 매 프레임
+-- 날아오르는 순간: 떠 있는 먼 구름마다 사라질 깊이를 정함 (낮게 떠 있던 것부터 차례로, padDepth)
+local function padSinks()
+	local order: { Cloud } = {}
+	for _, cloud in ipairs(clouds) do
+		if cloud.kind ~= "" and cloud.far then
+			table.insert(order, cloud)
+		end
+	end
+	table.sort(order, function(a: Cloud, b: Cloud): boolean
+		return a.el < b.el
+	end)
+	for rank, cloud in ipairs(order) do
+		cloud.sink = padDepth(cloud.el, order[1].el, rank, #order)
+	end
+end
+
 local active = false -- 대기권 풍경이 켜져 있는지
 local shown = 0 -- 풍경 전체가 보이는 정도 0~1
 local lastMode = ""
+local relays = 0 -- 이번에 날아오른 뒤 가라앉아 사라진 먼 구름의 수 (그 칸을 이어받는 구름이 들어오는 높이를 차례대로 정함)
 local lastScene: AirScenes.Scene? = nil -- 마지막으로 보인 풍경
-local padWind = 1 -- 발사 전 바람이 부는 방향 (+1 = +X 쪽으로)
+local padWind = 1 -- 발사 전 바람이 부는 쪽 (+1 = 방위가 커지는 쪽으로 돎)
+local padTurn = random:NextNumber(0, 2 * math.pi) -- 발사 전 하늘 전체를 돌려 둔 각 (들어올 때마다 다른 하늘)
+local lastEye: Vector3? = nil -- 지난 프레임의 카메라 자리 (시점이 바뀌어 카메라가 건너뛰었는지 봄)
 
 local function hideAll()
 	for _, cloud in ipairs(clouds) do
@@ -811,6 +892,7 @@ local function hideAll()
 	active = false
 	lastMode = ""
 	lastScene = nil
+	lastEye = nil
 end
 
 -- 구름이 아래로 흐르는 빠르기(스터드/초, 배율을 곱하기 전). 발사 직후에는 실제로 오르는 빠르기(땅이 멀어지는 빠르기)이고
@@ -884,6 +966,9 @@ function AirScene.update(dt: number)
 	local camera = Workspace.CurrentCamera
 	local anchor = if camera then camera.CFrame.Position else ORIGIN
 	local cx, cz = anchor.X, anchor.Z
+	-- 시점이 바뀌어 카메라가 건너뛴 프레임: 먼 구름이 가려지는 것을 서서히가 아니라 바로 맞춤 (새 화면에서 로켓 앞에 잠깐 남지 않게)
+	local cut = lastEye == nil or (anchor - lastEye).Magnitude > C.PadCut
+	lastEye = anchor
 	local outside = cx * cx + cz * cz > C.HullView * C.HullView
 	local mode = if inFlight then "flight" else "pad"
 	local key = planetId .. ":" .. stage
@@ -895,6 +980,12 @@ function AirScene.update(dt: number)
 	local floor = if inFlight then math.max(bottom, C.GroundGap - Planet.visualAltitude(math.max(km, 0))) else bottom
 	local fresh = lastMode ~= mode -- 발사 전 ↔ 비행이 바뀐 첫 프레임, 또는 처음 켜짐
 	lastMode = mode
+	if fresh then
+		relays = 0
+		if mode == "flight" then
+			padSinks()
+		end
+	end
 
 	-- 번개: Backdrop 이 친 그 프레임에 폭풍 구름 하나를 번쩍이고 줄기를 세움 (구름 색은 바로 아래 구름 차례에서 바뀜),
 	-- 그 사이사이 소리 없는 먼 번쩍임
@@ -918,86 +1009,108 @@ function AirScene.update(dt: number)
 
 	-- 구름
 	local cloudFall = fall * C.Speed * dt
+	local listed = AirScenes.total(scene.Clouds)
+	local night = if mode == "pad" then padNight(Lighting.ClockTime) else 0
 	for slot, cloud in ipairs(clouds) do
 		local kind = AirScenes.kindAt(scene.Clouds, slot)
 		if mode == "pad" then
+			-- 발사 전의 먼 구름은 하늘 둘레 전체에 퍼지므로 칸을 다 씀: 표의 구름 종류를 차례로 되풀이
+			if listed > 0 then
+				kind = AirScenes.kindAt(scene.Clouds, (slot - 1) % listed + 1)
+			end
 			kind = PAD_KINDS[kind] or kind
 		end
 		local edge = 1 -- 위아래 끝에서 흐려지는 정도
 		if cloud.kind == "" then
 			-- 쉬는 칸: 지금 풍경에 이 칸이 있으면 나옴. 처음 켜질 때와 발사 전에는 제자리에서 서서히, 비행 중에는 위에서 흘러 들어옴
 			if kind ~= "" and want > 0 then
-				local extent = EXTENTS[kind]
-				local widest = SHAPES[kind].Width[2]
-				local half = extent[4] * widest
-				local x: number?, z: number?
-				local padLow = C.PadLow
 				if mode == "pad" then
-					x, z, padLow = placePad(half, extent[2] * widest, false, slot)
+					-- 발사 전: 먼 하늘에, 넓은 쪽이 카메라를 향하게
+					local azimuth, elevation = placePad(slot, SHAPES[kind].Streak, padTurn)
+					dress(cloud, kind, scene, key, azimuth + math.rad(random:NextNumber(-20, 20)))
+					cloud.far, cloud.az, cloud.el = true, azimuth, elevation
+					cloud.x, cloud.y, cloud.z = padSpot(anchor, azimuth, elevation, cloud.tall, 0)
+					cloud.cover = if padCovers(cloud.x, cloud.z, cloud.half, cx, cz) then 0 else 1
 				else
-					x, z = placeFlight(half, cx, cz, outside, slot)
-				end
-				if x ~= nil and z ~= nil then
-					local yaw = if mode == "pad" then math.rad(random:NextNumber(-25, 25)) else math.atan2(x, z) + math.rad(random:NextNumber(-35, 35))
-					dress(cloud, kind, scene, key, yaw)
-					cloud.x, cloud.z = x, z
-					if mode == "pad" then
-						cloud.y = random:NextNumber(padLow, C.PadHigh)
-					elseif fresh then
-						-- 처음 보일 때: 위아래로 고르게 흩어 둠 (칸 번호 순서로 층을 나눔)
-						local low, high = math.min(floor + C.FadeHeight + cloud.tall, ceiling - cloud.tall), ceiling - cloud.tall
-						cloud.y = low + (high - low) * math.clamp((slot - random:NextNumber()) / math.max(AirScenes.total(scene.Clouds), 1), 0, 1)
-					else
-						cloud.y = ceiling + cloud.tall + random:NextNumber(0, C.Stagger)
+					local extent = EXTENTS[kind]
+					local widest = SHAPES[kind].Width[2]
+					local x, z = placeFlight(extent[4] * widest, cx, cz, outside, slot)
+					if x ~= nil and z ~= nil then
+						local relay = cloud.relay
+						dress(cloud, kind, scene, key, math.atan2(x, z) + math.rad(random:NextNumber(-35, 35)))
+						cloud.x, cloud.z = x, z
+						if fresh then
+							-- 처음 보일 때: 위아래로 고르게 흩어 둠 (칸 번호 순서로 층을 나눔)
+							local low, high = math.min(floor + C.FadeHeight + cloud.tall, ceiling - cloud.tall), ceiling - cloud.tall
+							cloud.y = low + (high - low) * math.clamp((slot - random:NextNumber()) / math.max(AirScenes.total(scene.Clouds), 1), 0, 1)
+						else
+							-- 위쪽 끝 밖에서 흘러 들어옴: 위쪽으로 흩어 둠 (한꺼번에 들어오지 않게). 가라앉아 사라진 먼 구름의 칸을
+							-- 이어받는 구름은 사라진 차례대로 정해 둔 높이에서 (먼저 사라진 칸일수록 끝 가까이에서 곧바로)
+							cloud.y = ceiling + cloud.tall + (if relay >= 0 then relay else random:NextNumber(0, C.Stagger))
+						end
 					end
 				end
 			end
 		else
 			-- 움직임
-			if mode == "pad" then
-				cloud.x += padWind * C.Wind * cloud.speed * dt
-			else
+			if cloud.far then
+				-- 먼 구름: 발사 전에는 바람을 타고 방위가 돌고, 날아오르면 가라앉음. 자리는 늘 카메라에서 본 그 방향
+				if mode == "pad" then
+					local turn = padWind * C.Wind / C.PadDistance * cloud.speed * dt
+					cloud.az += turn
+					cloud.spin += turn
+					-- 구름 색은 지금 하늘의 밝기를 따라감: 새로 나온 구름(아직 안 보이는 첫 프레임 다음)과, 떠 있는 동안 하늘이 바뀐
+					-- (그림이 씌워지거나 벗겨진) 구름을 다시 칠함
+					if cloud.night ~= night then
+						dim(cloud, planetId, night)
+					end
+				else
+					cloud.drop += cloudFall * cloud.speed
+				end
+				cloud.x, cloud.y, cloud.z = padSpot(anchor, cloud.az, cloud.el, cloud.tall, cloud.drop)
+				local clear = if padCovers(cloud.x, cloud.z, cloud.half, cx, cz) then 0 else 1
+				cloud.cover = if cut then clear else cloud.cover + math.clamp(clear - cloud.cover, -dt / C.PadCoverFade, dt / C.PadCoverFade)
+			elseif mode ~= "pad" then
 				cloud.y -= cloudFall * cloud.speed
 			end
 			-- 자리를 옮겨야 하는지
 			if not cloud.out then
 				if mode == "pad" then
-					if math.abs(cloud.x) > C.PadSpan then
-						cloud.out, cloud.wrap = true, true
-					elseif cloud.key ~= key or kind ~= cloud.kind or math.abs(cloud.z) < C.PadNear - 1
-						or cloud.y < C.PadLow - 1 or cloud.y > C.PadHigh + 1 or cloud.y - cloud.tall < padSight(cloud.z, cloud.half)
-					then
+					-- 발사 전: 풍경(행성)이 바뀐 구름과 지난 판에서 남은 구름(비행 중에 나온 것, 가라앉던 것)은 흐려지며 사라지고, 먼 하늘에 새로 나옴
+					if not cloud.far or cloud.drop > 0 or cloud.key ~= key or kind ~= cloud.kind then
 						cloud.out = true
 					end
-				elseif not allowed(cloud.x, cloud.z, cloud.half, cx, cz, outside, C.DrawLimit + C.FarSlack) then
+				elseif not cloud.far and not allowed(cloud.x, cloud.z, cloud.half, cx, cz, outside, C.DrawLimit + C.FarSlack) then
 					cloud.out = true
 				end
 			end
-			-- 위아래 끝에서는 서서히 (비행 중): 위는 구름 아래 끝이 범위 위 끝을 지나며 나타나고, 아래는 땅(또는 범위 아래 끝) 위에서 사라짐
 			if mode ~= "pad" then
-				local above = (ceiling - (cloud.y - cloud.tall)) / C.FadeHeight
-				local below = math.min((cloud.y - cloud.tall - floor) / C.FadeHeight, (cloud.y + cloud.tall - bottom) / C.FadeHeight)
-				edge = math.clamp(math.min(above, below), 0, 1)
-				if below <= 0 then
-					-- 아래로 다 지나감: 지금 단계의 구름으로 위에서 다시 나옴 (이 칸을 안 쓰는 단계면 쉼)
-					park(cloud)
+				if cloud.far then
+					-- 먼 구름은 수평선 아래로 가라앉으며 사라짐: 낮게 떠 있던 것부터 하나씩 (그 칸에 지금 단계의 구름이 위에서 다시 나옴)
+					local depth = cloud.sink
+					edge = math.clamp((depth - cloud.drop) / C.FadeHeight, 0, 1)
+					if cloud.drop >= depth then
+						park(cloud)
+						-- 그 칸을 이어받는 구름이 들어올 높이: 먼저 사라진 칸은 위쪽 끝 바로 밖(곧바로 들어옴), 마지막 칸은 C.Stagger 위.
+						-- 차례대로 고르게 나눠, 하늘이 비지도 않고 구름이 한 무리로 몰려 지나가지도 않음
+						cloud.relay = C.Stagger * relays / math.max(#clouds - 1, 1)
+						relays += 1
+					end
+				else
+					-- 위아래 끝에서는 서서히: 위는 구름 아래 끝이 범위 위 끝을 지나며 나타나고, 아래는 땅(또는 범위 아래 끝) 위에서 사라짐
+					local above = (ceiling - (cloud.y - cloud.tall)) / C.FadeHeight
+					local below = math.min((cloud.y - cloud.tall - floor) / C.FadeHeight, (cloud.y + cloud.tall - bottom) / C.FadeHeight)
+					edge = math.clamp(math.min(above, below), 0, 1)
+					if below <= 0 then
+						-- 아래로 다 지나감: 지금 단계의 구름으로 위에서 다시 나옴 (이 칸을 안 쓰는 단계면 쉼)
+						park(cloud)
+					end
 				end
 			end
 			if cloud.kind ~= "" then
 				cloud.fade += if cloud.out then -dt / C.CloudFadeOut else dt / C.CloudFadeIn
 				if cloud.fade <= 0 and cloud.out then
-					local wrap = cloud.wrap
-					park(cloud)
-					if wrap and kind ~= "" and mode == "pad" then
-						-- 바람 길 끝에 닿은 구름: 반대쪽 끝에서 다시 흘러 들어옴
-						local widest = SHAPES[kind].Width[2]
-						local x, z, padLow = placePad(EXTENTS[kind][4] * widest, EXTENTS[kind][2] * widest, true, slot)
-						if x ~= nil and z ~= nil then
-							dress(cloud, kind, scene, key, math.rad(random:NextNumber(-25, 25)))
-							cloud.x, cloud.z = x * padWind, z
-							cloud.y = random:NextNumber(padLow, C.PadHigh)
-						end
-					end
+					park(cloud) -- 다 흐려짐: 다음 프레임에 이 칸의 구름이 새 자리에 다시 나옴
 				else
 					cloud.fade = math.clamp(cloud.fade, 0, 1)
 				end
@@ -1008,7 +1121,7 @@ function AirScene.update(dt: number)
 			-- (어느 기기에서나 멀리서 서서히 나타나고, 갑자기 생기거나 없어지지 않음)
 			local dx, dy, dz = cloud.x - anchor.X, cloud.y - anchor.Y, cloud.z - anchor.Z
 			local reach = math.clamp((C.DrawReach - math.sqrt(dx * dx + dy * dy + dz * dz)) / C.DrawFade, 0, 1)
-			local q = math.floor(cloud.fade * edge * reach * shown * STEPS + 0.5)
+			local q = math.floor(cloud.fade * edge * reach * cloud.cover * shown * STEPS + 0.5)
 			if q ~= cloud.q then
 				cloud.q = q
 				local fade = NumberSequence.new(1 - cloud.alpha * q / STEPS)
@@ -1028,7 +1141,9 @@ function AirScene.update(dt: number)
 				end
 			end
 			if q > 0 then
-				cloud.anchor.CFrame = CFrame.new(cloud.x, cloud.y, cloud.z)
+				cloud.anchor.CFrame = if cloud.spin ~= 0
+					then CFrame.new(cloud.x, cloud.y, cloud.z) * CFrame.Angles(0, cloud.spin, 0)
+					else CFrame.new(cloud.x, cloud.y, cloud.z)
 			end
 		end
 	end
@@ -1109,12 +1224,16 @@ AirScene._internal = {
 	bitKinds = BIT_KINDS,
 	allowed = allowed,
 	inCorridor = inCorridor,
-	padSight = padSight,
+	padCovers = padCovers,
+	padSpot = padSpot,
+	padDepth = padDepth,
+	padNight = padNight,
+	padTint = padTint,
 	placeFlight = placeFlight,
 	placePad = placePad,
 	placeBit = placeBit,
 	state = function(): { [string]: any }
-		return { active = active, shown = shown, mode = lastMode, boltAt = boltAt, aurora = auroraShown }
+		return { active = active, shown = shown, mode = lastMode, boltAt = boltAt, aurora = auroraShown, padTurn = padTurn }
 	end,
 }
 
