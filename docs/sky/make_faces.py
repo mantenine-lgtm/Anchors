@@ -8,9 +8,13 @@ GPT 앱으로 그린 하늘 그림 한 장(가로 1536 x 세로 1024, 왼쪽·�
 tan)으로 폅니다. 그림 위·아래를 넘는 곳(천장·바닥)은 그림 위·아래 끝의 빛깔을 방위마다 흐리게 이어 칠하고
 꼭대기·밑바닥 평균 빛깔로 모읍니다.
 
-    python3 make_faces.py <그림 폴더> <출력 폴더> [--side 512] [--cap 256] [--wrap repeat|mirror] [--dip 0,0,0,0] [--only lava_1,...]
+    python3 make_faces.py <그림 폴더> <출력 폴더> [--side 512] [--cap 256] [--wrap repeat|mirror] [--dip 4,6,9,12] [--only lava_1,...]
 
 --dip: 단계 1~4 의 지평선을 이만큼(도) 아래로 내림 (높이 올라갈수록 지평선이 내려가 보이게, 위쪽 그림이 더 보임).
+  기본 4,6,9,12 (Nick 12-11 "4도로 하자"): 반지름 3000 행성(client/Planet.luau)의 땅 끝은 발사장에서 높이각 약 -2~-10도
+  (광장 위 캐릭터 -2~-3, 시작 화면 카메라 약 -8)라 그 사이 4도로 내려 땅 끝과 그림 바다·산이 맞닿게 함.
+  높이각이 일정한 선은 화면에서 가운데가 솟은 곡선(휜 지평선)으로 보임.
+  행성 반지름을 바꾸면 이 값도 다시 맞춤.
 
 그림 폴더의 <행성>_<단계>.png 마다 출력 폴더에 <행성>_<단계>_<면>.png (Bk·Dn·Ft·Lf·Rt·Up) 를 씁니다.
 그림마다 지평선이 다르면 horizons.json ({"lava_1": 0.58, ...}) 을 그림 폴더에 둡니다.
@@ -148,7 +152,7 @@ def main():
     ap.add_argument("--side", type=int, default=512)
     ap.add_argument("--cap", type=int, default=256)
     ap.add_argument("--wrap", choices=("repeat", "mirror"), default="repeat")
-    ap.add_argument("--dip", default="0,0,0,0", help="단계 1~4 지평선을 내리는 각도(도)")
+    ap.add_argument("--dip", default="4,6,9,12", help="단계 1~4 지평선을 내리는 각도(도)")
     ap.add_argument("--only", default="", help="이 그림들만 (쉼표로)")
     args = ap.parse_args()
     dips = [float(v) for v in args.dip.split(",")]
