@@ -1028,6 +1028,7 @@ end
 
 -- ------------------------------------------------------------ 신기록 · 폭발권 탈출 · 탑승
 local recordDone = false
+local recordArmed = false -- 이번 비행에서 아직 기록에 못 미친 때를 봄 (기록을 이미 넘긴 판에 늦게 들어온 사람에게는 안 뜨게)
 
 local function record()
 	local panel = find("RoflyHud", "FlightRight")
@@ -1204,12 +1205,16 @@ function MomentFx.update(_dt: number)
 		end
 	end
 
-	-- 신기록: 이 서버 최고 기록을 넘는 순간 한 번
+	-- 신기록: 이 서버 최고 기록을 넘는 순간 한 번 (넘는 순간을 본 사람에게만)
 	if flying and not recordDone then
 		local best = State.number("BestKm")
-		if best > 0 and State.flight.km >= best then
-			recordDone = true
-			record()
+		if best > 0 then
+			if State.flight.km < best then
+				recordArmed = true
+			elseif recordArmed then
+				recordDone = true
+				record()
+			end
 		end
 	end
 
@@ -1239,6 +1244,7 @@ function MomentFx.init()
 	State.on("FlightEnd", live(onFlightEnd))
 	State.on("Phase", function(phase: string)
 		recordDone = false
+		recordArmed = false
 		if MomentFx.muted then
 			return
 		end

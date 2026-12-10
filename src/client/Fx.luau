@@ -131,19 +131,19 @@ Fx.run = run
 
 function Fx.update(dt: number)
 	Fx.clock += dt
-	local count = #active
-	if count == 0 then
+	if #active == 0 then
 		return
 	end
 	local now = Fx.clock
 	local index = 1
-	while index <= count do
+	-- 목록 길이는 그때그때 다시 읽음: begin·step·finish 안에서 새 이펙트를 걸어도(이어지는 연출) 되게
+	while index <= #active do
 		local item = active[index]
 		if item.dead or now >= item.stop then
 			item.finish()
-			active[index] = active[count]
-			active[count] = nil
-			count -= 1
+			local last = #active -- finish 가 건 새 이펙트까지 센 길이 (finish 보다 먼저 읽으면 목록 가운데에 빈 칸이 생김)
+			active[index] = active[last]
+			active[last] = nil
 		else
 			if now >= item.start then
 				if not item.begun then

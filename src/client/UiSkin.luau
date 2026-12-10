@@ -331,23 +331,30 @@ function UiSkin.pressable(button: GuiButton)
 	local dropUp = if drop then drop.Offset else nil
 	local dropBlur = if drop then drop.BlurRadius else nil
 	local down = false
+	local moving: { Tween } = {} -- 지금 도는 누름·뗌 움직임 (같은 값을 움직이는 새 트윈이 시작하면 앞의 것은 Roblox 가 멈춤)
+	local function move(object: Instance, info: TweenInfo, goal: { [string]: any })
+		local tween = TweenService:Create(object, info, goal)
+		table.insert(moving, tween)
+		tween:Play()
+	end
 	local function set(pressed: boolean)
 		if down == pressed then
 			return
 		end
 		down = pressed
+		table.clear(moving)
 		local info = if pressed
 			then TweenInfo.new(PRESS_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 			else TweenInfo.new(RELEASE_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		TweenService:Create(lo, info, { Offset = if pressed then UDim2.fromOffset(0, -1) else lip }):Play()
+		move(lo, info, { Offset = if pressed then UDim2.fromOffset(0, -1) else lip })
 		if hi and hiUp then
-			TweenService:Create(hi, info, { Offset = if pressed then UDim2.fromOffset(0, 1) else hiUp }):Play()
+			move(hi, info, { Offset = if pressed then UDim2.fromOffset(0, 1) else hiUp })
 		end
 		if drop and dropUp and dropBlur then
-			TweenService:Create(drop, info, {
+			move(drop, info, {
 				Offset = if pressed then UDim2.fromOffset(0, 1) else dropUp,
 				BlurRadius = if pressed then UDim.new(0, 2) else dropBlur,
-			}):Play()
+			})
 		end
 	end
 	button.InputBegan:Connect(function(input: InputObject)
@@ -363,10 +370,14 @@ function UiSkin.pressable(button: GuiButton)
 	button.MouseLeave:Connect(function()
 		set(false)
 	end)
-	-- 버튼이 숨겨졌다 다시 나오면 눌린 채로 남지 않게
+	-- 버튼이 숨겨졌다 다시 나오면 눌린 채로 남지 않게 (누르는 움직임이 아직 돌고 있으면 그것도 멈춤: 연타 버튼은 누르는 중에 숨겨짐)
 	button:GetPropertyChangedSignal("Visible"):Connect(function()
 		if not button.Visible and down then
 			down = false
+			for _, tween in ipairs(moving) do
+				tween:Cancel()
+			end
+			table.clear(moving)
 			lo.Offset = lip
 			if hi and hiUp then
 				hi.Offset = hiUp
