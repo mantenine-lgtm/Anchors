@@ -34,6 +34,8 @@ local entries: { Entry } = {}
 State.init()
 -- 시작 화면(TitleScreen, Nick 12-09)은 맨 앞: 다른 화면보다 먼저 뜨고, CameraRig 가 같은 프레임에 시작 화면이 떠 있는지 봄
 table.insert(MODULE_NAMES, 1, "TitleScreen")
+-- 선장 단상의 문·울타리·이름판 (DaisFx, Nick 12-10). 줄을 따로 두어 위 목록 줄을 고치는 다른 작업과 겹치지 않게
+table.insert(MODULE_NAMES, "DaisFx")
 for _, name in ipairs(MODULE_NAMES) do
 	local ok, result = pcall(function()
 		local module = (require :: any)(script.Parent:WaitForChild(name))
