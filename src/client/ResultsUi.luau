@@ -875,9 +875,12 @@ end
 -- 그림 + 글자 칩 하나. 그림이 없으면 글자만
 local function textChip(chips: { Chip }, name: string, icon: string, text: string, color: Color3, at: number, coins: number?): Chip
 	local hasIcon = UiIcons.has(icon)
-	local size = fitSize(text, CHIP_TEXT, 220, CHIP_MIN_TEXT)
-	size = math.min(size, Ui.fitText(text, size, CHIP_MIN_TEXT, 220))
-	local tw = math.ceil(textWidth(text, size))
+	-- 코인 칩은 숫자가 0 부터 끝 숫자까지 오름: 오르는 중의 숫자(예 +10,888)가 끝 숫자(+11,117)보다 넓을 수 있어서
+	-- 같은 자릿수에서 가장 넓은 숫자 모양으로 재어 오르는 동안에도 칸을 넘지 않게
+	local shape = if coins ~= nil then Ui.digitShape(text) else text
+	local size = fitSize(shape, CHIP_TEXT, 220, CHIP_MIN_TEXT)
+	size = math.min(size, Ui.fitText(shape, size, CHIP_MIN_TEXT, 220))
+	local tw = math.ceil(textWidth(shape, size))
 	local left = if hasIcon then 10 + CHIP_ICON + 8 else 18
 	local width = left + tw + 18
 	local frame, scale = chipFrame(name, width, at, nil)
