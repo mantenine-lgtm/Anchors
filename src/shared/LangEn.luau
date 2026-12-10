@@ -68,6 +68,16 @@ return {
 	["태양계 2"] = "Solar System 2",
 	["태양계 3"] = "Solar System 3",
 	["태양계 4"] = "Solar System 4",
+	-- 대기권 층 돌파 (Config.AirLayers, client/AirBreak·CoinFx·ResultsUi, Nick 12-09)
+	["대류권"] = "Troposphere",
+	["성층권"] = "Stratosphere",
+	["중간권"] = "Mesosphere",
+	["열권"] = "Thermosphere",
+	["우주"] = "Space",
+	["%s 돌파!"] = "%s Breakthrough!",
+	["%s 돌파"] = "%s Breakthrough",
+	["%s 진입"] = "Entering %s",
+	["돌파 보너스 +%s"] = "Breakthrough +%s",
 	-- 위쪽 안내·탑승·발사 (Hud·Board·CaptainAlert)
 	["탑승"] = "Board",
 	["탑승 취소"] = "Get Off",

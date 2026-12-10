@@ -179,6 +179,21 @@ function Scoring.boosterBonus(expectedKm: number?, coinScale: number?): number
 	return math.max(twoDigits(raw), R.BoosterBonusMin)
 end
 
+-- 대기권 층 돌파 보너스 (Nick 12-09 "xxx 돌파! 하면서 보너스 코인 더 지급"): index 번째 층(Config.AirLayers.Layers)을 뚫을 때
+-- 탄 사람 모두가 받는 코인 = 이번 판 예상 코인(예상 거리 × km 당 코인)의 그 층 Share 배와 그 층 Min × coinScale 중 큰 쪽,
+-- 앞 두 자리만 남기고 반올림. coinScale = 이번 판 행성 코인 배율 × 주말 이벤트 (안 주면 1): Min 도 같이 늘어 행성·이벤트 차이가 보임.
+-- 없는 층이면 0, 이상한 값(음수·NaN)은 0 km 로 봄
+function Scoring.airBonus(index: number, expectedKm: number?, coinScale: number?): number
+	local layer = Config.AirLayers.Layers[index]
+	if layer == nil then
+		return 0
+	end
+	local km = expectedOf(expectedKm)
+	local share = math.min(km, 1e12) * Scoring.perKm(coinScale) * layer.Share
+	local least = layer.Min * Scoring.perKm(coinScale) / Config.Rewards.CoinsPerKm -- Min × 이번 판 코인 배율
+	return twoDigits(math.max(share, least))
+end
+
 -- 비행 중 화면에 보여 줄 이번 비행 코인 (정산의 Scoring.coins 와 같은 계산, 자리 비움 반영 전)과 그중 부스터마다의 몫.
 -- km: 지금 거리. goldenFromKm: 황금 항로를 쓴 지점 (안 썼으면 nil). extraKm: 부스터 Id -> 그 부스터로 늘린 거리
 -- (그 부스터 하나만 안 쓴 비행과의 차이. 서버가 Boosters.extraAttribute 로 알려 줌).

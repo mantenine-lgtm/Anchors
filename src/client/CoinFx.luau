@@ -11,6 +11,9 @@
 -- - 부스터 보너스 (Nick 11-30 "부스터 1개당 4~5배 보상"): 누가 부스터를 쓰면 탄 사람 모두가 예상 코인의 몇 배
 --   (Config.Rewards.BoosterBonusShare)를 받습니다. 서버가 Bonus_<Id> 로 알려 주면 그 부스터의 첫 무더기에 함께 실어 가장 크게
 --   튀어오릅니다 ('+N 터보 엔진'). 거리·부스터 거리 코인(earned·claimed)과는 따로 셈.
+-- - 대기권 층 돌파 보너스 (Nick 12-09 "xxx 돌파! 하면서 보너스 코인 더 지급"): 로켓이 대기층(Config.AirLayers)을 뚫으면 서버가
+--   AirBroken(뚫은 층 수)·AirBonus_<층>으로 알려 주고, 'OO 돌파!' 글자(AirBreak)가 뜬 뒤 그 층 색 빛무리로 튀어오릅니다
+--   ('+N 대류권 돌파'). 이것도 따로 셈.
 -- - 기본 카메라가 내 캐릭터를 비추면 머리 위에 '+N'(부스터면 '+N 터보 엔진')이 뜨고, 아니면(바깥 시점·클로즈업) 그 '+N'은
 --   이번 비행 '+N' 아래에 뜹니다. 바깥 시점에서는 로켓 안 내 자리에서, 내 캐릭터가 화면에 없으면 화면 가운데에서 튀어오릅니다.
 -- - 한 번에 들어오는 코인이 많을수록 코인 수·크기·튀어오르는 높이와 폭·글자·고리·반짝임·소리가 커지고, 적으면 작게 들어옵니다.
@@ -30,6 +33,7 @@ local TextService = game:GetService("TextService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AirLayers = require(Shared:WaitForChild("AirLayers"))
 local Boosters = require(Shared:WaitForChild("Boosters"))
 local Config = require(Shared:WaitForChild("Config"))
 local Fmt = require(Shared:WaitForChild("Fmt"))
@@ -249,6 +253,18 @@ local boostBonusSeen = 0 -- 받은 보너스 합 (서버가 알린 Bonus_<Id> �
 local boostBonusSent = 0 -- 날려 보낸 것 합
 local boostBonusLanded = 0 -- 그중 칸에 닿은 것
 
+-- 이번 비행의 대기권 층 돌파 보너스 (Nick 12-09, 모두 자리 비움 반영 전 값). 서버가 AirBroken(뚫은 층 수)과 층마다의 보너스
+-- AirBonus_<층>을 알려 주고, 정산 코인에도 들어 있음. 'OO 돌파!' 글자가 뜨면(State 알림 "AirBreak") Config.AirLayers.CoinDelay 뒤에
+-- 그 층 무더기를 날림 (글자 알림이 오지 않으면 AIR_WAIT_MAX 뒤에 그냥, 비행이 끝나면 바로)
+type AirDue = { index: number, amount: number, seenAt: number }
+local AIR_WAIT_MAX = 4 -- 'OO 돌파!' 글자가 뜨기를 기다리는 가장 긴 시간 (층을 잇달아 뚫어 글자가 밀려도 이 안에는 뜸)
+local airSeen = 0 -- 알게 된 층 수 (서버 AirBroken)
+local airDue: { AirDue } = {} -- 알게 됐지만 아직 날리지 않은 층 (낮은 층부터)
+local airShown: { [number]: number } = {} -- 층 번호 -> 그 층 글자가 뜬 때 (os.clock)
+local airEarned = 0 -- 받은 돌파 보너스 합
+local airClaimed = 0 -- 날려 보낸 것
+local airLanded = 0 -- 그중 칸에 닿은 것
+
 -- 보유 코인 (칸의 큰 숫자). 서버는 정산 때 한꺼번에 보유 코인을 늘리므로, 비행 중에는 화면에서 따로 셈
 local inFlight = false -- 탄 사람: 비행 시작 ~ 정산 코인이 다 날아와 닿을 때까지 '비행 전 보유 코인 + 닿은 코인'을 보임
 local walletBase = 0 -- 비행을 시작할 때의 보유 코인 + 비행 중에 따로 받은 코인 (감사·디버그)
@@ -284,18 +300,36 @@ local function sortOrder()
 	end)
 end
 
--- 무더기 이름 ('+N 이름'): 부스터 이름 또는 '미션 보너스'
+-- 대기권 층 색 (Config.AirLayers 의 { R, G, B })
+local function airColor(index: number): Color3
+	local layer = AirLayers.get(index)
+	local c = if layer then layer.Color else { 255, 255, 255 }
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+-- 무더기 이름 ('+N 이름'): 부스터 이름, '미션 보너스' 또는 'OO 돌파' (대기권 층)
 local function nameOf(id: string): string
 	if id == MISSION then
 		return Lang.t(MISSION_NAME)
+	end
+	local air = AirLayers.fromBurstId(id)
+	if air ~= nil then
+		return Lang.f("%s 돌파", Lang.t(AirLayers.breakName(air)))
 	end
 	local info = Boosters.get(id)
 	return Lang.t(if info then info.Name else "부스터")
 end
 
--- 무더기 색: 부스터 색 또는 미션 보너스 초록
+-- 무더기 색: 부스터 색, 미션 보너스 초록 또는 대기권 층 색
 local function colorOf(id: string): Color3
-	return if id == MISSION then MISSION_COLOR else BoosterMenu.colorOf(id)
+	if id == MISSION then
+		return MISSION_COLOR
+	end
+	local air = AirLayers.fromBurstId(id)
+	if air ~= nil then
+		return airColor(air)
+	end
+	return BoosterMenu.colorOf(id)
 end
 
 -- ------------------------------------------------------------ 계산
@@ -889,6 +923,9 @@ local function arrive(sprite: Sprite)
 	if burst.id == MISSION then
 		bonusLanded += sprite.value
 		counter:SetAttribute("MissionLanded", bonusLanded) -- 검사 도구가 봄
+	elseif AirLayers.fromBurstId(burst.id) ~= nil then
+		airLanded += sprite.value
+		counter:SetAttribute("AirLanded", airLanded) -- 검사 도구가 봄
 	end
 	if sprite.bonus > 0 then
 		boostBonusLanded += sprite.bonus
@@ -955,6 +992,16 @@ local function resetCount()
 	counter:SetAttribute("BoosterBonus", 0)
 	counter:SetAttribute("BoosterBonusClaimed", 0)
 	counter:SetAttribute("BoosterBonusLanded", 0)
+	airSeen = 0
+	table.clear(airDue)
+	table.clear(airShown)
+	airEarned = 0
+	airClaimed = 0
+	airLanded = 0
+	-- 검사 도구가 봄: 이번 비행에 받은·날린·칸에 닿은 대기권 층 돌파 보너스 (이것도 Earned·Claimed 에 안 들어감)
+	counter:SetAttribute("AirBonus", 0)
+	counter:SetAttribute("AirClaimed", 0)
+	counter:SetAttribute("AirLanded", 0)
 	for _, id in ipairs(ORDER) do
 		counter:SetAttribute("Boost_" .. id, 0) -- 검사 도구가 봄: 부스터마다 날려 보낸 코인
 	end
@@ -1093,6 +1140,45 @@ local function collectBonus(flush: boolean)
 		launch(MISSION, give)
 		bonusClaimed += give
 		counter:SetAttribute("MissionClaimed", bonusClaimed)
+	end
+end
+
+-- 대기권 층 돌파 보너스: 서버가 뚫은 층 수(AirBroken)를 늘리면 그 층 보너스를 받아 두고, 그 층 'OO 돌파!' 글자가 뜬 뒤
+-- CoinDelay 초에 (클로즈업 중이면 끝나 카메라가 내 캐릭터로 돌아온 뒤에) 그 층 색 무더기로 날림. 낮은 층부터 차례로.
+-- flush 면 기다리지 않고 남은 것을 모두 날림 (비행이 끝남)
+local function collectAir(flush: boolean)
+	local broken = State.number("AirBroken")
+	if broken > airSeen then
+		local clock = os.clock()
+		for index = airSeen + 1, broken do
+			local amount = math.max(math.floor(State.number(AirLayers.bonusAttribute(index))), 0)
+			if amount >= 1 then
+				table.insert(airDue, { index = index, amount = amount, seenAt = clock })
+				airEarned += amount
+			end
+		end
+		airSeen = broken
+		counter:SetAttribute("AirBonus", airEarned)
+	end
+	if #airDue == 0 then
+		return
+	end
+	local clock = os.clock()
+	local settled = clock - closeupSeen >= CAMERA_SETTLE
+	while #airDue > 0 do
+		local due = airDue[1]
+		local shown = airShown[due.index]
+		local waited = clock - due.seenAt
+		local ready = flush
+			or (shown ~= nil and clock - shown >= Config.AirLayers.CoinDelay and (settled or waited >= AIR_WAIT_MAX))
+			or waited >= AIR_WAIT_MAX + Config.AirLayers.CoinDelay
+		if not ready then
+			break
+		end
+		table.remove(airDue, 1)
+		launch(AirLayers.burstId(due.index), due.amount)
+		airClaimed += due.amount
+		counter:SetAttribute("AirClaimed", airClaimed)
 	end
 end
 
@@ -1389,6 +1475,7 @@ function CoinFx.update(dt: number)
 	end
 	if inFlight then
 		collectBonus(not counting) -- 비행이 끝난 뒤에 온 미션 보너스는 바로
+		collectAir(not counting) -- 대기권 층 돌파 보너스도 (비행이 끝나면 남은 것을 바로)
 	end
 	if inFlight then
 		local change = wallet - lastWallet
@@ -1493,6 +1580,12 @@ function CoinFx.init()
 
 	State.on("FlightEnd", function(_info: any)
 		flightOver = true
+	end)
+	State.on("AirBreak", function(index: any)
+		-- 'OO 돌파!' 글자가 떴음 (client/AirBreak): 그 층 보너스 코인을 CoinDelay 뒤에 날림
+		if type(index) == "number" and airShown[index] == nil then
+			airShown[index] = os.clock()
+		end
 	end)
 	State.on("MissionResult", function(info: any)
 		-- 미션 보너스: 내가 성공한 미션만 서버가 보너스 코인을 알려 줌 (정산 코인에도 들어 있음). 탄 사람이 비행하는 동안만

@@ -711,6 +711,10 @@ local function build(data: any): View
 		if type(me.bonusCoins) == "number" and me.bonusCoins > 0 then
 			table.insert(parts, Lang.f("미션 보너스 +%s", Fmt.comma(me.bonusCoins)))
 		end
+		-- 대기권 층 돌파 보너스 (Nick 12-09, Config.AirLayers)
+		if type(me.airCoins) == "number" and me.airCoins > 0 then
+			table.insert(parts, Lang.f("돌파 보너스 +%s", Fmt.comma(me.airCoins)))
+		end
 		if #parts > 0 then
 			reward ..= string.format(" (%s)", table.concat(parts, " · "))
 		end

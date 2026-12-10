@@ -103,6 +103,7 @@ function Sfx.init()
 		sound.Name = name
 		sound.SoundId = info.Id
 		sound.Volume = info.Volume
+		sound.PlaybackSpeed = info.Speed or 1 -- 같은 소리를 높이만 바꿔 다른 효과음으로 씀 (Config.Sounds 의 Speed)
 		sound.Parent = folder
 		sounds[name] = sound
 	end
