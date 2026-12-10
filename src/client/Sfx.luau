@@ -151,6 +151,10 @@ function Sfx.init()
 	State.on("EndingBlast", function()
 		Sfx.play("Caught")
 	end)
+	-- 엔딩에서 충격파가 로켓을 집어삼키며 큰 부품이 뜯겨 나가는 순간 (Breakup.luau)
+	State.on("EndingCrack", function()
+		Sfx.play("Crack")
+	end)
 	State.on("Phase", function(phase: string)
 		if phase == "Join" or phase == "Build" or phase == "Countdown" then
 			flightEnded = false

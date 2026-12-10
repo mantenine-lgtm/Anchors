@@ -20,6 +20,7 @@ local Planets = require(Shared:WaitForChild("Planets"))
 local Route = require(Shared:WaitForChild("Route"))
 local SpaceZones = require(Shared:WaitForChild("SpaceZones"))
 
+local Ending = require(script.Parent:WaitForChild("Ending"))
 local State = require(script.Parent:WaitForChild("State"))
 
 local Backdrop = {}
@@ -483,8 +484,9 @@ function Backdrop.update(dt: number)
 	applySky(flashBoost, crisisPulse)
 	setAlarm(crisis and math.floor(clock * 4) % 2 == 0)
 
-	-- 마찰 열 (대기권 안에서 빠를수록). 엔딩에서 로켓이 터져 숨겨지면 바로 끔
-	applyHeat(if State.wrecked then 0 else State.heat, clock)
+	-- 마찰 열 (대기권 안에서 빠를수록). 엔딩(탄 사람)에서는 잡히자마자 끔: 충격파가 로켓을 집어삼키며 아래 선체를 숨기므로
+	-- 열 빛 껍데기만 떠 보이지 않게 (바깥 엔딩 카메라로 넘어가는 순간이라 끊겨 보이지 않음). 로켓이 터져 숨겨져도 끔
+	applyHeat(if State.wrecked or endingView then 0 else State.heat, clock)
 
 	-- 빛줄기의 흐름 빠르기 (구름도 씀)
 	local speedStuds: number
@@ -594,9 +596,10 @@ function Backdrop.update(dt: number)
 	local waveVisible = false
 	local snap = false
 	if endingView then
-		-- 잡힘(엔딩·정산): 엔딩 카메라에서 로켓 꼬리에 닿은 빛나는 면으로 보이게 꼬리 바로 아래에 둠 (카메라보다 낮게)
+		-- 잡힘(엔딩·정산): 엔딩 카메라에서 로켓 꼬리에 닿은 빛나는 면으로 보이게 꼬리 바로 아래에 두고, 터지기 전까지
+		-- 로켓을 아래부터 집어삼키며 차오르다 터진 뒤 다시 꼬리 아래로 가라앉음 (Ending.waveY: 집어삼킴과 같은 시계, 카메라보다 낮게)
 		waveVisible = true
-		targetY = Config.Ending.WaveY
+		targetY = Ending.waveY()
 		snap = true
 	elseif flying then
 		waveVisible = true
