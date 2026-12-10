@@ -202,7 +202,7 @@ local function buildRocket(parent: Instance): Model
 	floor.CastShadow = false
 	cylinder(model, "CabinCeiling", W.CabinRadius, W.CabinCeilY - 0.2, W.CabinCeilY + 0.4, CEILING, Enum.Material.Metal)
 
-	-- 선실 둘레 벽과 외창 2개 (+Z 와 -Z). 이 벽 조각들이 바깥에서 보이는 선체 겉면이기도 함
+	-- 선실 둘레 벽과 외창 2개 (+Z 와 -Z, 보이지 않는 벽). 이 벽 조각들이 바깥에서 보이는 선체 겉면이기도 함
 	local walls = Instance.new("Folder")
 	walls.Name = "Walls"
 	local stepDeg = 360 / W.WallSegments
@@ -220,9 +220,10 @@ local function buildRocket(parent: Instance): Model
 		elseif math.min(fromFront, fromBack) <= W.WindowHalfAngle + 0.01 then
 			wallPanel(walls, "WallLow", angle, W.CabinFloorY, W.WindowBottomY, STEEL, Enum.Material.Metal)
 			lining(walls, angle, W.CabinFloorY, W.WindowBottomY)
-			-- 유리 재질은 뒤의 반투명 물체를 가리므로 일반 재질에 투명도만 줌. 거의 투명하게 해서 창밖이 밝게 보이게
+			-- 외창은 보이지 않는 벽 (Nick 12-09 "유리창 각져보여서 밖이 잘 안보임, 유리창은 없애되 나갈 수 없게"): 그리지 않고 부딪히기만 함.
+			-- 반투명 유리판 11장은 이음매·옆면이 세로줄로 보여 각져 보였음. 이름 Window 는 그대로 (Backdrop 이 이 판마다 바깥에 마찰 열 빛을 붙임)
 			local glass = wallPanel(walls, "Window", angle, W.WindowBottomY, W.WindowTopY, GLASS, Enum.Material.SmoothPlastic)
-			glass.Transparency = 0.93
+			glass.Transparency = 1
 			glass.CastShadow = false
 			wallPanel(walls, "WallHigh", angle, W.WindowTopY, W.CabinCeilY, STEEL, Enum.Material.Metal)
 			lining(walls, angle, W.WindowTopY, W.CabinCeilY)

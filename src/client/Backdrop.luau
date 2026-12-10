@@ -44,7 +44,10 @@ local CLOUD_COUNT = 9
 -- 마찰 열: 원래 부품 위에 살짝 큰 빛나는 껍데기를 씌워 달아오르게 보임.
 -- 부위별 열 비율(0~1, 코 끝이 가장 뜨거움)은 선체 파트의 숫자 속성 Heat (server/RocketShell.luau 가 붙임)
 local HEAT_GLOW_ALPHA = 0.9 -- 가장 뜨거울 때 껍데기의 진하기
-local HEAT_PANE_ALPHA = 0.45 -- 외창 바깥면 (선실에서 외창 너머가 붉게 보이는 정도)
+-- 외창 바깥면 (선실에서 외창 너머가 붉게 보이는 정도). 외창이 보이지 않는 벽이 된 뒤(Nick 12-09 "밖이 잘 안보임") 창밖이 비쳐 보이게 0.45 → 0.3
+local HEAT_PANE_ALPHA = 0.3
+local HEAT_PANE_DEPTH = 0.1 -- 외창 바깥면 두께: 얇아야 비스듬히 볼 때 옆면이 세로줄로 안 보임
+local HEAT_PANE_SEED = 0.5 -- 외창 바깥면 깜빡임 자리: 모든 판이 같이 깜빡여 한 장처럼 보임 (판마다 다르면 칸칸이 얼룩져 각져 보임)
 local HEAT_DIM = Color3.fromRGB(150, 26, 8)
 local HEAT_RED = Color3.fromRGB(255, 72, 24)
 local HEAT_HOT = Color3.fromRGB(255, 168, 70)
@@ -119,7 +122,7 @@ local streaks: { Streak } = {}
 local streakShown = 1
 local streakMode = "ember"
 local streaksHidden = false
-type Glow = { part: Part, weight: number, alpha: number }
+type Glow = { part: Part, weight: number, alpha: number, seed: number? } -- seed: 깜빡임 자리 (없으면 껍데기마다 다름)
 local glows: { Glow } = {}
 local heatLight: PointLight? = nil
 local glowShown = false
@@ -272,19 +275,22 @@ local function findRocketParts()
 			heatLight = light
 		end
 	end
-	-- 외창 바깥면: 유리판마다 선체 바깥면 바로 밖에 빛나는 판 (선실에서는 외창 너머가 붉게, 바깥에서는 외창이 달아올라 보임)
+	-- 외창 바깥면: 외창(보이지 않는 벽 Window)마다 선체 바깥면 바로 밖에 빛나는 판 (선실에서는 외창 너머가 붉게, 바깥에서는 외창이 달아올라 보임).
+	-- 판끼리 겹치면 겹친 곳이 진한 세로줄이 되어 각져 보이므로 (Nick 12-09 "유리창 각져보여서"), 너비는 이웃 판과 모서리가 딱 맞게
+	-- (외창 둘레를 감싸는 정다각형의 한 변), 두께는 얇게, 깜빡임은 모두 같이 (HEAT_PANE_SEED) 해서 한 장처럼 보이게
 	if walls then
 		local panelRadius = (W.CabinRadius + W.HullRadius) / 2
 		local paneRadius = W.HullRadius + 0.5
+		local paneWidth = 2 * paneRadius * math.tan(math.pi / W.WallSegments)
 		for _, panel in ipairs(walls:GetChildren()) do
 			if panel:IsA("BasePart") and panel.Name == "Window" then
 				local pane = localPart("HeatPane", container)
 				pane.Material = Enum.Material.Neon
 				pane.Transparency = 1
-				pane.Size = Vector3.new(panel.Size.X * paneRadius / panelRadius + 0.1, W.WindowTopY - W.WindowBottomY + 2, 0.3)
+				pane.Size = Vector3.new(paneWidth, W.WindowTopY - W.WindowBottomY + 2, HEAT_PANE_DEPTH)
 				-- 벽판의 앞(+Z)이 바깥쪽
 				pane.CFrame = panel.CFrame * CFrame.new(0, 0, paneRadius - panelRadius)
-				table.insert(glows, { part = pane, weight = 1, alpha = HEAT_PANE_ALPHA })
+				table.insert(glows, { part = pane, weight = 1, alpha = HEAT_PANE_ALPHA, seed = HEAT_PANE_SEED })
 			end
 		end
 	end
@@ -379,7 +385,7 @@ local function applyHeat(heat: number, clock: number)
 	glowShown = true
 	for i, glow in ipairs(glows) do
 		local h = heat * glow.weight
-		local flicker = 0.88 + 0.12 * math.noise(clock * 6, i * 1.37)
+		local flicker = 0.88 + 0.12 * math.noise(clock * 6, glow.seed or i * 1.37)
 		glow.part.Color = heatColor(h)
 		glow.part.Transparency = 1 - glow.alpha * math.clamp(h * 1.15, 0, 1) * flicker
 	end
