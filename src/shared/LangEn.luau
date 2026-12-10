@@ -137,6 +137,12 @@ return {
 	["%s 님이 %s 썼습니다!"] = "%s used %s!",
 	["폭발권 밖으로 탈출했습니다!"] = "Escaped the blast zone!",
 	["충격파에 따라잡혔습니다"] = "Caught by the shockwave",
+	-- 순간 연출 도장 글자 (MomentFx)
+	["미션 성공!"] = "Mission clear!",
+	["전원 성공!"] = "Perfect!",
+	["미션 실패"] = "Mission failed",
+	["위기 탈출!"] = "Safe again!",
+	["탑승 완료!"] = "You're aboard!",
 	["티켓 %d"] = "Tickets %d",
 	["티켓 …"] = "Tickets …",
 	["이번 행성: %s"] = "This planet: %s",

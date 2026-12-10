@@ -192,6 +192,7 @@ end
 local function resetSlots(m: Mission)
 	for _, slot in ipairs(m.slots) do
 		slotColor(slot, C.PanelLight, C.Text)
+		Ui.raise(slot, true) -- 눌렸던 칸이 다시 올라옴
 	end
 end
 
@@ -215,6 +216,7 @@ local function buildSlots(sequence: { string }): { Frame }
 			BackgroundTransparency = 0,
 		})
 		Ui.corner(slot, math.floor(12 * fit))
+		Ui.emboss(slot, "Key") -- 자판 키처럼 볼록하게. 맞게 누르면 눌린 키처럼 들어감 (press)
 		if key == "Jump" then
 			Ui.label(slot, "Text", Lang.t("점프"), math.floor(SLOT * 0.33 * fit), {})
 		else
@@ -226,6 +228,9 @@ local function buildSlots(sequence: { string }): { Frame }
 end
 
 local function showPanel(seconds: number)
+	if not panel.Visible then
+		Ui.pop(panel, 0.94) -- 판이 나타날 때 살짝 커지며 톡
+	end
 	panel.Visible = true
 	hideAt = os.clock() + seconds
 end
@@ -378,6 +383,7 @@ local function press(key: string)
 	end
 	if m.sequence[m.index] == key then
 		slotColor(m.slots[m.index], C.Green, C.Black)
+		Ui.raise(m.slots[m.index], false) -- 눌린 키처럼 들어감
 		m.index += 1
 		State.emit("Sound", "Press")
 		if m.index > #m.sequence then

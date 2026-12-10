@@ -30,6 +30,9 @@ local MODULE_NAMES = { "Sfx", "Hud", "EventBanner", "BuildUi", "CaptainAlert", "
 
 type Entry = { name: string, module: any, warned: boolean }
 local entries: { Entry } = {}
+-- 화면 이펙트 (Nick 12-10): 이펙트 도구 Fx 는 맨 앞 (다른 화면이 시작할 때 Fx 층을 쓸 수 있게), 순간 연출 MomentFx 는 맨 뒤
+table.insert(MODULE_NAMES, 1, "Fx")
+table.insert(MODULE_NAMES, "MomentFx")
 
 State.init()
 -- 시작 화면(TitleScreen, Nick 12-09)은 맨 앞: 다른 화면보다 먼저 뜨고, CameraRig 가 같은 프레임에 시작 화면이 떠 있는지 봄
