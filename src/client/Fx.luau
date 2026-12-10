@@ -986,9 +986,10 @@ function Layer.stamp(self: Layer, p: any)
 		scale.Scale = base * s
 		place(frame, at, x0, y0 + lift)
 		label.TextTransparency = 1 - a
-		stroke.Transparency = 1 - a
+		-- 잔상은 외곽선·그림자 없이 옅은 글자만 (아래 글자가 지저분해 보이지 않게)
+		stroke.Transparency = if p.echo then 1 else 1 - a
 		if shadow then
-			shadow.Transparency = 1 - 0.55 * a
+			shadow.Transparency = if p.echo then 1 else 1 - 0.55 * a
 		end
 	end, function()
 		if stamp then

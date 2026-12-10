@@ -346,7 +346,20 @@ local BADGE_SIZE = 62
 local portrait: ImageLabel? = nil
 local portraitStroke: UIStroke? = nil
 local badge: ImageLabel? = nil
-local ribbonRun = 0 -- 지금 띠를 띄운 차례 (새 띠가 뜨면 예전 띠의 얼굴·그림은 그만 움직임)
+local ribbonBars: { Frame } = {} -- 글자 뒤 어두운 띠, 위·아래 가는 빛 줄
+local ribbonRun = 0 -- 지금 띠를 띄운 차례 (새 띠가 뜨면 예전 띠·얼굴·그림은 그만 움직임: 띠는 늘 하나)
+local ribbonOn = false -- 띠가 떠 있는 동안
+
+-- 띠: 양옆이 옅어짐
+local RIBBON_FADE = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.3, 0.15),
+	NumberSequenceKeypoint.new(0.5, 0),
+	NumberSequenceKeypoint.new(0.7, 0.15),
+	NumberSequenceKeypoint.new(1, 1),
+})
+-- 띠 세 줄: { 세로 자리, 너비, 높이, 진하기 }
+local RIBBON_BARS = { { 0, 1000, 56, 0.8 }, { -29, 820, 3, 1 }, { 29, 820, 3, 1 } }
 
 local function textWidth(label: TextLabel): number
 	local ok, bounds = pcall(function()
@@ -356,6 +369,16 @@ local function textWidth(label: TextLabel): number
 end
 
 local function buildRibbonParts()
+	for index = 1, #RIBBON_BARS do
+		local bar = Ui.frame(back.root, "Ribbon" .. index, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 0,
+			ZIndex = 3,
+			Visible = false,
+		})
+		Ui.make("UIGradient", { Transparency = RIBBON_FADE, Parent = bar })
+		ribbonBars[index] = bar
+	end
 	local image = Ui.make("ImageLabel", {
 		Name = "Portrait",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -387,11 +410,29 @@ local function buildRibbonParts()
 	end
 end
 
+-- 띠·얼굴·그림을 바로 접음 (비행이 끝나 알림 글자가 사라질 때)
+local function hideRibbon()
+	ribbonRun += 1
+	ribbonOn = false
+	for _, bar in ipairs(ribbonBars) do
+		bar.Visible = false
+	end
+	if portrait then
+		portrait.Visible = false
+	end
+	if badge then
+		badge.Visible = false
+	end
+end
+
 -- 얼굴·부스터 그림: from 배 크기에서 제 크기로 (0 = 톡 튀어나옴, 1보다 크면 쾅 찍힘) 머물다가 작아지며 사라짐
 local function popIn(image: ImageLabel, at: Vector2, x: number, seconds: number, turn: number, from: number)
 	local scale = image:FindFirstChildOfClass("UIScale")
 	local mine = ribbonRun
 	Fx.run(0.1, seconds, function()
+		if mine ~= ribbonRun then
+			return
+		end
 		image.Position = UDim2.new(at.X, x, at.Y, 0)
 		image.Visible = true
 	end, function(u: number)
@@ -423,17 +464,53 @@ local function ribbon(info: any, color: Color3)
 	local shown = banner ~= nil and banner.Visible
 	local at = (if shown then back:pointOf(banner) else nil) or Vector2.new(0.5, 0.45)
 	local seconds = math.clamp((if type(info.thanksSeconds) == "number" then info.thanksSeconds else 4) + 1, 2, 7)
-	-- 글자 뒤 어두운 색 띠 + 위·아래 가는 빛 줄 + 그 줄을 따라 달리는 빛
-	back:band({ at = at, width = 1000, height = 56, color = color:Lerp(BLACK, 0.5), alpha = 0.8, time = seconds, hold = 0.86 })
-	back:band({ at = at, y = -29, width = 820, height = 3, color = color, alpha = 1, time = seconds, hold = 0.86 })
-	back:band({ at = at, y = 29, width = 820, height = 3, color = color, alpha = 1, time = seconds, hold = 0.86 })
-	back:ray({ at = at, y = -29, angle = 0, from = -430, to = 430, length = 170, width = 5, color = WHITE, alpha = 1, time = 0.7, delay = 0.12, ease = Ease.outQuad })
-	back:ray({ at = at, y = 29, angle = 180, from = -430, to = 430, length = 170, width = 5, color = WHITE, alpha = 1, time = 0.7, delay = 0.12, ease = Ease.outQuad })
-	back:sweep({ color = color, alpha = 0.24, time = 0.55 })
 	if portrait == nil then
 		buildRibbonParts()
 	end
 	ribbonRun += 1
+	ribbonOn = true
+	local mine = ribbonRun
+	-- 글자 뒤 어두운 색 띠 + 위·아래 가는 빛 줄: 가운데에서 쫙 펴졌다가 머문 뒤 얇아지며 사라짐
+	Fx.run(0, seconds, function()
+		if mine ~= ribbonRun then
+			return
+		end
+		for index, bar in ipairs(ribbonBars) do
+			bar.BackgroundColor3 = if index == 1 then color:Lerp(BLACK, 0.5) else color
+			bar.Position = UDim2.new(at.X, 0, at.Y, RIBBON_BARS[index][1])
+			bar.Visible = true
+		end
+	end, function(u: number)
+		if mine ~= ribbonRun then
+			return
+		end
+		local w, h, a
+		if u < 0.056 then
+			local e = Ease.outCubic(u / 0.056)
+			w, h, a = 0.2 + 0.8 * e, 0.2 + 0.8 * e, e
+		elseif u < 0.916 then
+			w, h, a = 1, 1, 1
+		else
+			local e = (u - 0.916) / 0.084
+			w, h, a = 1 + 0.08 * e, 1 - e, 1 - e
+		end
+		for index, bar in ipairs(ribbonBars) do
+			local shape = RIBBON_BARS[index]
+			bar.Size = UDim2.fromOffset(shape[2] * w, math.max(1, shape[3] * h))
+			bar.BackgroundTransparency = 1 - shape[4] * a
+		end
+	end, function()
+		if mine == ribbonRun then
+			ribbonOn = false
+			for _, bar in ipairs(ribbonBars) do
+				bar.Visible = false
+			end
+		end
+	end)
+	-- 빛 줄을 따라 달리는 빛
+	back:ray({ at = at, y = -29, angle = 0, from = -430, to = 430, length = 170, width = 5, color = WHITE, alpha = 1, time = 0.7, delay = 0.12, ease = Ease.outQuad })
+	back:ray({ at = at, y = 29, angle = 180, from = -430, to = 430, length = 170, width = 5, color = WHITE, alpha = 1, time = 0.7, delay = 0.12, ease = Ease.outQuad })
+	back:sweep({ color = color, alpha = 0.24, time = 0.55 })
 	-- 알림 글자의 반 너비: 글자가 아직 안 떠 있으면 어림값
 	local half = if shown and banner and banner:IsA("TextLabel") then math.clamp(textWidth(banner) / 2, 120, 400) else 210
 	local faceX = -(half + PORTRAIT_SIZE / 2 + 14)
@@ -1056,7 +1133,7 @@ function MomentFx.play(name: string, a: any, b: any, c: any)
 		onLaunched({ quality = a or "perfect", bonus = 0.2 })
 	elseif name == "booster" then
 		local color = boosterColor(a or "Turbo")
-		ribbon({ item = a or "Turbo", thanksSeconds = 3, userId = b, isBot = b == nil }, color);
+		ribbon({ item = a or "Turbo", thanksSeconds = if type(c) == "number" then c else 3, userId = b, isBot = b == nil }, color);
 		(Signature[a or "Turbo"] or signatureDefault)(color)
 	elseif name == "thanks" then
 		onThanksFx({ toSeat = a or 0 })
@@ -1091,6 +1168,11 @@ function MomentFx.update(_dt: number)
 	end
 	local phase = State.phase()
 	local flying = State.flying()
+
+	-- 비행이 끝나면 부스터 띠도 접음 (알림 글자가 그때 사라짐)
+	if ribbonOn and not flying then
+		hideRibbon()
+	end
 
 	-- 카운트다운: 숫자가 바뀔 때마다
 	if phase == "Countdown" then

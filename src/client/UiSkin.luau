@@ -1,7 +1,7 @@
 --!strict
 -- UI 엠보 틀 (Nick 12-10 "UX/UI는 깔끔하고 엠보 느낌 조금 있게 구성할것, 인기 많은 로블록스 게임들의 UX/UI를 참고"):
 -- 판·버튼·부품 칸·게이지를 그림 한 장 없이 살짝 볼록/오목하게 그립니다.
---   볼록 (판·버튼·꽂힌 칸·게이지 채움): 위쪽 안에 얇은 밝은 선 + 아래쪽 안에 어두운 턱 + 바깥에 부드러운 그림자
+--   볼록 (판·버튼·꽂힌 칸·게이지 채움): 위쪽 안에 얇은 밝은 선 + 위에서 번지는 옅은 빛 + 아래쪽 안에 어두운 턱 + 바깥에 부드러운 그림자
 --   오목 (빈 칸·게이지 홈): 위쪽 안에 어두운 그림자 + 아래쪽 안에 얇은 밝은 선
 --   테두리: 위는 밝고 아래는 어두운 가는 선 (빛이 위에서 비치는 것처럼). 화면이 따로 테두리를 그리면 그 테두리를 쓰되
 --     아래쪽만 살짝 어둡게 (색·굵기·깜빡임은 화면이 정한 그대로)
@@ -10,7 +10,7 @@
 -- 색은 예전 어두운 색 그대로 (Nick 12-09 "색은 깔끔하고 어두운 색 유지"): 판 색(BackgroundColor3) 위에 흰/검은 그림자만 얹으므로
 -- 희귀도 색·켜짐/꺼짐 색·깜빡임은 예전 그대로 보입니다. 판이 옅어지면(BackgroundTransparency, 페이드) 엠보도 같이 옅어집니다.
 -- 버튼은 누르면 아래 턱이 납작해졌다가 떼면 다시 올라옵니다 (눌리는 느낌. 크기·자리는 안 바뀜).
--- 폰 사양: 프레임마다 도는 코드 없음. 물체 하나에 그림자 2~3개, 칸이 많은 조립 화면은 칸마다 2개 (가장 작은 칸은 안 그림).
+-- 폰 사양: 프레임마다 도는 코드 없음. 물체 하나에 그림자 2~4개, 칸이 많은 조립 화면은 칸마다 2개 (가장 작은 칸은 안 그림).
 
 local TweenService = game:GetService("TweenService")
 
@@ -34,6 +34,7 @@ export type Kind = {
 	Rim: { Top: Color3, Bottom: Color3, Thickness: number }?, -- 테두리 선 (위 색 → 아래 색)
 	Drop: Shade?, -- 바깥 그림자
 	Hi: Shade?, -- 안쪽 밝은 선
+	Sheen: Shade?, -- 위에서 안쪽으로 번지는 옅은 빛 (면이 위에서 빛을 받는 것처럼)
 	Lo: Shade?, -- 안쪽 어두운 턱·그림자
 	Glow: boolean?, -- 판 색으로 은은하게 번지는 빛 (게이지 채움)
 	Text: boolean?, -- 판 자체 글자(TextButton)에 얇은 그림자
@@ -43,52 +44,56 @@ UiSkin.Kinds = {
 	-- 정보판: 살짝 떠 있는 판
 	Panel = {
 		Full = 0.25,
-		Rim = { Top = Color3.fromRGB(118, 132, 176), Bottom = Color3.fromRGB(34, 40, 62), Thickness = 1.5 },
-		Drop = { T = 0.45, Y = 6, Blur = 14, Inset = false, Z = -3 },
-		Hi = { White = true, T = 0.86, Y = 1.5, Blur = 0, Inset = true, Z = -1 },
-		Lo = { T = 0.5, Y = -3, Blur = 6, Inset = true, Z = -2 },
+		Rim = { Top = Color3.fromRGB(142, 158, 208), Bottom = Color3.fromRGB(24, 29, 48), Thickness = 1.5 },
+		Drop = { T = 0.38, Y = 8, Blur = 18, Inset = false, Z = -4 },
+		Hi = { White = true, T = 0.74, Y = 1.5, Blur = 0, Inset = true, Z = -1 },
+		Sheen = { White = true, T = 0.93, Y = 16, Blur = 30, Inset = true, Z = -3 },
+		Lo = { T = 0.42, Y = -4, Blur = 8, Inset = true, Z = -2 },
 	},
 	-- 버튼: 아래 턱이 있는 볼록한 단추 (턱 높이는 버튼 크기에 맞춤)
 	Button = {
 		Full = 0,
-		Rim = { Top = Color3.fromRGB(128, 142, 186), Bottom = Color3.fromRGB(28, 33, 52), Thickness = 1.5 },
-		Drop = { T = 0.5, Y = 3, Blur = 5, Inset = false, Z = -3 },
-		Hi = { White = true, T = 0.62, Y = 2, Blur = 0, Inset = true, Z = -1 },
-		Lo = { T = 0.62, Y = -4, Blur = 0, Inset = true, Z = -2 },
+		Rim = { Top = Color3.fromRGB(156, 172, 222), Bottom = Color3.fromRGB(16, 20, 36), Thickness = 1.5 },
+		Drop = { T = 0.4, Y = 4, Blur = 6, Inset = false, Z = -4 },
+		Hi = { White = true, T = 0.5, Y = 2, Blur = 0, Inset = true, Z = -1 },
+		Sheen = { White = true, T = 0.86, Y = 10, Blur = 14, Inset = true, Z = -3 },
+		Lo = { T = 0.5, Y = -4, Blur = 0, Inset = true, Z = -2 },
 		Text = true,
 	},
 	-- 부품 칸: 꽂힌 칸은 볼록, 빈 칸은 오목 (UiSkin.raise). 칸이 많아 테두리 선·바깥 그림자는 없음
 	Slot = {
 		Full = 0,
-		Hi = { White = true, T = 0.66, Y = 1.5, Blur = 0, Inset = true, Z = -1 },
-		Lo = { T = 0.66, Y = -3, Blur = 0, Inset = true, Z = -2 },
+		Hi = { White = true, T = 0.5, Y = 2, Blur = 0, Inset = true, Z = -1 },
+		Lo = { T = 0.5, Y = -4, Blur = 0, Inset = true, Z = -2 },
 	},
 	-- 미션 입력 칸·작은 딱지: 자판 키처럼 볼록
 	Key = {
 		Full = 0,
-		Rim = { Top = Color3.fromRGB(112, 126, 170), Bottom = Color3.fromRGB(26, 31, 48), Thickness = 1 },
-		Drop = { T = 0.55, Y = 2, Blur = 3, Inset = false, Z = -3 },
-		Hi = { White = true, T = 0.64, Y = 1.5, Blur = 0, Inset = true, Z = -1 },
-		Lo = { T = 0.6, Y = -4, Blur = 0, Inset = true, Z = -2 },
+		Rim = { Top = Color3.fromRGB(140, 156, 206), Bottom = Color3.fromRGB(18, 22, 38), Thickness = 1 },
+		Drop = { T = 0.42, Y = 3, Blur = 4, Inset = false, Z = -4 },
+		Hi = { White = true, T = 0.5, Y = 2, Blur = 0, Inset = true, Z = -1 },
+		Sheen = { White = true, T = 0.88, Y = 8, Blur = 12, Inset = true, Z = -3 },
+		Lo = { T = 0.45, Y = -5, Blur = 0, Inset = true, Z = -2 },
 	},
-	-- 게이지 홈: 오목
+	-- 게이지 홈: 오목 (테두리는 위가 어둡고 아래가 밝게: 파인 홈)
 	Track = {
 		Full = 0.45,
-		Lo = { T = 0.35, Y = 2, Blur = 3, Inset = true, Z = -1 },
-		Hi = { White = true, T = 0.88, Y = -1, Blur = 0, Inset = true, Z = -2 },
+		Rim = { Top = Color3.fromRGB(20, 24, 40), Bottom = Color3.fromRGB(104, 116, 158), Thickness = 1 },
+		Lo = { T = 0.28, Y = 2, Blur = 4, Inset = true, Z = -1 },
+		Hi = { White = true, T = 0.82, Y = -1, Blur = 0, Inset = true, Z = -2 },
 	},
 	-- 게이지 채움: 볼록한 막대 + 같은 색 빛
 	Fill = {
 		Full = 0,
-		Hi = { White = true, T = 0.45, Y = 2, Blur = 1, Inset = true, Z = -1 },
-		Lo = { T = 0.7, Y = -2, Blur = 1, Inset = true, Z = -2 },
+		Hi = { White = true, T = 0.38, Y = 2, Blur = 1, Inset = true, Z = -1 },
+		Lo = { T = 0.6, Y = -2, Blur = 1, Inset = true, Z = -2 },
 		Glow = true,
 	},
 } :: { [string]: Kind }
 
 -- 오목한 칸 (UiSkin.raise(owner, false)): 위 안쪽 그림자 + 아래 안쪽 얇은 빛
-local WELL_LO: Shade = { T = 0.45, Y = 2, Blur = 4, Inset = true, Z = -1 }
-local WELL_HI: Shade = { White = true, T = 0.9, Y = -1, Blur = 0, Inset = true, Z = -2 }
+local WELL_LO: Shade = { T = 0.3, Y = 3, Blur = 5, Inset = true, Z = -1 }
+local WELL_HI: Shade = { White = true, T = 0.82, Y = -1.5, Blur = 0, Inset = true, Z = -2 }
 
 local GLOW_T = 0.35
 local GLOW_BLUR = 10
@@ -209,7 +214,7 @@ local function lipOf(owner: GuiObject): number
 	if owner.Size.Y.Scale ~= 0 or height <= 0 then
 		return 3
 	end
-	return if height >= 60 then 4 elseif height >= 36 then 3 else 2
+	return if height >= 60 then 6 elseif height >= 36 then 4 else 3
 end
 
 -- owner 에 kind 엠보를 얹음. 이미 얹었으면 아무것도 안 함
@@ -227,6 +232,9 @@ local function emboss(owner: GuiObject, kindName: string)
 	end
 	if kind.Hi then
 		addShade(owner, "EmbossHi", kind.Hi)
+	end
+	if kind.Sheen then
+		addShade(owner, "EmbossSheen", kind.Sheen)
 	end
 	if kind.Lo then
 		local lo = addShade(owner, "EmbossLo", kind.Lo)
@@ -301,6 +309,10 @@ function UiSkin.raise(owner: GuiObject, raised: boolean)
 	local drop: any = owner:FindFirstChild("EmbossDrop")
 	if drop then
 		drop.Enabled = raised -- 오목한 칸은 바닥에 붙어 있어 바깥 그림자가 없음
+	end
+	local sheen: any = owner:FindFirstChild("EmbossSheen")
+	if sheen then
+		sheen.Enabled = raised -- 오목한 칸은 위쪽이 그늘이라 빛이 없음
 	end
 	fade(owner, kind.Full)
 end
