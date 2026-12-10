@@ -1,12 +1,12 @@
 -- 부품 뽑기 창과 내 장비 창 (Nick 11-28 "부품 뽑기도 추가", "발사 전에 뽑을 수 있게", "장비창과 뽑기창 분리할것").
 -- 규칙·수치는 Config.Gacha, 서버는 GachaService. 두 창은 오른쪽 위 버튼 줄(시점·디버그 아래)의 '부품 뽑기'·'내 장비' 버튼으로
 -- 엽니다(한 번에 하나만, Nick 11-28 "장비창도 우측에 메뉴"). 탑승 대기·조립·정산 때만 보이고 카운트다운·비행이 되면 닫힘.
--- 뽑기 창: 부품 종류 탭 6개 → 뽑기 하나(확률, 1회·10회 버튼) → 안내 글.
+-- 뽑기 창: 왼쪽 부품 종류 메뉴 6칸 · 오른쪽 뽑기 하나(작은 확률 칸, 1회·10회 버튼) → 안내 글 (Nick 12-09 "각 부품 선택을 왼쪽 메뉴로").
 -- 값은 내 최고 기록 km × Config.Gacha.PricePerKm (Nick 11-28 "일반 고급 최고급 넣지 말고 뽑기 일괄").
 -- 뽑기 버튼 그림은 캡슐 대신 빛이 새는 우주 보급 상자 (Nick 11-28 "뽑기 아이콘은 캡슐 아이콘 말고 적당한 아이콘", Catalog.GachaIcon).
--- 뽑으면 결과 화면이 슬롯머신 (Nick 12-09 "뽑기 화면 슬롯형태로", GachaSlot.luau): 하얀 외곽선 · 까만 실루엣만 돌다가 멈추면
--- 화려하게 터지며 어떤 부품인지 보여 줌 (희귀할수록 효과가 큼, 10회는 작은 릴 11개, 누르면 바로 멈춤).
--- 결과마다 '새 부품!' / '★ 돌파' / '경험치 +N'. 뽑기 창 왼쪽 칸에도 작은 릴이 돎.
+-- 뽑으면 결과 화면이 슬롯 (Nick 12-09 "뽑기 화면 슬롯형태로", GachaSlot.luau): 양옆 세로 줄 사이로 하얀 외곽선 · 까만 실루엣이
+-- 돌다가 멈추면 1/n 숫자가 오르고 희귀할수록 LUCKY 가 여러 번 터지며 숫자가 뛰고 (Nick 12-09 2차), 마지막에 터지며 부품 공개
+-- (10회는 작은 릴 11개, 누르면 바로 멈춤). 결과마다 '새 부품!' / '★ 돌파' / '경험치 +N'. 뽑기 창 슬롯 칸에도 작은 릴이 돎.
 -- 내 장비 창: 종류 탭 6개 → 그 종류 도감 → 안내 글 → 맨 아래 '현재 장착 중' 줄(아이콘·이름·레어도·★·레벨·경험치).
 -- 도감은 그 종류 30개(일반 14·희귀 9·영웅 5·전설 2, 모두 180개)를 레어도 버튼으로 나눠 한 번에 14장까지 보여 줌
 -- (휴대폰 사양: 아이콘을 한꺼번에 많이 만들지 않음). 모은 것은 그림과 이름, 아직 못 뽑은 것은 그림 없이 물음표와 '???'
@@ -55,7 +55,7 @@ local BODY_TOP = TAB_TOP + TAB_HEIGHT + 8
 local BODY_HEIGHT = 312
 local FOOT_TOP = BODY_TOP + BODY_HEIGHT + 4
 local GACHA_FOOT_HEIGHT = 44
-local GACHA_HEIGHT = FOOT_TOP + GACHA_FOOT_HEIGHT + 12 -- 뽑기 창은 안내 글까지 (장비는 내 장비 창으로 나눔)
+local GACHA_HEIGHT = 60 + 6 * 50 + 5 * 6 + 6 + GACHA_FOOT_HEIGHT + 12 -- 뽑기 창: 왼쪽 메뉴 아래 안내 글까지 (아래 MENU_* 와 같은 셈)
 local INFO_HEIGHT = 92
 local INFO_TOP = PANEL_HEIGHT - PAD - INFO_HEIGHT -- 내 장비 창: '현재 장착 중' 줄은 맨 아래
 local FOOT_HEIGHT = INFO_TOP - FOOT_TOP - 6 -- 내 장비 창 안내 글은 도감과 맨 아래 줄 사이
@@ -68,10 +68,27 @@ local NEWS_CHEER_SPACE = 150 -- 축하 버튼 자리
 local NEWS_TEXT_SIZE = 20
 local NEWS_TEXT_MIN_SIZE = 13
 local PENDING_TIMEOUT = 3 -- 결과가 이만큼(초) 안 오면 버튼을 다시 풂
-local SLOT_WINDOW = 92 -- 뽑기 창 왼쪽 작은 릴 (한 변)
+-- 뽑기 창 (Nick 12-09 "확률은 표기 작게 줄이고 각 부품 선택을 왼쪽 메뉴로 변경"): 왼쪽 부품 종류 메뉴 6칸 · 오른쪽 위 슬롯 칸
+-- (작은 릴 · 이름 · 작은 확률 4칸) · 오른쪽 아래 1회·10회 버튼과 값 설명 · 맨 아래 안내 글. 내 장비 창은 위쪽 탭 그대로
+local MENU_TOP = 60
+local MENU_WIDTH = 188
+local MENU_ITEM_HEIGHT = 50
+local MENU_GAP = 6
+local MENU_HEIGHT = 6 * MENU_ITEM_HEIGHT + 5 * MENU_GAP
+local SIDE_LEFT = PAD + MENU_WIDTH + 12 -- 오른쪽 내용 왼쪽 끝
+local SIDE_WIDTH = PANEL_WIDTH - SIDE_LEFT - PAD
+local SLOT_BOX_HEIGHT = 156
+local BUTTON_BOX_TOP = SLOT_BOX_HEIGHT + 10
+local IDLE_WIDTH = 104 -- 슬롯 칸 왼쪽 작은 릴 (양옆 세로 줄 + 위아래 이웃 실루엣)
+local IDLE_HEIGHT = 136
+local SLOT_TEXT_LEFT = 16 + IDLE_WIDTH + 16
+local ODDS_TOP = 96 -- 작은 확률 4칸 (전설부터 왼쪽에서 오른쪽으로)
+local ODDS_HEIGHT = 44
+local ODDS_GAP = 8
+local GACHA_FOOT_TOP = MENU_TOP + MENU_HEIGHT + 6
 local RETRY = 4 -- 내 부품 값을 못 받았으면 이 간격(초)으로 다시 요청
 
-type Tab = { button: TextButton, sub: TextLabel, stroke: UIStroke }
+type Tab = { button: TextButton, sub: TextLabel, stroke: UIStroke, accent: Frame? }
 
 local player = Players.LocalPlayer
 local root: Frame
@@ -221,6 +238,9 @@ local function refreshTabs(store: { [string]: Tab })
 			tab.stroke.Transparency = if on then 0 else 0.7
 			tab.sub.Text = Lang.t(RARITY_NAMES[rarity]) .. " ★" .. star
 			tab.sub.TextColor3 = rarityText(rarity)
+			if tab.accent then
+				tab.accent.Visible = on
+			end
 		end
 	end
 end
@@ -369,19 +389,6 @@ local DEX_DETAIL_LEFT = PAD + DEX_GRID_WIDTH + 14
 local DEX_DETAIL_WIDTH = PANEL_WIDTH - PAD - DEX_DETAIL_LEFT
 local DEX_DETAIL_ICON = 112
 
--- 그 부품 하나가 뽑기 1회에 나올 확률 (레어도 확률 ÷ 그 레어도 부품 수), 세 자리까지
-local function itemChance(rarity: number, pool: number): string
-	local value = (G.Odds[rarity] or 0) / math.max(pool, 1) * 100
-	local text = string.format(if value >= 1 then "%.1f" elseif value >= 0.1 then "%.2f" else "%.3f", value)
-	while string.sub(text, -1) == "0" and string.find(text, ".", 1, true) ~= nil do
-		text = string.sub(text, 1, -2)
-	end
-	if string.sub(text, -1) == "." then
-		text = string.sub(text, 1, -2)
-	end
-	return text .. "%"
-end
-
 local function dexNumber(item: Catalog.Variant): string
 	return string.format("No.%02d", item.No)
 end
@@ -406,7 +413,6 @@ end
 
 -- 오른쪽 설명 칸: 고른 부품 (모은 것은 그림·이름·설명, 못 뽑은 것은 물음표와 확률만)
 local function dexDetail(item: Catalog.Variant, have: boolean, wearing: boolean, rarity: number)
-	local pool = #Catalog.ofRarity(item.Type, item.Rarity)
 	local color = Catalog.RarityColors[item.Rarity]
 	local detail = Ui.frame(dexArea, "DexDetail", {
 		Position = UDim2.fromOffset(DEX_DETAIL_LEFT, DEX_GRID_TOP),
@@ -444,7 +450,8 @@ local function dexDetail(item: Catalog.Variant, have: boolean, wearing: boolean,
 		TextWrapped = true,
 		TextColor3 = if have then C.Text else C.Dim,
 	})
-	Ui.label(detail, "DetailChance", Lang.f("1회에 %s", itemChance(item.Rarity, pool)), 14, {
+	local chanceText = Lang.f("1회에 %s", Gacha.oneInText(Gacha.oneIn(item)) .. " (" .. Gacha.percent(Gacha.chance(item)) .. ")")
+	Ui.label(detail, "DetailChance", chanceText, Ui.fitAny(chanceText, 14, 10, textWidth), {
 		Position = UDim2.fromOffset(textLeft, 96),
 		Size = UDim2.fromOffset(textWidth, 20),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -764,7 +771,8 @@ local function showResults(data: any)
 		end,
 		onDone = function()
 			title.TextColor3 = rarityText(best)
-			countLabel.Visible = true
+			-- 1회는 개수 줄 대신 슬롯 위 1/n 숫자·희귀도 줄이 같은 것을 알려 줌 (폰에서 숫자와 겹치지 않게)
+			countLabel.Visible = data.ten == true
 			after.Visible = true
 			okButton.Visible = true
 			revealDone = true
@@ -887,7 +895,18 @@ local function titleBar(parent: Frame, title: string, color: Color3, closeName: 
 	close.Activated:Connect(onClose)
 end
 
--- 부품 종류 탭 6개 (두 창이 고른 종류를 같이 씀). 탭 아래 줄은 그 종류 지금 부품의 레어도(레어도 색)·★.
+-- 부품 종류를 고름 (두 창이 고른 종류를 같이 씀)
+local function pick(typeId: string)
+	if selected ~= typeId then
+		selected = typeId
+		dexPick = nil
+		dexRarity = partOf(selected)
+		State.emit("Sound", "Press")
+		refresh()
+	end
+end
+
+-- 내 장비 창 위쪽 부품 종류 탭 6개. 탭 아래 줄은 그 종류 지금 부품의 레어도(레어도 색)·★.
 -- 종류 이름·테두리는 종류와 상관없이 같은 흰빛 (Nick 11-29: 부품 색은 종류별이 아니라 희귀도별. 고른 탭은 테두리가 진함)
 local function buildTabs(parent: Frame, prefix: string, store: { [string]: Tab })
 	local types = Config.Parts.Types
@@ -909,19 +928,50 @@ local function buildTabs(parent: Frame, prefix: string, store: { [string]: Tab }
 			Font = Ui.FontLight,
 		})
 		button.Activated:Connect(function()
-			if selected ~= info.Id then
-				selected = info.Id
-				dexPick = nil
-				dexRarity = partOf(selected)
-				State.emit("Sound", "Press")
-				refresh()
-			end
+			pick(info.Id)
 		end)
 		store[info.Id] = { button = button, sub = sub, stroke = stroke }
 	end
 end
 
--- 뽑기 창: 종류 탭 → 뽑기 하나 → 안내 글 (장비·도감은 내 장비 창)
+-- 뽑기 창 왼쪽 부품 종류 메뉴 (Nick 12-09 "각 부품 선택을 왼쪽 메뉴로 변경"): 위에서 아래로 6칸, 칸마다 종류 이름과
+-- 그 종류 지금 부품의 레어도·★ (탭과 같은 글자). 고른 칸은 밝고 왼쪽에 금색 줄
+local function buildMenu(parent: Frame, prefix: string, store: { [string]: Tab })
+	for index, info in ipairs(Config.Parts.Types) do
+		local button = Ui.button(parent, prefix .. info.Id, "", 18, C.Panel, {
+			Position = UDim2.fromOffset(PAD, MENU_TOP + (index - 1) * (MENU_ITEM_HEIGHT + MENU_GAP)),
+			Size = UDim2.fromOffset(MENU_WIDTH, MENU_ITEM_HEIGHT),
+		})
+		local stroke = Ui.stroke(button, C.Text, 2, 0.7)
+		local typeName = Lang.t(info.Name)
+		Ui.label(button, "TypeName", typeName, Ui.fitText(typeName, 18, 13, MENU_WIDTH - 32), {
+			Position = UDim2.fromOffset(18, 5),
+			Size = UDim2.new(1, -26, 0, 22),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = C.Text,
+		})
+		local sub = Ui.label(button, "Part", "", 14, {
+			Position = UDim2.fromOffset(18, 27),
+			Size = UDim2.new(1, -26, 0, 18),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Font = Ui.FontLight,
+		})
+		local accent = Ui.frame(button, "Accent", {
+			Position = UDim2.fromOffset(6, 9),
+			Size = UDim2.new(0, 4, 1, -18),
+			BackgroundColor3 = GOLD,
+			BackgroundTransparency = 0,
+			Visible = false,
+		})
+		Ui.corner(accent, 2)
+		button.Activated:Connect(function()
+			pick(info.Id)
+		end)
+		store[info.Id] = { button = button, sub = sub, stroke = stroke, accent = accent }
+	end
+end
+
+-- 뽑기 창: 왼쪽 종류 메뉴 · 오른쪽 슬롯 칸과 뽑기 버튼 → 맨 아래 안내 글 (장비·도감은 내 장비 창)
 local function buildPanel()
 	panel = Ui.panel(root, "GachaPanel", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -941,86 +991,89 @@ local function buildPanel()
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = C.Yellow,
 	})
-	buildTabs(panel, "GachaTab_", tabs)
+	buildMenu(panel, "GachaTab_", tabs)
 
-	-- 뽑기 (하나): 왼쪽 슬롯(작은 릴이 실루엣으로 천천히 돎)과 확률, 오른쪽 1회·10회 버튼과 값 설명
+	-- 뽑기 (하나): 위 슬롯 칸(작은 릴이 실루엣으로 천천히 돎 · 이름 · 작은 확률 4칸), 아래 1회·10회 버튼과 값 설명
 	pullArea = Ui.frame(panel, "PullArea", {
-		Position = UDim2.fromOffset(0, BODY_TOP),
-		Size = UDim2.new(1, 0, 0, BODY_HEIGHT),
+		Position = UDim2.fromOffset(SIDE_LEFT, MENU_TOP),
+		Size = UDim2.fromOffset(SIDE_WIDTH, MENU_HEIGHT),
 	})
 	local oddsBox = Ui.frame(pullArea, "OddsBox", {
-		Position = UDim2.fromOffset(PAD, 0),
-		Size = UDim2.fromOffset(420, BODY_HEIGHT),
+		Size = UDim2.fromOffset(SIDE_WIDTH, SLOT_BOX_HEIGHT),
 		BackgroundColor3 = Catalog.RarityColors[4]:Lerp(DARK, 0.85),
 		BackgroundTransparency = 0,
 	})
 	Ui.corner(oddsBox, 12)
 	Ui.stroke(oddsBox, GOLD, 2, 0.5)
-	local slotWindow = GachaSlot.idle(oddsBox, SLOT_WINDOW, selected)
-	slotWindow.Position = UDim2.fromOffset(18, 12)
+	local slotWindow = GachaSlot.idle(oddsBox, IDLE_WIDTH, IDLE_HEIGHT, selected)
+	slotWindow.Position = UDim2.fromOffset(16, (SLOT_BOX_HEIGHT - IDLE_HEIGHT) / 2)
+	local textWidth = SIDE_WIDTH - SLOT_TEXT_LEFT - 16
 	local slotName = Lang.t("부품 슬롯")
-	Ui.label(oddsBox, "CrateName", slotName, Ui.fitText(slotName, 26, 18, 280), {
-		Position = UDim2.fromOffset(124, 24),
-		Size = UDim2.fromOffset(280, 34),
+	Ui.label(oddsBox, "CrateName", slotName, Ui.fitText(slotName, 26, 18, textWidth), {
+		Position = UDim2.fromOffset(SLOT_TEXT_LEFT, 14),
+		Size = UDim2.fromOffset(textWidth, 34),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = GOLD,
 	})
-	Ui.label(oddsBox, "CrateSub", Lang.t("고른 종류의 부품이 나와요"), 16, {
-		Position = UDim2.fromOffset(124, 60),
-		Size = UDim2.fromOffset(280, 24),
+	local slotSub = Lang.t("고른 종류의 부품이 나와요")
+	Ui.label(oddsBox, "CrateSub", slotSub, Ui.fitText(slotSub, 16, 12, textWidth), {
+		Position = UDim2.fromOffset(SLOT_TEXT_LEFT, 50),
+		Size = UDim2.fromOffset(textWidth, 24),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.Dim,
 		Font = Ui.FontLight,
 	})
+	-- 확률: 작은 칸 4개 (Nick "확률은 표기 작게"), 전설부터 왼쪽에서 오른쪽으로. 부품마다의 1/N 은 도감 설명 칸에
+	local chipWidth = (textWidth - 3 * ODDS_GAP) / 4
 	for line, r in ipairs({ 4, 3, 2, 1 }) do
-		local y = 116 + (line - 1) * 46
 		local row = Ui.frame(oddsBox, "Odds_" .. r, {
-			Position = UDim2.fromOffset(16, y),
-			Size = UDim2.fromOffset(388, 40),
+			Position = UDim2.fromOffset(SLOT_TEXT_LEFT + (line - 1) * (chipWidth + ODDS_GAP), ODDS_TOP),
+			Size = UDim2.fromOffset(chipWidth, ODDS_HEIGHT),
 			BackgroundColor3 = Catalog.RarityColors[r]:Lerp(DARK, 0.7),
 			BackgroundTransparency = 0.2,
 		})
 		Ui.corner(row, 8)
-		Ui.label(row, "Name", Lang.t(RARITY_NAMES[r]), 20, {
-			Position = UDim2.fromOffset(14, 0),
-			Size = UDim2.new(0.5, -14, 1, 0),
-			TextXAlignment = Enum.TextXAlignment.Left,
+		local rarityName = Lang.t(RARITY_NAMES[r])
+		Ui.label(row, "Name", rarityName, Ui.fitText(rarityName, 13, 10, chipWidth - 12), {
+			Position = UDim2.fromOffset(6, 3),
+			Size = UDim2.new(1, -12, 0, 17),
 			TextColor3 = rarityText(r),
+			Font = Ui.FontLight,
 		})
-		Ui.label(row, "Percent", Gacha.percent(Gacha.Odds[r]), 20, {
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -14, 0, 0),
-			Size = UDim2.new(0.5, -14, 1, 0),
-			TextXAlignment = Enum.TextXAlignment.Right,
+		local percent = Gacha.percent(Gacha.Odds[r])
+		Ui.label(row, "Percent", percent, Ui.fitAny(percent, 16, 11, chipWidth - 12), {
+			Position = UDim2.fromOffset(6, 20),
+			Size = UDim2.new(1, -12, 0, 21),
 			TextColor3 = rarityText(r),
 		})
 	end
 	local buttons = Ui.frame(pullArea, "Buttons", {
-		Position = UDim2.fromOffset(PAD + 420 + 16, 0),
-		Size = UDim2.fromOffset(PANEL_WIDTH - 2 * PAD - 420 - 16, BODY_HEIGHT),
+		Position = UDim2.fromOffset(0, BUTTON_BOX_TOP),
+		Size = UDim2.fromOffset(SIDE_WIDTH, MENU_HEIGHT - BUTTON_BOX_TOP),
 		BackgroundColor3 = C.PanelLight,
 		BackgroundTransparency = 0.4,
 	})
 	Ui.corner(buttons, 12)
+	local buttonWidth = (SIDE_WIDTH - 48) / 2
 	pullOne = Ui.button(buttons, "PullOne", "", 22, C.Purple, {
-		Position = UDim2.fromOffset(16, 24),
-		Size = UDim2.new(1, -32, 0, 66),
+		Position = UDim2.fromOffset(16, 16),
+		Size = UDim2.fromOffset(buttonWidth, 64),
 	})
 	pullTen = Ui.button(buttons, "PullTen", "", 22, GOLD, {
-		Position = UDim2.fromOffset(16, 108),
-		Size = UDim2.new(1, -32, 0, 66),
+		Position = UDim2.fromOffset(32 + buttonWidth, 16),
+		Size = UDim2.fromOffset(buttonWidth, 64),
 	})
 	Ui.shine(pullOne) -- UI 틀 그림이 있으면 몇 초마다 은은한 빛 띠 (주 버튼)
 	Ui.shine(pullTen)
-	Ui.label(buttons, "TenNote", Lang.f("10회는 %d개 (%d개 덤)", G.TenCount, G.TenCount - 10), 16, {
-		Position = UDim2.fromOffset(16, 180),
-		Size = UDim2.new(1, -32, 0, 24),
+	Ui.label(buttons, "TenNote", Lang.f("10회는 %d개 (%d개 덤)", G.TenCount, G.TenCount - 10), 15, {
+		Position = UDim2.fromOffset(32 + buttonWidth, 84),
+		Size = UDim2.fromOffset(buttonWidth, 22),
 		TextColor3 = C.Yellow,
 		Font = Ui.FontLight,
 	})
-	priceNote = Ui.label(buttons, "PriceNote", "", 16, {
-		Position = UDim2.fromOffset(16, 214),
-		Size = UDim2.new(1, -32, 0, 80),
+	priceNote = Ui.label(buttons, "PriceNote", "", 15, {
+		Position = UDim2.fromOffset(16, 112),
+		Size = UDim2.new(1, -32, 0, 42),
 		TextColor3 = C.Dim,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -1054,7 +1107,7 @@ local function buildPanel()
 	end)
 
 	footLabel = Ui.label(panel, "Foot", "", 16, {
-		Position = UDim2.fromOffset(PAD, FOOT_TOP),
+		Position = UDim2.fromOffset(PAD, GACHA_FOOT_TOP),
 		Size = UDim2.new(1, -2 * PAD, 0, GACHA_FOOT_HEIGHT),
 		TextColor3 = C.Dim,
 		TextWrapped = true,
