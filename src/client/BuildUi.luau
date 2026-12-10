@@ -19,6 +19,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 local UiSkin = require(script.Parent:WaitForChild("UiSkin"))
+local Fx = require(script.Parent:WaitForChild("Fx"))
 
 local BuildUi = {}
 
@@ -185,6 +186,33 @@ local function setOpen(value: boolean)
 	end
 end
 
+-- 장착 연출 (Nick 12-10 "효과들이나 이펙트는 화려하게"): 꽂히는 순간 그 칸에서 희귀도 색 고리가 퍼짐.
+-- 내 부품은 불티도 튀고(희귀도가 높을수록 많이), 영웅·전설은 반짝임까지. 남의 부품은 작은 고리만 (여럿이 한꺼번에 꽂아도 어지럽지 않게)
+local fxLayer: any = nil
+
+local function placedFx(cell: Cell, color: Color3, mine: boolean, rarity: number)
+	local at = if fxLayer then fxLayer:pointOf(cell.button) else nil
+	if at == nil then
+		return
+	end
+	fxLayer:ring({ at = at, from = 12, to = if mine then 60 else 34, thick = if mine then 5 else 3, thickTo = 1, color = color, alpha = 0.9, time = 0.42 })
+	if mine then
+		fxLayer:sparks({
+			at = at,
+			count = 4 + 3 * math.clamp(math.floor(rarity), 1, 4),
+			speed = { 120, 300 },
+			gravity = 520,
+			size = { 4, 8 },
+			colors = { color, C.White },
+			time = { 0.35, 0.6 },
+			spin = 300,
+		})
+		if rarity >= 3 then
+			fxLayer:glint({ at = at, size = 34 + 14 * rarity, color = C.White })
+		end
+	end
+end
+
 -- ------------------------------------------------------------ 칸 그리기
 -- rarity·level: 칸에 든 부품 (꽂힌 칸은 꽂은 사람 것, 누른 칸은 내 것. 빈 칸·닫힌 칸은 쓰지 않음)
 local function paint(cell: Cell, look: string, value: number, rarity: number, level: number)
@@ -203,6 +231,8 @@ local function paint(cell: Cell, look: string, value: number, rarity: number, le
 	local main, sub, who = cell.main, cell.sub, cell.who
 	local mainText, subText, whoText = "", "", ""
 	button.Text = ""
+	-- 꽂힌 칸·누른 칸은 볼록한 부품, 빈 칸·닫힌 칸은 오목한 자리
+	UiSkin.raise(button, look ~= "closed" and look ~= "open")
 	if look == "closed" then
 		button.BackgroundColor3 = CELL_CLOSED
 		button.BackgroundTransparency = 0.3
@@ -247,9 +277,10 @@ local function paint(cell: Cell, look: string, value: number, rarity: number, le
 		subText = Lang.t(Config.Parts.RarityNames[math.clamp(math.floor(rarity), 1, #Config.Parts.RarityNames)])
 		whoText = if mine then Lang.t("나") else nameOf(value)
 		if before == "open" or before == "pending" then
-			-- 장착 연출: 꽂히는 순간 잠깐 밝게
+			-- 장착 연출: 꽂히는 순간 잠깐 밝게 + 희귀도 색 고리·불티
 			button.BackgroundColor3 = C.White
 			Ui.tween(button, 0.35, { BackgroundColor3 = color })
+			placedFx(cell, color, mine, rarity)
 		end
 	end
 	if main then
@@ -287,7 +318,9 @@ local function makeCell(parent: Instance, typeId: string, index: number, size: n
 		Parent = parent,
 	})
 	Ui.corner(button, if mode == "small" then 3 else 6)
-	UiSkin.overlay(button, "Slot") -- UI 틀 그림 (부품 칸: 테두리 빛·오목한 그림자). 그림이 없으면 아무것도 안 함
+	if mode ~= "small" then
+		UiSkin.overlay(button, "Slot") -- 엠보: 꽂힌 칸은 볼록, 빈 칸은 오목 (paint). 칸이 아주 많은 작은 칸은 평면 (폰 사양)
+	end
 	local stroke = Ui.stroke(button, C.White, 2, 0)
 	stroke.Enabled = false
 	local cell: Cell = { button = button, stroke = stroke, main = nil, sub = nil, who = nil, look = "", value = -1, rarity = 0, level = 0 }
@@ -605,6 +638,7 @@ local function buildPanel()
 		Position = UDim2.fromOffset(CARD_GAP, CARDS_TOP),
 		Size = UDim2.new(1, -2 * CARD_GAP, 1, -(CARDS_TOP + CARD_GAP)),
 	})
+	fxLayer = Fx.layer(panel, "Fx", 30) -- 장착 연출 (칸 위에 그림)
 
 	-- 화면을 닫았을 때 다시 여는 버튼 (화면 아래 가운데, 탑승 버튼 자리)
 	openButton = Ui.button(root, "BuildOpen", "", 20, C.PanelLight, {
@@ -665,6 +699,9 @@ function BuildUi.update(_dt: number)
 		bind(folder)
 	end
 	local active = State.phase() == "Build" and State.role() == "Crew" and bound ~= nil
+	if active and open and not panel.Visible then
+		Ui.pop(panel) -- 창이 열릴 때 살짝 커지며 톡
+	end
 	panel.Visible = active and open
 	openButton.Visible = active and not open
 	if not active then

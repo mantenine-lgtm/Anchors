@@ -1,47 +1,106 @@
 --!strict
--- UI 틀 그림 (Nick 12-09 "발사 바 라던지 부품칸이라던지 전체적인 UI UX의 이미지를 변경", 그림은 GPT 로):
--- 정보판·버튼·부품 칸·게이지 홈·게이지 채움·발사 게이지 바늘 촉. GPT 로 만든 6장을 늘어나는 틀(9칸, ScaleType.Slice) 조각으로
--- 접어 한 장(256x256 약 17KB, 폰 사양)에 모음 (docs/ui-skin/make_skin.py, kit4).
--- 색은 예전 어두운 색 그대로 (Nick 12-09 "색은 깔끔하고 어두운 색 유지, 다만 UI/UX 디자인만 깔끔하고 세련되게"):
--- 그림은 기존 판 색(BackgroundColor3) 위에 얹는 얇은 테두리 빛·은은한 광·안쪽 그림자라 희귀도 색·켜짐/꺼짐 색·깜빡임은 예전 그대로 보임.
---   판·게이지 홈·채움: 판 자체를 ImageLabel 로 만들어 그 그림으로 (그림은 판 배경 위, 자식 글자 아래). → UiSkin.dress
---   버튼·부품 칸: 맨 뒤 자식 ImageLabel 'Skin' (버튼 자체 글자보다는 위라서 가운데는 거의 투명한 그림). → UiSkin.overlay
--- 판이 옅어지면(BackgroundTransparency, 페이드) 그림도 같이 옅어짐. 둥근 모서리(UICorner)가 바뀌면 그림 모서리도 맞춤.
--- 주 버튼(탑승·발사·뽑기·구매)은 몇 초마다 은은한 빛 띠가 한 번 훑고 지나감 (UiSkin.shine, 트윈 하나: 폰 사양).
--- Image 가 "" 면 아무것도 안 만듦 (예전 화면 그대로).
+-- UI 엠보 틀 (Nick 12-10 "UX/UI는 깔끔하고 엠보 느낌 조금 있게 구성할것, 인기 많은 로블록스 게임들의 UX/UI를 참고"):
+-- 판·버튼·부품 칸·게이지를 그림 한 장 없이 살짝 볼록/오목하게 그립니다.
+--   볼록 (판·버튼·꽂힌 칸·게이지 채움): 위쪽 안에 얇은 밝은 선 + 아래쪽 안에 어두운 턱 + 바깥에 부드러운 그림자
+--   오목 (빈 칸·게이지 홈): 위쪽 안에 어두운 그림자 + 아래쪽 안에 얇은 밝은 선
+--   테두리: 위는 밝고 아래는 어두운 가는 선 (빛이 위에서 비치는 것처럼). 화면이 따로 테두리를 그리면 그 테두리를 쓰되
+--     아래쪽만 살짝 어둡게 (색·굵기·깜빡임은 화면이 정한 그대로)
+-- 모두 Roblox 의 UIShadow(그림자, 2026 정식 기능)와 UIStroke + UIGradient 로 그려서 어떤 크기·화질에서도 또렷하고,
+-- 내려받을 그림이 없습니다 (예전 12-09 틀 그림 아틀라스 kit4 는 안 씀. 만든 기록은 docs/ui-skin).
+-- 색은 예전 어두운 색 그대로 (Nick 12-09 "색은 깔끔하고 어두운 색 유지"): 판 색(BackgroundColor3) 위에 흰/검은 그림자만 얹으므로
+-- 희귀도 색·켜짐/꺼짐 색·깜빡임은 예전 그대로 보입니다. 판이 옅어지면(BackgroundTransparency, 페이드) 엠보도 같이 옅어집니다.
+-- 버튼은 누르면 아래 턱이 납작해졌다가 떼면 다시 올라옵니다 (눌리는 느낌. 크기·자리는 안 바뀜).
+-- 폰 사양: 프레임마다 도는 코드 없음. 물체 하나에 그림자 2~3개, 칸이 많은 조립 화면은 칸마다 2개 (가장 작은 칸은 안 그림).
 
 local TweenService = game:GetService("TweenService")
 
 local UiSkin = {}
 
-UiSkin.Image = "rbxassetid://79553309291408" :: string -- "ROFLY UI Skin" (AnchorWorks99, 12-09 Nick "이대로 적용", docs/ui-skin)
+UiSkin.Enabled = true -- false 면 아무것도 안 얹음 (엠보 없는 예전 평면 화면)
 
-export type Piece = { Offset: Vector2, Size: Vector2, Center: Rect?, Radius: number? }
+-- 이 Roblox 가 UIShadow 를 아는지 (모르면 테두리 선만 그림)
+local SHADOWS = pcall(function()
+	Instance.new("UIShadow"):Destroy()
+end)
 
--- 아틀라스 속 조각 (make_skin.py 가 만든 표). Center = 9칸 가운데 (조각 안 좌표), Radius = 그림 속 모서리 반지름 px
-UiSkin.Pieces = {
-	Panel = { Offset = Vector2.new(0, 0), Size = Vector2.new(62, 78), Center = Rect.new(29, 45, 33, 49), Radius = 24 },
-	Button = { Offset = Vector2.new(126, 0), Size = Vector2.new(60, 62), Center = Rect.new(28, 29, 32, 33), Radius = 24 },
-	Slot = { Offset = Vector2.new(64, 0), Size = Vector2.new(60, 75), Center = Rect.new(28, 43, 32, 47), Radius = 24 },
-	Track = { Offset = Vector2.new(188, 0), Size = Vector2.new(32, 37), Center = Rect.new(14, 18, 18, 22), Radius = 12 },
-	Fill = { Offset = Vector2.new(222, 0), Size = Vector2.new(30, 37), Center = Rect.new(13, 17, 17, 21), Radius = 12 },
-	NeedleCap = { Offset = Vector2.new(0, 80), Size = Vector2.new(16, 18) },
-} :: { [string]: Piece }
+local WHITE = Color3.new(1, 1, 1)
+local BLACK = Color3.new(0, 0, 0)
 
--- 판 투명도가 이 값 이하일 때 그림이 다 보임. 더 투명해지면 같이 옅어지고, 판이 안 보이면(1) 그림도 안 보임
-UiSkin.FullAt = {
-	Panel = 0.25,
-	Button = 0,
-	Slot = 0,
-	Track = 0.45,
-	Fill = 0,
-} :: { [string]: number }
+-- 그림자 하나: T = 다 보일 때 투명도, Y = 아래(+)·위(-)로 민 거리, Blur = 퍼짐, Inset = 판 안쪽에 그림
+export type Shade = { White: boolean?, T: number, Y: number, Blur: number, Inset: boolean, Z: number }
+-- 엠보 한 벌. Full = 판 투명도가 이 값 이하일 때 다 보임 (그보다 옅으면 같이 옅어짐)
+export type Kind = {
+	Full: number,
+	Rim: { Top: Color3, Bottom: Color3, Thickness: number }?, -- 테두리 선 (위 색 → 아래 색)
+	Drop: Shade?, -- 바깥 그림자
+	Hi: Shade?, -- 안쪽 밝은 선
+	Lo: Shade?, -- 안쪽 어두운 턱·그림자
+	Glow: boolean?, -- 판 색으로 은은하게 번지는 빛 (게이지 채움)
+	Text: boolean?, -- 판 자체 글자(TextButton)에 얇은 그림자
+}
+
+UiSkin.Kinds = {
+	-- 정보판: 살짝 떠 있는 판
+	Panel = {
+		Full = 0.25,
+		Rim = { Top = Color3.fromRGB(118, 132, 176), Bottom = Color3.fromRGB(34, 40, 62), Thickness = 1.5 },
+		Drop = { T = 0.45, Y = 6, Blur = 14, Inset = false, Z = -3 },
+		Hi = { White = true, T = 0.86, Y = 1.5, Blur = 0, Inset = true, Z = -1 },
+		Lo = { T = 0.5, Y = -3, Blur = 6, Inset = true, Z = -2 },
+	},
+	-- 버튼: 아래 턱이 있는 볼록한 단추 (턱 높이는 버튼 크기에 맞춤)
+	Button = {
+		Full = 0,
+		Rim = { Top = Color3.fromRGB(128, 142, 186), Bottom = Color3.fromRGB(28, 33, 52), Thickness = 1.5 },
+		Drop = { T = 0.5, Y = 3, Blur = 5, Inset = false, Z = -3 },
+		Hi = { White = true, T = 0.62, Y = 2, Blur = 0, Inset = true, Z = -1 },
+		Lo = { T = 0.62, Y = -4, Blur = 0, Inset = true, Z = -2 },
+		Text = true,
+	},
+	-- 부품 칸: 꽂힌 칸은 볼록, 빈 칸은 오목 (UiSkin.raise). 칸이 많아 테두리 선·바깥 그림자는 없음
+	Slot = {
+		Full = 0,
+		Hi = { White = true, T = 0.66, Y = 1.5, Blur = 0, Inset = true, Z = -1 },
+		Lo = { T = 0.66, Y = -3, Blur = 0, Inset = true, Z = -2 },
+	},
+	-- 미션 입력 칸·작은 딱지: 자판 키처럼 볼록
+	Key = {
+		Full = 0,
+		Rim = { Top = Color3.fromRGB(112, 126, 170), Bottom = Color3.fromRGB(26, 31, 48), Thickness = 1 },
+		Drop = { T = 0.55, Y = 2, Blur = 3, Inset = false, Z = -3 },
+		Hi = { White = true, T = 0.64, Y = 1.5, Blur = 0, Inset = true, Z = -1 },
+		Lo = { T = 0.6, Y = -4, Blur = 0, Inset = true, Z = -2 },
+	},
+	-- 게이지 홈: 오목
+	Track = {
+		Full = 0.45,
+		Lo = { T = 0.35, Y = 2, Blur = 3, Inset = true, Z = -1 },
+		Hi = { White = true, T = 0.88, Y = -1, Blur = 0, Inset = true, Z = -2 },
+	},
+	-- 게이지 채움: 볼록한 막대 + 같은 색 빛
+	Fill = {
+		Full = 0,
+		Hi = { White = true, T = 0.45, Y = 2, Blur = 1, Inset = true, Z = -1 },
+		Lo = { T = 0.7, Y = -2, Blur = 1, Inset = true, Z = -2 },
+		Glow = true,
+	},
+} :: { [string]: Kind }
+
+-- 오목한 칸 (UiSkin.raise(owner, false)): 위 안쪽 그림자 + 아래 안쪽 얇은 빛
+local WELL_LO: Shade = { T = 0.45, Y = 2, Blur = 4, Inset = true, Z = -1 }
+local WELL_HI: Shade = { White = true, T = 0.9, Y = -1, Blur = 0, Inset = true, Z = -2 }
+
+local GLOW_T = 0.35
+local GLOW_BLUR = 10
+local TEXT_T = 0.5 -- 버튼 글자 그림자
+local PRESS_SECONDS = 0.07
+local RELEASE_SECONDS = 0.22
 
 function UiSkin.has(): boolean
-	return UiSkin.Image ~= ""
+	return UiSkin.Enabled
 end
 
--- 둥근 모서리 반지름 (UICorner 의 Offset 중 가장 큰 것). 비율(Scale)로 준 모서리(원·알약)는 nil: 그림을 안 씀
+-- 둥근 모서리 반지름 (UICorner 의 Offset 중 가장 큰 것). 비율(Scale)로 준 모서리(원·알약)는 nil
 local function cornerOf(gui: Instance): number?
 	local radius = 0
 	for _, child in ipairs(gui:GetChildren()) do
@@ -55,143 +114,287 @@ local function cornerOf(gui: Instance): number?
 	return radius
 end
 
-local function transparencyFor(kind: string, background: number): number
-	local full = UiSkin.FullAt[kind] or 0
+-- 판이 얼마나 보이는지 0~1 (투명도가 full 이하면 1, 안 보이면 0)
+local function shown(owner: GuiObject, full: number): number
+	local background = owner.BackgroundTransparency
 	if background >= 1 then
-		return 1
+		return 0
 	end
-	return math.clamp(1 - (1 - background) / (1 - full), 0, 1)
+	return math.clamp((1 - background) / (1 - full), 0, 1)
 end
 
--- image 에 조각 그림을 넣음 (자리·크기는 건드리지 않음)
-local function paint(image: ImageLabel, kind: string)
-	local piece = UiSkin.Pieces[kind]
-	image.Image = UiSkin.Image
-	image.ImageRectOffset = piece.Offset
-	image.ImageRectSize = piece.Size
-	image.ImageColor3 = Color3.new(1, 1, 1)
-	if piece.Center then
-		image.ScaleType = Enum.ScaleType.Slice
-		image.SliceCenter = piece.Center
-	else
-		image.ScaleType = Enum.ScaleType.Stretch
-	end
+local function paintShade(shadow: any, shade: Shade)
+	shadow.Color = if shade.White then WHITE else BLACK
+	shadow.Offset = UDim2.fromOffset(0, shade.Y)
+	shadow.BlurRadius = UDim.new(0, shade.Blur)
+	shadow.Inset = shade.Inset
+	shadow.ZIndex = shade.Z
+	shadow:SetAttribute("Base", shade.T) -- 다 보일 때 투명도 (검사 도구도 봄)
 end
 
--- 모서리·투명도를 owner(모서리와 배경이 있는 판)에 맞춤. 둥근 모서리가 비율이면 그림을 숨김
-local function fit(image: ImageLabel, owner: GuiObject, kind: string)
-	local piece = UiSkin.Pieces[kind]
-	local radius = cornerOf(owner)
-	if radius == nil or piece.Radius == nil then
-		image.ImageTransparency = 1
-		return
-	end
-	image.SliceScale = math.max(radius, 0.01) / piece.Radius
-	image.ImageTransparency = transparencyFor(kind, owner.BackgroundTransparency)
-end
-
-local function watch(owner: GuiObject, refresh: () -> ())
-	owner:GetPropertyChangedSignal("BackgroundTransparency"):Connect(refresh)
-	local function hook(child: Instance)
-		if child:IsA("UICorner") then
-			child:GetPropertyChangedSignal("CornerRadius"):Connect(refresh)
-		end
-	end
-	for _, child in ipairs(owner:GetChildren()) do
-		hook(child)
-	end
-	owner.ChildAdded:Connect(function(child)
-		hook(child)
-		if child:IsA("UICorner") then
-			refresh()
-		end
-	end)
-end
-
--- 판 자체가 ImageLabel 일 때 (Ui.panel·Ui.bar·발사 게이지): 그 판의 그림으로 씀
-function UiSkin.dress(image: ImageLabel, kind: string)
-	if not UiSkin.has() or UiSkin.Pieces[kind] == nil then
-		return
-	end
-	paint(image, kind)
-	image:SetAttribute("Skin", kind) -- 검사 도구가 봄
-	local function refresh()
-		fit(image, image, kind)
-	end
-	watch(image, refresh)
-	refresh()
-end
-
--- 버튼·부품 칸: 맨 뒤(ZIndex 0) 자식 ImageLabel 'Skin'. 판 안에 줄 맞춤(UIListLayout 등)이 있으면 그 줄에 끼므로 안 만듦/뺌.
--- 판에 UIPadding 이 있으면(아이콘 옆 글자) 그만큼 넓혀 판 전체를 덮음
-function UiSkin.overlay(owner: GuiObject, kind: string): ImageLabel?
-	if not UiSkin.has() or UiSkin.Pieces[kind] == nil or owner:FindFirstChild("Skin") then
+local function addShade(owner: Instance, name: string, shade: Shade): any
+	if not SHADOWS then
 		return nil
 	end
-	local skin = Instance.new("ImageLabel")
-	skin.Name = "Skin"
-	skin.BackgroundTransparency = 1
-	skin.BorderSizePixel = 0
-	skin.Size = UDim2.fromScale(1, 1)
-	skin.ZIndex = 0
-	skin:SetAttribute("Skin", kind)
-	paint(skin, kind)
-	local function refresh()
-		local blocked = false
-		local left, right, top, bottom = 0, 0, 0, 0
-		for _, child in ipairs(owner:GetChildren()) do
-			if child:IsA("UIGridStyleLayout") then
-				blocked = true
-			elseif child:IsA("UIPadding") then
-				left, right = child.PaddingLeft.Offset, child.PaddingRight.Offset
-				top, bottom = child.PaddingTop.Offset, child.PaddingBottom.Offset
-			end
-		end
-		if blocked then
-			skin.Parent = nil
-			return
-		end
-		skin.Position = UDim2.fromOffset(-left, -top)
-		skin.Size = UDim2.new(1, left + right, 1, top + bottom)
-		fit(skin, owner, kind)
-		skin.Parent = owner
-	end
-	watch(owner, refresh)
-	owner.ChildAdded:Connect(function(child)
-		if child:IsA("UIGridStyleLayout") then
-			refresh()
-		elseif child:IsA("UIPadding") then
-			child.Changed:Connect(refresh)
-			refresh()
-		end
-	end)
-	for _, child in ipairs(owner:GetChildren()) do
-		if child:IsA("UIPadding") then
-			child.Changed:Connect(refresh)
-		end
-	end
-	refresh()
-	return skin
+	local shadow: any = Instance.new("UIShadow")
+	shadow.Name = name
+	shadow.ShowBehindParent = false -- 반투명 판 뒤로는 그림자를 안 그림 (판이 어두워지지 않게)
+	paintShade(shadow, shade)
+	shadow.Transparency = shade.T
+	shadow.Parent = owner
+	return shadow
 end
 
--- 발사 게이지 바늘: 흰 막대(marker)를 가늘게 하고 위·아래 끝에 게이지를 가리키는 작은 촉 (GPT 바늘 그림의 화살촉)
-function UiSkin.needle(marker: GuiObject): { ImageLabel }?
-	if not UiSkin.has() or UiSkin.Pieces.NeedleCap == nil then
+-- owner 의 엠보 그림자·테두리를 판 투명도에 맞춤
+local function fade(owner: GuiObject, full: number)
+	local alpha = shown(owner, full)
+	for _, child in ipairs(owner:GetChildren()) do
+		if child:IsA("UIStroke") then
+			if child.Name == "EmbossRim" then
+				child.Transparency = 1 - alpha
+			end
+		elseif child.ClassName == "UIShadow" then
+			local base = child:GetAttribute("Base")
+			if type(base) == "number" then
+				(child :: any).Transparency = 1 - (1 - base) * alpha
+			end
+		end
+	end
+end
+
+-- 화면이 그린 테두리(UIStroke)에 위는 그대로·아래는 살짝 어두운 음영을 얹음 (색은 화면이 정한 그대로 곱해짐)
+local SHADE = ColorSequence.new(WHITE, Color3.fromRGB(150, 150, 150))
+
+local function shadeStroke(stroke: UIStroke)
+	if stroke.ApplyStrokeMode ~= Enum.ApplyStrokeMode.Border or stroke:FindFirstChildOfClass("UIGradient") then
+		return
+	end
+	local gradient = Instance.new("UIGradient")
+	gradient.Name = "EmbossShade"
+	gradient.Rotation = 90
+	gradient.Color = SHADE
+	gradient.Parent = stroke
+end
+
+-- 테두리 선: 위는 밝고 아래는 어두운 가는 선. 화면이 따로 테두리(UIStroke)를 그리면 그쪽을 쓰고 이 선은 뺌
+local function addRim(owner: GuiObject, rim: { Top: Color3, Bottom: Color3, Thickness: number })
+	local own = owner:FindFirstChildOfClass("UIStroke")
+	if own then
+		shadeStroke(own)
+		return
+	end
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "EmbossRim"
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = WHITE
+	stroke.Thickness = rim.Thickness
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new(rim.Top, rim.Bottom)
+	gradient.Parent = stroke
+	stroke.Parent = owner
+	local connection: RBXScriptConnection
+	connection = owner.ChildAdded:Connect(function(child)
+		if child:IsA("UIStroke") and child ~= stroke then
+			connection:Disconnect()
+			stroke:Destroy()
+			shadeStroke(child)
+		end
+	end)
+end
+
+-- 버튼 높이에 맞는 아래 턱 높이
+local function lipOf(owner: GuiObject): number
+	local height = owner.Size.Y.Offset
+	if owner.Size.Y.Scale ~= 0 or height <= 0 then
+		return 3
+	end
+	return if height >= 60 then 4 elseif height >= 36 then 3 else 2
+end
+
+-- owner 에 kind 엠보를 얹음. 이미 얹었으면 아무것도 안 함
+local function emboss(owner: GuiObject, kindName: string)
+	local kind = UiSkin.Kinds[kindName]
+	if not UiSkin.Enabled or kind == nil or owner:GetAttribute("Skin") ~= nil then
+		return
+	end
+	owner:SetAttribute("Skin", kindName) -- 검사 도구가 봄
+	if kind.Rim then
+		addRim(owner, kind.Rim)
+	end
+	if kind.Drop then
+		addShade(owner, "EmbossDrop", kind.Drop)
+	end
+	if kind.Hi then
+		addShade(owner, "EmbossHi", kind.Hi)
+	end
+	if kind.Lo then
+		local lo = addShade(owner, "EmbossLo", kind.Lo)
+		if lo and kindName == "Button" then
+			lo.Offset = UDim2.fromOffset(0, -lipOf(owner))
+		end
+	end
+	if kind.Glow and SHADOWS then
+		local glow: any = Instance.new("UIShadow")
+		glow.Name = "EmbossGlow"
+		glow.Color = owner.BackgroundColor3
+		glow.BlurRadius = UDim.new(0, GLOW_BLUR)
+		glow.ZIndex = -3
+		glow.Transparency = GLOW_T
+		glow:SetAttribute("Base", GLOW_T)
+		glow.Parent = owner
+		-- 빛은 채움 색을 따라가고, 채움이 거의 없으면(너비 0) 끔
+		local function sync()
+			glow.Color = owner.BackgroundColor3
+			glow.Enabled = owner.Size.X.Scale > 0.012 or owner.Size.X.Offset > 3
+		end
+		owner:GetPropertyChangedSignal("BackgroundColor3"):Connect(sync)
+		owner:GetPropertyChangedSignal("Size"):Connect(sync)
+		sync()
+	end
+	if kind.Text and SHADOWS and owner:IsA("TextButton") and owner.Text ~= "" then
+		local text: any = Instance.new("UIShadow")
+		text.Name = "EmbossText"
+		text.Mode = Enum.ApplyShadowMode.Text
+		text.Color = BLACK
+		text.Offset = UDim2.fromOffset(0, 2)
+		text.BlurRadius = UDim.new(0, 1)
+		text.ZIndex = -4
+		text.Transparency = TEXT_T
+		text:SetAttribute("Base", TEXT_T)
+		text.Parent = owner
+	end
+	local full = kind.Full
+	owner:GetPropertyChangedSignal("BackgroundTransparency"):Connect(function()
+		fade(owner, full)
+	end)
+	fade(owner, full)
+end
+
+-- 판·게이지 홈·게이지 채움 (Ui.panel·Ui.bar): kind = "Panel" | "Track" | "Fill" | "Key" …
+function UiSkin.dress(owner: GuiObject, kind: string)
+	emboss(owner, kind)
+end
+
+-- 버튼·부품 칸·게이지 (Ui.button·조립 칸·발사 게이지): kind = "Button" | "Slot" | "Track" | "Fill" | "Key" …
+-- 판 안에 줄 맞춤(UIListLayout 등)이 있어도 됨 (그림자는 자리를 차지하지 않음)
+function UiSkin.overlay(owner: GuiObject, kind: string)
+	emboss(owner, kind)
+end
+
+-- 엠보를 얹은 칸을 볼록(꽂힌 부품 칸·안 누른 입력 칸)·오목(빈 부품 칸·누른 입력 칸)으로 바꿈.
+-- 칸이 많으므로 신호를 걸지 않고 화면 코드가 칸을 칠할 때 부름. 엠보가 없는 칸은 아무것도 안 함
+function UiSkin.raise(owner: GuiObject, raised: boolean)
+	if owner:GetAttribute("Raised") == raised then
+		return
+	end
+	owner:SetAttribute("Raised", raised)
+	local hi: any = owner:FindFirstChild("EmbossHi")
+	local lo: any = owner:FindFirstChild("EmbossLo")
+	local name = owner:GetAttribute("Skin")
+	local kind = if type(name) == "string" then UiSkin.Kinds[name] else nil
+	if hi == nil or lo == nil or kind == nil or kind.Hi == nil or kind.Lo == nil then
+		return
+	end
+	paintShade(hi, if raised then kind.Hi else WELL_HI)
+	paintShade(lo, if raised then kind.Lo else WELL_LO)
+	local drop: any = owner:FindFirstChild("EmbossDrop")
+	if drop then
+		drop.Enabled = raised -- 오목한 칸은 바닥에 붙어 있어 바깥 그림자가 없음
+	end
+	fade(owner, kind.Full)
+end
+
+-- 버튼을 누르면 아래 턱이 납작해지고 바깥 그림자가 붙었다가, 떼면 다시 올라옴 (크기·자리는 그대로).
+-- Ui.button 이 부름. 엠보가 없는 버튼(Skin = false)은 아무것도 안 함
+function UiSkin.pressable(button: GuiButton)
+	local lo: any = button:FindFirstChild("EmbossLo")
+	local hi: any = button:FindFirstChild("EmbossHi")
+	local drop: any = button:FindFirstChild("EmbossDrop")
+	if lo == nil then
+		return
+	end
+	local lip = lo.Offset
+	local hiUp = if hi then hi.Offset else nil
+	local dropUp = if drop then drop.Offset else nil
+	local dropBlur = if drop then drop.BlurRadius else nil
+	local down = false
+	local function set(pressed: boolean)
+		if down == pressed then
+			return
+		end
+		down = pressed
+		local info = if pressed
+			then TweenInfo.new(PRESS_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			else TweenInfo.new(RELEASE_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		TweenService:Create(lo, info, { Offset = if pressed then UDim2.fromOffset(0, -1) else lip }):Play()
+		if hi and hiUp then
+			TweenService:Create(hi, info, { Offset = if pressed then UDim2.fromOffset(0, 1) else hiUp }):Play()
+		end
+		if drop and dropUp and dropBlur then
+			TweenService:Create(drop, info, {
+				Offset = if pressed then UDim2.fromOffset(0, 1) else dropUp,
+				BlurRadius = if pressed then UDim.new(0, 2) else dropBlur,
+			}):Play()
+		end
+	end
+	button.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			set(true)
+		end
+	end)
+	button.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			set(false)
+		end
+	end)
+	button.MouseLeave:Connect(function()
+		set(false)
+	end)
+	-- 버튼이 숨겨졌다 다시 나오면 눌린 채로 남지 않게
+	button:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not button.Visible and down then
+			down = false
+			lo.Offset = lip
+			if hi and hiUp then
+				hi.Offset = hiUp
+			end
+			if drop and dropUp and dropBlur then
+				drop.Offset = dropUp
+				drop.BlurRadius = dropBlur
+			end
+		end
+	end)
+end
+
+-- 발사 게이지 바늘: 흰 막대(marker)를 가늘게 하고 은은하게 빛나게, 위·아래 끝에 게이지를 가리키는 작은 마름모 촉
+function UiSkin.needle(marker: GuiObject): { Frame }?
+	if not UiSkin.Enabled then
 		return nil
 	end
 	marker.Size = UDim2.new(0, 4, marker.Size.Y.Scale, marker.Size.Y.Offset)
+	if SHADOWS then
+		local glow: any = Instance.new("UIShadow")
+		glow.Name = "NeedleGlow"
+		glow.Color = WHITE
+		glow.BlurRadius = UDim.new(0, 8)
+		glow.Transparency = 0.35
+		glow.Parent = marker
+	end
 	local caps = {}
 	for _, top in ipairs({ true, false }) do
-		local cap = Instance.new("ImageLabel")
+		local cap = Instance.new("Frame")
 		cap.Name = if top then "NeedleTop" else "NeedleBottom"
-		cap.BackgroundTransparency = 1
+		cap.BackgroundColor3 = WHITE
 		cap.BorderSizePixel = 0
-		cap.AnchorPoint = Vector2.new(0.5, if top then 0 else 1)
+		cap.AnchorPoint = Vector2.new(0.5, 0.5)
 		cap.Position = UDim2.fromScale(0.5, if top then 0 else 1)
-		cap.Size = UDim2.fromOffset(10, 11)
-		cap.Rotation = if top then 180 else 0 -- 그림은 위를 가리키는 촉: 위 끝은 뒤집어 아래(게이지)를 가리킴
-		paint(cap, "NeedleCap")
+		cap.Size = UDim2.fromOffset(9, 9)
+		cap.Rotation = 45
 		cap:SetAttribute("Skin", "NeedleCap")
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 2)
+		corner.Parent = cap
 		cap.Parent = marker
 		table.insert(caps, cap)
 	end
@@ -201,7 +404,7 @@ end
 -- 주 버튼 빛 (탑승·발사·뽑기·구매): every 초마다 은은한 흰 빛 띠가 비스듬히 한 번 훑고 지나감.
 -- 둥근 모서리(UICorner Offset) 버튼만. 트윈이 끝날 때 다음 번을 예약하는 방식이라 프레임마다 도는 코드 없음 (폰 사양)
 function UiSkin.shine(owner: GuiObject, every: number?): Frame?
-	if not UiSkin.has() or owner:FindFirstChild("Shine") then
+	if not UiSkin.Enabled or owner:FindFirstChild("Shine") then
 		return nil
 	end
 	local radius = cornerOf(owner)
@@ -210,7 +413,7 @@ function UiSkin.shine(owner: GuiObject, every: number?): Frame?
 	end
 	local band = Instance.new("Frame")
 	band.Name = "Shine"
-	band.BackgroundColor3 = Color3.new(1, 1, 1)
+	band.BackgroundColor3 = WHITE
 	band.BorderSizePixel = 0
 	band.Size = UDim2.fromScale(1, 1)
 	band.ZIndex = 4
@@ -243,17 +446,23 @@ function UiSkin.shine(owner: GuiObject, every: number?): Frame?
 		band.Position = UDim2.fromOffset(-left, -top)
 		band.Size = UDim2.new(1, left + right, 1, top + bottom)
 	end
-	watch(owner, sync)
-	owner.ChildAdded:Connect(function(child)
-		if child:IsA("UIPadding") then
+	owner:GetPropertyChangedSignal("BackgroundTransparency"):Connect(sync)
+	local function hook(child: Instance)
+		if child:IsA("UICorner") then
+			child:GetPropertyChangedSignal("CornerRadius"):Connect(sync)
+		elseif child:IsA("UIPadding") then
 			child.Changed:Connect(sync)
+		end
+	end
+	for _, child in ipairs(owner:GetChildren()) do
+		hook(child)
+	end
+	owner.ChildAdded:Connect(function(child)
+		hook(child)
+		if child:IsA("UICorner") or child:IsA("UIPadding") then
 			sync()
 		end
 	end)
-	local padding = owner:FindFirstChildOfClass("UIPadding")
-	if padding then
-		padding.Changed:Connect(sync)
-	end
 	sync()
 	local sweep = TweenService:Create(gradient, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
 		Offset = Vector2.new(1, 0),

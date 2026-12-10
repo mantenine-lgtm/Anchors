@@ -1,4 +1,4 @@
--- 화면(UI)을 코드로 만들 때 쓰는 도구 모음. Frame 과 글자로 그리고, UI 틀 그림(UiSkin)이 있으면 판·버튼·게이지에 얹습니다.
+-- 화면(UI)을 코드로 만들 때 쓰는 도구 모음. Frame 과 글자로 그리고, 판·버튼·게이지에는 살짝 볼록/오목한 엠보(UiSkin)를 얹습니다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,8 +28,12 @@ Ui.Colors = {
 	White = Color3.fromRGB(255, 255, 255),
 }
 
--- 주 버튼 빛 (몇 초마다 은은한 빛 띠). UI 틀 그림이 없으면 아무것도 안 함
+-- 주 버튼 빛 (몇 초마다 은은한 빛 띠). 엠보를 껐으면 아무것도 안 함
 Ui.shine = UiSkin.shine
+-- 엠보 얹기: Ui.emboss(판, "Panel" | "Button" | "Key" | "Slot" | "Track" | "Fill"). Ui.panel·Ui.button·Ui.bar 는 알아서 얹음
+Ui.emboss = UiSkin.overlay
+-- 엠보를 얹은 칸을 볼록(true)·오목(false)으로: 꽂힌 부품 칸 / 빈 칸, 안 누른 입력 칸 / 누른 입력 칸
+Ui.raise = UiSkin.raise
 
 Ui.Font = Enum.Font.GothamBold
 Ui.FontLight = Enum.Font.GothamMedium
@@ -122,7 +126,7 @@ function Ui.frame(parent: Instance, name: string, props: { [string]: any }?): Fr
 	return frame
 end
 
--- props 의 Skin 은 속성이 아니라 UI 틀 그림 고르기: false = 그림 없음, 문자열 = 그 조각 (UiSkin.Pieces)
+-- props 의 Skin 은 속성이 아니라 엠보 고르기: false = 엠보 없음(평면), 문자열 = 그 엠보 (UiSkin.Kinds)
 local function skinOf(props: { [string]: any }?, default: string): string?
 	if props and props.Skin ~= nil then
 		return if props.Skin == false then nil else props.Skin
@@ -140,25 +144,15 @@ local function apply(instance: Instance, props: { [string]: any }?)
 	end
 end
 
--- 반투명 판 (둥근 모서리). UI 틀 그림이 있으면 판을 ImageLabel 로 만들어 그 그림(얇은 테두리·은은한 위 빛)을 배경 위·자식 아래에 깔음
+-- 반투명 판 (둥근 모서리) + 살짝 떠 있는 엠보 (가는 테두리 선·위쪽 얇은 빛·바깥 그림자)
 function Ui.panel(parent: Instance, name: string, props: { [string]: any }?): Frame
-	local skin = skinOf(props, "Panel")
-	if UiSkin.has() and skin then
-		local image = Ui.make("ImageLabel", {
-			Name = name,
-			BackgroundColor3 = Ui.Colors.Panel,
-			BackgroundTransparency = 0.25,
-			BorderSizePixel = 0,
-		})
-		Ui.corner(image, 12)
-		apply(image, props)
-		UiSkin.dress(image, skin)
-		image.Parent = parent
-		return image :: any
-	end
 	local frame = Ui.frame(parent, name, { BackgroundTransparency = 0.25 })
 	Ui.corner(frame, 12)
 	apply(frame, props)
+	local skin = skinOf(props, "Panel")
+	if skin then
+		UiSkin.dress(frame, skin)
+	end
 	return frame
 end
 
@@ -228,7 +222,8 @@ function Ui.button(parent: Instance, name: string, text: string, size: number, c
 	button.Parent = parent
 	local skin = skinOf(props, "Button")
 	if skin then
-		UiSkin.overlay(button, skin) -- 그림이 없으면 아무것도 안 함
+		UiSkin.overlay(button, skin) -- 볼록한 단추 (아래 턱·위쪽 빛)
+		UiSkin.pressable(button) -- 누르면 턱이 납작해졌다가 떼면 올라옴
 	end
 	return button
 end
@@ -331,33 +326,8 @@ function Ui.tween(instance: Instance, seconds: number, goals: { [string]: any },
 	return tween
 end
 
--- 가로 게이지: 바탕 + 채움. 돌려주는 함수에 0~1 을 넣으면 채움이 바뀜.
--- UI 틀 그림이 있으면 바탕·채움을 ImageLabel 로 만들어 홈(얇은 테두리·안쪽 그림자)·채움(위쪽 얇은 빛) 그림을 얹음
+-- 가로 게이지: 바탕 + 채움. 바탕은 오목한 홈, 채움은 볼록한 막대 + 같은 색 빛 (UiSkin). props.Skin = false 면 평면
 function Ui.bar(parent: Instance, name: string, color: Color3, props: { [string]: any }?): (Frame, Frame)
-	if UiSkin.has() and skinOf(props, "Track") then
-		local back = Ui.make("ImageLabel", {
-			Name = name,
-			BackgroundColor3 = Ui.Colors.Black,
-			BackgroundTransparency = 0.45,
-			BorderSizePixel = 0,
-		})
-		apply(back, props)
-		local radius = 6 -- 예전 모서리 그대로
-		Ui.corner(back, radius)
-		UiSkin.dress(back, "Track")
-		back.Parent = parent
-		local fill = Ui.make("ImageLabel", {
-			Name = "Fill",
-			BackgroundColor3 = color,
-			BackgroundTransparency = 0,
-			BorderSizePixel = 0,
-			Size = UDim2.fromScale(0, 1),
-		})
-		Ui.corner(fill, radius)
-		UiSkin.dress(fill, "Fill")
-		fill.Parent = back
-		return back :: any, fill :: any
-	end
 	local back = Ui.frame(parent, name, {
 		BackgroundColor3 = Ui.Colors.Black,
 		BackgroundTransparency = 0.45,
@@ -370,7 +340,24 @@ function Ui.bar(parent: Instance, name: string, color: Color3, props: { [string]
 		Size = UDim2.fromScale(0, 1),
 	})
 	Ui.corner(fill, 6)
+	if skinOf(props, "Track") then
+		UiSkin.dress(back, "Track")
+		UiSkin.dress(fill, "Fill")
+	end
 	return back, fill
+end
+
+-- 창·판이 나타날 때 살짝 커지며 톡 튀어나옴 (인기 게임들의 창 열기). 화면 코드가 창을 보이게 한 바로 뒤에 부름.
+-- 창에 UIScale 'Pop' 하나를 두고 0.92 → 1 로 (0.18초). 창 크기·자리 값은 안 바뀜
+function Ui.pop(window: GuiObject, from: number?)
+	local scale = window:FindFirstChild("Pop")
+	if scale == nil then
+		scale = Ui.make("UIScale", { Name = "Pop", Parent = window })
+	end
+	if scale:IsA("UIScale") then
+		scale.Scale = from or 0.92
+		Ui.tween(scale, 0.18, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	end
 end
 
 -- ------------------------------------------------------------ 영어 글자를 칸에 맞추기 (Nick 12-05 "UI/UX도 영문도")
