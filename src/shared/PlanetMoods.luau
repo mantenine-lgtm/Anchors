@@ -73,13 +73,15 @@ local NEUTRAL: Mood = {
 
 local MOODS: { [string]: Mood } = {
 	-- 용암: 연기 낀 핏빛 노을. 아래(용암)에서 붉은 빛이 올라오고, 불티가 떠오르고 재가 내림. 용암 웅덩이가 둘레를 비춤
+	-- 색감은 톤을 낮춤 (Nick 12-11 "용암 톤 좀 낮춰줘"): 붉은 하늘 그림 위에 채도를 올리고 붉게 물들이면 화면이 빨강 하나로
+	-- 뭉개져서(예전 채도 0.15·대비 0.16·틴트 255,232,218), 채도를 낮추고 대비와 붉은 틴트를 뺌. Studio Play 로 비교해 고름
 	lava = {
 		ShiftTop = rgb(190, 90, 40),
 		ShiftBottom = rgb(120, 34, 12),
 		Exposure = 0,
-		Saturation = 0.15,
-		Contrast = 0.16,
-		Tint = rgb(255, 232, 218),
+		Saturation = -0.25,
+		Contrast = 0,
+		Tint = rgb(255, 250, 246),
 		Bloom = 1,
 		BloomSize = 30,
 		BloomThreshold = 1.2,
