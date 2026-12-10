@@ -5,7 +5,7 @@
 --  · 빛: 햇빛 받는 면과 반대쪽 면의 색(ColorShift), 화면 밝기 보정
 --  · 색감: 채도·대비·전체 색 (RoflyMood 색 보정. 번개·위기 때 색은 Backdrop 의 RoflyTint 가 따로 함)
 --  · 빛 번짐(Bloom), 햇살 줄기(SunRays)와 해 둘레 눈부심(Atmosphere.Glare), 별 개수, 엔진이 그리는 해·달 보이기
---    (대기권 하늘 그림이 씌워져 있으면 해·달·별은 숨김, AirSky.luau)
+--    (대기권 하늘 그림이 씌워져 있으면 해·달·별은 숨기고, 해가 없으니 햇살 줄기·눈부심도 끔, AirSky.luau)
 --  · 행성 위: 공기 중에 떠다니는 입자, 빛나는 소품의 불빛, 발사장 불빛 색. Planet.luau 가 행성을 만들 때 부르므로
 --    행성과 함께 움직이고, 높이 오르면 소품과 함께 숨습니다.
 -- 하늘빛과 안개(시각·밝기·Atmosphere 짙기와 색)는 Planets.luau 의 Sky 를 Backdrop 이 씁니다.
@@ -64,6 +64,10 @@ local neutralStars = 3000
 local current: Look
 local looks: { [string]: Look } = {}
 local home = 1 -- 발사장 분위기가 씌워진 정도 (0~1, current 와 같은 빠르기로 섞임)
+-- 햇살 줄기·해 둘레 눈부심의 세기 (0~1): 대기권 하늘 그림이 씌워져 엔진 해를 숨기는 동안은 0.
+-- 해를 숨겨도(CelestialBodiesShown = false) 햇살 줄기는 따로 그려질 수 있어서(높은 화질에서 남는다는 보고가 있음, 직접 재지는 못함)
+-- 그림 하늘 위에 해 없는 햇살이 남지 않게 함. 해를 숨긴 행성 분위기에서 햇살·눈부심을 0 으로 두는 것(lookOf)과 같은 규칙
+local sunDim = 1
 
 local grade: ColorCorrectionEffect
 local bloom: BloomEffect
@@ -130,7 +134,7 @@ local function apply(sunShown: boolean, stars: number)
 	bloom.Intensity = current.Bloom
 	bloom.Size = current.BloomSize
 	bloom.Threshold = current.BloomThreshold
-	sunRays.Intensity = current.SunRays
+	sunRays.Intensity = current.SunRays * sunDim
 	if sky.StarCount ~= stars then
 		sky.StarCount = stars
 	end
@@ -141,7 +145,7 @@ local function apply(sunShown: boolean, stars: number)
 		atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	end
 	if atmosphere then
-		atmosphere.Glare = current.Glare
+		atmosphere.Glare = current.Glare * sunDim
 	end
 end
 
@@ -346,6 +350,8 @@ function PlanetMood.update(dt: number)
 		sunShown = false
 		stars = 0
 	end
+	-- 그림 하늘이 씌워지면 해를 숨긴 그 프레임에 햇살도 끄고, 예전 하늘로 돌아오면(덮개가 걷히는 동안) 서서히 되살림
+	sunDim = if AirSky.pictured() then 0 else lerp(sunDim, 1, t)
 	apply(sunShown, stars)
 end
 
@@ -358,6 +364,9 @@ PlanetMood._internal = {
 	end,
 	neutral = function(): Look
 		return neutral
+	end,
+	sunDim = function(): number
+		return sunDim
 	end,
 }
 
