@@ -71,12 +71,15 @@ local function find(screen: string, ...: string): GuiObject?
 end
 
 -- 위쪽 빈 자리의 도장 글자는 겹치지 않게 차례로 (앞 글자가 거의 사라진 뒤에 다음 글자). 돌려주는 값 = 이 글자가 뜨기까지 기다리는 시간
+-- 같은 자리를 층 돌파 글자(AirBreak)도 씀: 그 글자가 떠 있으면 다 사라진 뒤에 띄우고, 이 글자가 다 사라질 때까지 AirBreak 가 기다리게 적어 둠 (State.topStampUntil)
 local topUntil = 0
 local function sayTop(p: any): number
 	local wait = math.max(0, topUntil - Fx.clock)
+	wait = math.max(wait, State.topTextUntil - os.clock()) -- 층 돌파 글자(AirBreak)가 떠 있으면 다 사라진 뒤에
 	p.at = p.at or TOP_AT
 	p.delay = (p.delay or 0) + wait
 	topUntil = Fx.clock + p.delay + (p.time or 1.2) * 0.85
+	State.topStampUntil = math.max(State.topStampUntil, os.clock() + p.delay + (p.time or 1.2))
 	front:stamp(p)
 	return p.delay
 end

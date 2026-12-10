@@ -255,6 +255,8 @@ ROFLY(로블록스FLY) 게임 저장소. [Rojo](https://rojo.space)로 VS Code�
      부스터(알림 글자 뒤 색 띠 + 쓴 사람 얼굴 + 쾅 찍히는 부스터 그림, 그리고 종류마다 다른 연출: 구원 연료 = 차오르는 연료,
      터보 = 쏟아지는 속도선과 꺾쇠, 행성 레이더 = 한 바퀴 반 도는 탐지 부채와 탐지 점, 웜홀 = 빨려 들어가는 별빛과 고리 터널, 황금 항로 = 빛기둥과 동전 비,
      공명 코어 = 박자 고리와 파형 막대), 위기 시작(달리는 경고 조각)·위기 탈출·신기록·폭발권 탈출·탑승.
+     위쪽 가운데 도장 글자(발사·위기 탈출·신기록)는 대기권 층 돌파의 'OO 돌파!' 글자와 같은 자리라, 한쪽이 떠 있으면 다른 쪽이 그 글자가 사라질 때까지
+     기다립니다(`State.topStampUntil`·`State.topTextUntil`).
      그림 없이 Frame·UIStroke·UIGradient·UIShadow 로만 그리고, 물체는 만들어 두고 돌려 쓰며 종류마다 한도가 있습니다(`src/client/Fx.luau`, 폰 사양).
      Studio Command Bar(Client)에서 `require(game.Players.LocalPlayer.PlayerScripts.Client.MomentFx).play("booster", "Turbo")` 처럼 하나씩 띄워 볼 수 있습니다
      (`"tick", 3` · `"launch", "perfect"` · `"mission", 1, 5, true` · `"crisis"` · `"record"` · `"escape"` · `"board"`)

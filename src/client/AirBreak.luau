@@ -72,6 +72,7 @@ end
 
 local function hide()
 	current = 0
+	State.topTextUntil = 0
 	holder.Visible = false
 	flashFrame.BackgroundTransparency = 1
 	root:SetAttribute("Showing", 0) -- 검사 도구가 봄: 지금 떠 있는 층 (없으면 0)
@@ -83,6 +84,7 @@ local function show(index: number)
 	local last = index >= AirLayers.count()
 	current = index
 	shownAt = os.clock()
+	State.topTextUntil = shownAt + A.ShowSeconds + FADE_SECONDS -- 위쪽 도장 글자(MomentFx)는 이 글자가 다 사라진 뒤에 뜸
 	local text = Lang.f("%s 돌파!", Lang.t(AirLayers.breakName(index)))
 	title.Text = text
 	title.TextSize = Ui.fitText(text, A.TextSize, 28, WIDTH - 40, TITLE_HEIGHT)
@@ -243,7 +245,10 @@ function AirBreak.update(_dt: number)
 	seen = math.max(seen, broken)
 	local clock = os.clock()
 	if #queue > 0 and (current == 0 or clock - shownAt >= A.MinShowSeconds) then
-		show(table.remove(queue, 1))
+		-- 같은 자리의 위쪽 도장 글자(MomentFx: 발사·위기 탈출·신기록)가 떠 있거나 뜨려고 줄 서 있으면 다 사라질 때까지 기다림
+		if clock >= State.topStampUntil then
+			show(table.remove(queue, 1))
+		end
 	end
 	if current ~= 0 then
 		local t = clock - shownAt

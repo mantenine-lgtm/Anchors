@@ -257,7 +257,7 @@ local boostBonusLanded = 0 -- 그중 칸에 닿은 것
 -- AirBonus_<층>을 알려 주고, 정산 코인에도 들어 있음. 'OO 돌파!' 글자가 뜨면(State 알림 "AirBreak") Config.AirLayers.CoinDelay 뒤에
 -- 그 층 무더기를 날림 (글자 알림이 오지 않으면 AIR_WAIT_MAX 뒤에 그냥, 비행이 끝나면 바로)
 type AirDue = { index: number, amount: number, seenAt: number }
-local AIR_WAIT_MAX = 4 -- 'OO 돌파!' 글자가 뜨기를 기다리는 가장 긴 시간 (층을 잇달아 뚫어 글자가 밀려도 이 안에는 뜸)
+local AIR_WAIT_MAX = 7 -- 'OO 돌파!' 글자가 뜨기를 기다리는 가장 긴 시간 (층을 잇달아 뚫어 글자가 밀려도(1.2초씩 4개 = 3.6초) 같은 자리 위쪽 도장 글자(발사 1.6초·신기록 1.5초)를 기다려도 이 안에는 뜸)
 local airSeen = 0 -- 알게 된 층 수 (서버 AirBroken)
 local airDue: { AirDue } = {} -- 알게 됐지만 아직 날리지 않은 층 (낮은 층부터)
 local airShown: { [number]: number } = {} -- 층 번호 -> 그 층 글자가 뜬 때 (os.clock)

@@ -214,6 +214,11 @@ State.missionInput = false
 -- 엔딩에서 로켓이 터져 로켓·탄 사람을 내 화면에서 숨긴 동안 true (Ending 이 맞춤). Backdrop 은 이때 선체 마찰 열 빛을 끔
 State.wrecked = false
 
+-- 위쪽 가운데 빈 자리(위쪽 안내와 한 줄 안내 사이)는 두 화면이 같이 씀: MomentFx 의 도장 글자(발사·위기 탈출·신기록)와
+-- AirBreak 의 'OO 돌파!' 글자. 겹치지 않게 서로 상대 글자가 다 사라질 때까지 기다림 (먼저 온 쪽이 먼저). 값은 os.clock 기준 그 글자가 다 사라지는 때
+State.topStampUntil = 0 -- MomentFx 가 맞춤 (띄웠거나 띄우려고 줄 세운 도장 글자)
+State.topTextUntil = 0 -- AirBreak 가 맞춤 (떠 있는 층 돌파 글자, 없으면 0)
+
 -- ------------------------------------------------------------ 부드러운 비행 값
 -- 서버는 0.1초마다 값을 보내므로, 화면에는 그 사이를 이어서 보여 줍니다.
 State.flight = {
