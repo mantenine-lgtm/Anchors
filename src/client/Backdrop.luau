@@ -6,7 +6,8 @@
 --  · 별빛 줄기: 대기권을 벗어난 뒤에만, 속도가 빠를수록 빠르게 아래로 흐름 (발사 전에는 천천히 떠오르는 불티)
 --  · 하늘: 스테이지마다 빛과 안개 색이 바뀜, 폭풍 구름층에서는 번개. 우주에서는 구역마다 빛깔이 조금씩 다르고
 --    안정권(폭발권 밖 근처)에 다가가면 새벽빛으로 바뀜 (SpaceZones.luau. 창밖 풍경은 Cosmos.luau).
---    대기권의 하늘 그림(행성·단계마다 다른 하늘 상자 그림)은 AirSky.luau
+--    대기권의 하늘 그림(행성·단계마다 다른 하늘 상자 그림)은 AirSky.luau, 그 앞에서 흐르는 구름·부스러기·번개 줄기·오로라는
+--    AirScene.luau (여기의 구름 공은 AirScene 을 끈 때만 보임)
 --  · 위기: 경보등이 깜박이고 화면이 붉어짐
 --  · 엔진 불꽃과 추진운은 Exhaust.luau
 -- 전부 내 화면에서만 바꾸는 것이라 다른 사람에게 영향이 없습니다.
@@ -33,6 +34,10 @@ Backdrop.flow = 0
 Backdrop.airHaze = 1
 Backdrop.airDensity = 1
 Backdrop.airClock = 0
+-- 대기권 풍경(AirScene)이 구름을 그리면 true: 여기의 예전 구름 공은 안 보임
+Backdrop.cloudsOff = false
+-- 폭풍 구름층에서 번개가 친 횟수. AirScene 이 이 값이 오르는 순간 구름 속 번쩍임과 번개 줄기를 그림
+Backdrop.strikes = 0
 
 local W = Config.World
 local random = Random.new()
@@ -489,6 +494,7 @@ function Backdrop.update(dt: number)
 		if clock >= nextLightning then
 			nextLightning = clock + 2.5 + random:NextNumber() * 4
 			lightningUntil = clock + 0.14
+			Backdrop.strikes += 1
 			State.emit("Sound", "Thunder")
 		end
 		if clock < lightningUntil then
@@ -587,7 +593,7 @@ function Backdrop.update(dt: number)
 	local span = STREAK_TOP - STREAK_BOTTOM
 	for _, cloud in ipairs(clouds) do
 		-- 엔딩에서는 구름 공이 카메라와 터지는 로켓 사이에 머물러 가리지 않게 숨김
-		local visible = if flying and not endingView then sky.Clouds else 0
+		local visible = if flying and not endingView and not Backdrop.cloudsOff then sky.Clouds else 0
 		local part = cloud.part
 		if visible <= 0.02 then
 			part.Transparency = 1
