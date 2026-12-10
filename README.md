@@ -8,7 +8,7 @@ ROFLY(로블록스FLY) 게임 저장소. [Rojo](https://rojo.space)로 VS Code�
 - `docs/concept-images`: 챕터별 콘셉트 이미지 (`old-v1`은 이전 버전)
 - `docs/diagrams`: 로켓 부품 그리드 다이어그램
 - `docs/planets`: 다음 행성 슬롯의 행성 썸네일 원본 (ChatGPT로 생성, 512px 투명 PNG). Roblox에 올린 이미지 ID는 `src/shared/Planets.luau` 의 `Thumb` (그림을 바꾸면 다시 올리고 ID를 바꿈)
-- `tools/sfx`: ElevenLabs로 효과음을 만들고(`generate.py`, 맥) 다듬는(`process.py`) 스크립트. 만든 소리 파일은 저장소에 올리지 않고 Roblox 에셋 ID로만 씁니다 (ElevenLabs 약관)
+- `tools/sfx`: ElevenLabs로 효과음을 만들고(`generate.py`, 맥) 다듬는(`process.py`) 스크립트. 짧은 효과음은 `bank.py` 로 소리 파일 하나(효과음 묶음)로 이어 붙여 올립니다(구간표는 `Config.SfxBank`). 만든 소리 파일은 저장소에 올리지 않고 Roblox 에셋 ID로만 씁니다 (ElevenLabs 약관)
 
 ## 폴더 구조
 
@@ -276,7 +276,10 @@ ROFLY(로블록스FLY) 게임 저장소. [Rojo](https://rojo.space)로 VS Code�
 6. 휴대폰 화면은 Studio `Test › Device`에서 기기를 골라 확인합니다.
 7. 수치는 모두 `src/shared/Config.luau` 한 파일에 있습니다. 고치고 저장하면 다음 ▶ Play부터 반영됩니다.
 8. 소리: 비행 중에는 엔진음이 계속 나고, 비행 구간(최대 출력 > 순항 > 세일 > 관성)과 터보 엔진에 따라 크기가 바뀝니다. 대기권 안에서는 바람 소리도 납니다.
-   엔진음과 주요 효과음(발사·충격파·카운트다운·미션 성공·콤보·부스터)은 ElevenLabs로 만들어 Nick 계정으로 올린 소리이고, 나머지는 Roblox가 올려 둔 무료 에셋입니다.
+   소리는 모두 ElevenLabs로 만들어 게임 주인 계정으로 올린 것입니다(Roblox 기본 소리는 쓰지 않음, Nick 12-10).
+   엔진음·발사·충격파·카운트다운·미션 성공·콤보·부스터·코인·레벨업은 소리마다 파일 하나이고, 나머지 28개(버튼·경보·바람·뽑기·층 돌파·엔딩·시상식·시작 화면 사이렌 등)는
+   소리 파일 하나로 이어 붙인 효과음 묶음(`Config.SfxBank`)에서 소리마다 자기 구간만 틉니다. 캐릭터 발소리·점프·착지도 묶음의 새 소리입니다(Roblox 기본 캐릭터 소리는 끔, `CharacterSfx`).
+   화면 코드는 `State.emit("Sound", 이름, { pitch =, volume = })` 으로 소리를 내고, 반복 소리는 `State.emit("SoundLoop", 이름, true/false)` 로 켜고 끕니다.
    크기는 `Config.EngineSound`·`Config.Sounds`의 `Volume`으로 맞춥니다.
    소리를 못 불러오면 Output에 `[ROFLY] 소리를 불러오지 못함` 경고가 뜹니다.
 
