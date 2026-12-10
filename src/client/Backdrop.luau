@@ -5,7 +5,9 @@
 --  · 대기권(100 km까지): 마찰로 코와 외창 바깥면이 빨갛게 달아오름(빠를수록 셈). 화면 흔들림은 CameraRig
 --  · 별빛 줄기: 대기권을 벗어난 뒤에만, 속도가 빠를수록 빠르게 아래로 흐름 (발사 전에는 천천히 떠오르는 불티)
 --  · 하늘: 스테이지마다 빛과 안개 색이 바뀜, 폭풍 구름층에서는 번개. 우주에서는 구역마다 빛깔이 조금씩 다르고
---    안정권(폭발권 밖 근처)에 다가가면 새벽빛으로 바뀜 (SpaceZones.luau. 창밖 풍경은 Cosmos.luau)
+--    안정권(폭발권 밖 근처)에 다가가면 새벽빛으로 바뀜 (SpaceZones.luau. 창밖 풍경은 Cosmos.luau).
+--    대기권의 하늘 그림(행성·단계마다 다른 하늘 상자 그림)은 AirSky.luau, 그 앞에서 흐르는 구름·부스러기·번개 줄기·오로라는
+--    AirScene.luau (여기의 구름 공은 AirScene 을 끈 때만 보임)
 --  · 위기: 경보등이 깜박이고 화면이 붉어짐
 --  · 엔진 불꽃과 추진운은 Exhaust.luau
 -- 전부 내 화면에서만 바꾸는 것이라 다른 사람에게 영향이 없습니다.
@@ -20,12 +22,23 @@ local Planets = require(Shared:WaitForChild("Planets"))
 local Route = require(Shared:WaitForChild("Route"))
 local SpaceZones = require(Shared:WaitForChild("SpaceZones"))
 
+local Ending = require(script.Parent:WaitForChild("Ending"))
 local State = require(script.Parent:WaitForChild("State"))
 
 local Backdrop = {}
 
 -- 지금 배경이 아래로 흐르는 빠르기(스터드/초, 별빛 줄기 기준). 우주 풍경(Cosmos)의 떠내려가는 물체가 같은 값을 씀
 Backdrop.flow = 0
+-- 대기권 하늘 그림(AirSky)이 씌워졌을 때 AirSky 가 바꾸는 값 (그 밖에는 1, 1, 0):
+-- 대기 안개(Atmosphere) Haze·Density 배율 (안개가 그림을 덮지 않게), 시각을 낮으로 당기는 정도 0~1
+-- (하늘 상자는 해가 지면 어두워지므로 저녁·밤 시각을 Config.AirSky.ClockMax 로)
+Backdrop.airHaze = 1
+Backdrop.airDensity = 1
+Backdrop.airClock = 0
+-- 대기권 풍경(AirScene)이 구름을 그리면 true: 여기의 예전 구름 공은 안 보임
+Backdrop.cloudsOff = false
+-- 폭풍 구름층에서 번개가 친 횟수. AirScene 이 이 값이 오르는 순간 구름 속 번쩍임과 번개 줄기를 그림
+Backdrop.strikes = 0
 
 local W = Config.World
 local random = Random.new()
@@ -44,7 +57,10 @@ local CLOUD_COUNT = 9
 -- 마찰 열: 원래 부품 위에 살짝 큰 빛나는 껍데기를 씌워 달아오르게 보임.
 -- 부위별 열 비율(0~1, 코 끝이 가장 뜨거움)은 선체 파트의 숫자 속성 Heat (server/RocketShell.luau 가 붙임)
 local HEAT_GLOW_ALPHA = 0.9 -- 가장 뜨거울 때 껍데기의 진하기
-local HEAT_PANE_ALPHA = 0.45 -- 외창 바깥면 (선실에서 외창 너머가 붉게 보이는 정도)
+-- 외창 바깥면 (선실에서 외창 너머가 붉게 보이는 정도). 외창이 보이지 않는 벽이 된 뒤(Nick 12-09 "밖이 잘 안보임") 창밖이 비쳐 보이게 0.45 → 0.3
+local HEAT_PANE_ALPHA = 0.3
+local HEAT_PANE_DEPTH = 0.1 -- 외창 바깥면 두께: 얇아야 비스듬히 볼 때 옆면이 세로줄로 안 보임
+local HEAT_PANE_SEED = 0.5 -- 외창 바깥면 깜빡임 자리: 모든 판이 같이 깜빡여 한 장처럼 보임 (판마다 다르면 칸칸이 얼룩져 각져 보임)
 local HEAT_DIM = Color3.fromRGB(150, 26, 8)
 local HEAT_RED = Color3.fromRGB(255, 72, 24)
 local HEAT_HOT = Color3.fromRGB(255, 168, 70)
@@ -119,7 +135,7 @@ local streaks: { Streak } = {}
 local streakShown = 1
 local streakMode = "ember"
 local streaksHidden = false
-type Glow = { part: Part, weight: number, alpha: number }
+type Glow = { part: Part, weight: number, alpha: number, seed: number? } -- seed: 깜빡임 자리 (없으면 껍데기마다 다름)
 local glows: { Glow } = {}
 local heatLight: PointLight? = nil
 local glowShown = false
@@ -272,19 +288,22 @@ local function findRocketParts()
 			heatLight = light
 		end
 	end
-	-- 외창 바깥면: 유리판마다 선체 바깥면 바로 밖에 빛나는 판 (선실에서는 외창 너머가 붉게, 바깥에서는 외창이 달아올라 보임)
+	-- 외창 바깥면: 외창(보이지 않는 벽 Window)마다 선체 바깥면 바로 밖에 빛나는 판 (선실에서는 외창 너머가 붉게, 바깥에서는 외창이 달아올라 보임).
+	-- 판끼리 겹치면 겹친 곳이 진한 세로줄이 되어 각져 보이므로 (Nick 12-09 "유리창 각져보여서"), 너비는 이웃 판과 모서리가 딱 맞게
+	-- (외창 둘레를 감싸는 정다각형의 한 변), 두께는 얇게, 깜빡임은 모두 같이 (HEAT_PANE_SEED) 해서 한 장처럼 보이게
 	if walls then
 		local panelRadius = (W.CabinRadius + W.HullRadius) / 2
 		local paneRadius = W.HullRadius + 0.5
+		local paneWidth = 2 * paneRadius * math.tan(math.pi / W.WallSegments)
 		for _, panel in ipairs(walls:GetChildren()) do
 			if panel:IsA("BasePart") and panel.Name == "Window" then
 				local pane = localPart("HeatPane", container)
 				pane.Material = Enum.Material.Neon
 				pane.Transparency = 1
-				pane.Size = Vector3.new(panel.Size.X * paneRadius / panelRadius + 0.1, W.WindowTopY - W.WindowBottomY + 2, 0.3)
+				pane.Size = Vector3.new(paneWidth, W.WindowTopY - W.WindowBottomY + 2, HEAT_PANE_DEPTH)
 				-- 벽판의 앞(+Z)이 바깥쪽
 				pane.CFrame = panel.CFrame * CFrame.new(0, 0, paneRadius - panelRadius)
-				table.insert(glows, { part = pane, weight = 1, alpha = HEAT_PANE_ALPHA })
+				table.insert(glows, { part = pane, weight = 1, alpha = HEAT_PANE_ALPHA, seed = HEAT_PANE_SEED })
 			end
 		end
 	end
@@ -342,13 +361,28 @@ local function blendSky(target: Sky, t: number)
 	sky.Clouds = lerpNumber(sky.Clouds, target.Clouds, t)
 end
 
+-- 하늘 그림이 씌워졌을 때 시각: 낮 범위(Config.AirSky.ClockMin~ClockMax) 밖이면 ClockMax 로 Backdrop.airClock 만큼 당김
+-- (가까운 쪽으로 돌려 섞음)
+local function airClock(clock: number): number
+	local w = math.clamp(Backdrop.airClock, 0, 1)
+	if w <= 0 then
+		return clock
+	end
+	local limits = Config.AirSky
+	if clock >= limits.ClockMin and clock <= limits.ClockMax then
+		return clock
+	end
+	local hours = (limits.ClockMax - clock + 12) % 24 - 12
+	return (clock + hours * w) % 24
+end
+
 local function applySky(flashBoost: number, crisisPulse: number)
-	Lighting.ClockTime = sky.ClockTime
+	Lighting.ClockTime = airClock(sky.ClockTime)
 	Lighting.Brightness = sky.Brightness + flashBoost * 3
 	Lighting.Ambient = sky.Ambient
 	Lighting.OutdoorAmbient = sky.Outdoor
-	atmosphere.Density = sky.Density
-	atmosphere.Haze = sky.Haze
+	atmosphere.Density = sky.Density * Backdrop.airDensity
+	atmosphere.Haze = sky.Haze * Backdrop.airHaze
 	atmosphere.Color = sky.Color
 	atmosphere.Decay = sky.Decay
 	correction.Brightness = flashBoost * 0.25
@@ -379,7 +413,7 @@ local function applyHeat(heat: number, clock: number)
 	glowShown = true
 	for i, glow in ipairs(glows) do
 		local h = heat * glow.weight
-		local flicker = 0.88 + 0.12 * math.noise(clock * 6, i * 1.37)
+		local flicker = 0.88 + 0.12 * math.noise(clock * 6, glow.seed or i * 1.37)
 		glow.part.Color = heatColor(h)
 		glow.part.Transparency = 1 - glow.alpha * math.clamp(h * 1.15, 0, 1) * flicker
 	end
@@ -467,6 +501,7 @@ function Backdrop.update(dt: number)
 		if clock >= nextLightning then
 			nextLightning = clock + 2.5 + random:NextNumber() * 4
 			lightningUntil = clock + 0.14
+			Backdrop.strikes += 1
 			State.emit("Sound", "Thunder")
 		end
 		if clock < lightningUntil then
@@ -477,8 +512,9 @@ function Backdrop.update(dt: number)
 	applySky(flashBoost, crisisPulse)
 	setAlarm(crisis and math.floor(clock * 4) % 2 == 0)
 
-	-- 마찰 열 (대기권 안에서 빠를수록). 엔딩에서 로켓이 터져 숨겨지면 바로 끔
-	applyHeat(if State.wrecked then 0 else State.heat, clock)
+	-- 마찰 열 (대기권 안에서 빠를수록). 엔딩(탄 사람)에서는 잡히자마자 끔: 충격파가 로켓을 집어삼키며 아래 선체를 숨기므로
+	-- 열 빛 껍데기만 떠 보이지 않게 (바깥 엔딩 카메라로 넘어가는 순간이라 끊겨 보이지 않음). 로켓이 터져 숨겨져도 끔
+	applyHeat(if State.wrecked or endingView then 0 else State.heat, clock)
 
 	-- 빛줄기의 흐름 빠르기 (구름도 씀)
 	local speedStuds: number
@@ -565,7 +601,7 @@ function Backdrop.update(dt: number)
 	local span = STREAK_TOP - STREAK_BOTTOM
 	for _, cloud in ipairs(clouds) do
 		-- 엔딩에서는 구름 공이 카메라와 터지는 로켓 사이에 머물러 가리지 않게 숨김
-		local visible = if flying and not endingView then sky.Clouds else 0
+		local visible = if flying and not endingView and not Backdrop.cloudsOff then sky.Clouds else 0
 		local part = cloud.part
 		if visible <= 0.02 then
 			part.Transparency = 1
@@ -588,9 +624,10 @@ function Backdrop.update(dt: number)
 	local waveVisible = false
 	local snap = false
 	if endingView then
-		-- 잡힘(엔딩·정산): 엔딩 카메라에서 로켓 꼬리에 닿은 빛나는 면으로 보이게 꼬리 바로 아래에 둠 (카메라보다 낮게)
+		-- 잡힘(엔딩·정산): 엔딩 카메라에서 로켓 꼬리에 닿은 빛나는 면으로 보이게 꼬리 바로 아래에 두고, 터지기 전까지
+		-- 로켓을 아래부터 집어삼키며 차오르다 터진 뒤 다시 꼬리 아래로 가라앉음 (Ending.waveY: 집어삼킴과 같은 시계, 카메라보다 낮게)
 		waveVisible = true
-		targetY = Config.Ending.WaveY
+		targetY = Ending.waveY()
 		snap = true
 	elseif flying then
 		waveVisible = true

@@ -27,7 +27,7 @@ local C = Ui.Colors
 local COLORS: { [string]: Color3 } = {
 	RescueFuel = C.Orange,
 	Turbo = C.Red,
-	Slingshot = C.Cyan,
+	PlanetRadar = C.Cyan, -- 행성 레이더 (Nick 12-10, 중력 새총 자리)
 	Wormhole = C.Purple,
 	Golden = C.Yellow,
 	Resonance = C.Green,
@@ -96,7 +96,8 @@ local function status(tile: Tile): (boolean, string, string)
 		local untilT = State.number(Boosters.untilAttribute(id))
 		if untilT > t then
 			return false, Lang.f("%d초", math.ceil(untilT - t)), "active"
-		elseif id == "Golden" then
+		elseif id == "Golden" or id == "PlanetRadar" then
+			-- 황금 항로는 비행 끝까지, 행성 레이더는 정산 때 다음 행성 슬롯에서 효과가 남
 			return false, Lang.t("적용 중"), "active"
 		end
 		return false, Lang.t("사용됨"), "used"
@@ -199,7 +200,7 @@ local function showTooltip(tile: Tile, index: number)
 	tooltipUntil = os.clock() + 4
 end
 
--- 이름은 두 줄로 ("터보 엔진" -> "터보" / "엔진"). 아이콘이 있으면 아이콘 아래 한 줄 (영어는 짧은 이름: Rescue·Turbo·Sling…)
+-- 이름은 두 줄로 ("터보 엔진" -> "터보" / "엔진"). 아이콘이 있으면 아이콘 아래 한 줄 (영어는 짧은 이름: Rescue·Turbo·Radar…)
 local function nameText(info: any): string
 	if UiIcons.has(info.Id) then
 		return Lang.t(info.Name, "short")

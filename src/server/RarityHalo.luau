@@ -253,6 +253,19 @@ end
 local scratch: { number } = {}
 local scratchLooks: { string } = {}
 
+-- 그 사람이 지금 후광에 띄우는 부품 6개 (종류 순서, { r = 희귀도, l = 모양 Catalog Id }). 정산 시상대(client/ResultsUi)가
+-- 받은 사람 캐릭터 둘레에 같은 그림을 띄우도록 정산 자료에 넣음 (Nick 12-09 "시상대에 케릭터도 부품 보여주고")
+function RarityHalo.gear(player: Player): { { r: number, l: string } }
+	local rarities: { number } = {}
+	local looks: { string } = {}
+	playerRarities(player, gearPreset(), rarities, looks)
+	local out = {}
+	for index = 1, #TYPES do
+		out[index] = { r = rarities[index], l = looks[index] }
+	end
+	return out
+end
+
 -- 한 번 훑기: 모든 사람 캐릭터와 봇의 구를 맞추고, 없어진 캐릭터의 기록을 지움
 function RarityHalo.step()
 	local preset = gearPreset()

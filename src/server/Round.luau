@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AirLayers = require(Shared:WaitForChild("AirLayers"))
 local Boosters = require(Shared:WaitForChild("Boosters"))
 local Config = require(Shared:WaitForChild("Config"))
 local Fever = require(Shared:WaitForChild("Fever"))
@@ -26,6 +27,7 @@ local Assembly = require(script.Parent.Assembly)
 local Bots = require(script.Parent.Bots)
 local Metrics = require(script.Parent.Metrics)
 local PartProgress = require(script.Parent.PartProgress)
+local RarityHalo = require(script.Parent.RarityHalo)
 local Seating = require(script.Parent.Seating)
 local Shop = require(script.Parent.Shop)
 local World = require(script.Parent.World)
@@ -54,9 +56,12 @@ type Member = {
 	afk: boolean, -- 자리 비움으로 판정됨 (코인 절반)
 	left: boolean, -- 판 도중에 나감
 	lastResult: string,
-	bonus: number, -- 이번 판에 받은 보너스 코인 합 (미션 보너스 + 부스터 보너스, 사람만, 정산 때 코인에 더함)
+	bonus: number, -- 이번 판에 받은 보너스 코인 합 (미션 보너스 + 부스터 보너스 + 돌파 보너스, 사람만, 정산 때 코인에 더함)
 	boostBonus: number, -- 그중 부스터 보너스 (누가 부스터를 쓸 때마다 탄 사람 모두가 받음, Scoring.boosterBonus)
+	airBonus: number, -- 그중 대기권 층 돌파 보너스 (로켓이 층을 뚫을 때마다 탄 사람 모두가 받음, Scoring.airBonus)
 }
+
+local RADAR_ID = "PlanetRadar" -- 행성 레이더 부스터: 다음 판 행성 슬롯에서 흔한 행성을 뺌 (Config.PlanetSlot.RadarMaxWeight)
 
 local rng = Random.new()
 local planetRng = Random.new() -- 행성 고르기 전용 (판 진행에 쓰는 rng 의 순서를 바꾸지 않게)
@@ -128,14 +133,18 @@ end
 -- 화면(PlanetSlot.luau)은 SlotFrom(뺀 행성 = 지금 행성)으로 확률표를 만들고, SlotSeed 로 칸 순서를 섞어
 -- 모든 사람이 같은 슬롯을 보다가 SlotStopAt 에 NextPlanet 에서 멈춥니다. 바뀌는 것은 판이 끝날 때(cleanup)입니다.
 -- 쓰는 순서: 행성·씨앗을 먼저, 시작 시각(SlotStartAt)을 맨 나중에 (화면은 시작 시각이 오면 나머지를 읽음)
-local function rollNextPlanet(resultsSeconds: number)
+-- 행성 레이더 (Nick 12-10): 이번 비행에 누가 썼으면(radarName = 쓴 사람 이름) 가중치가 Config.PlanetSlot.RadarMaxWeight 이하인
+-- 행성만 후보. 화면은 SlotRadar(쓴 사람 이름, 안 썼으면 "")로 같은 확률표를 만들고 이름을 띄움
+local function rollNextPlanet(resultsSeconds: number, radarName: string)
 	local from = currentPlanetId()
-	local planet = Planets.pick(from, planetRng)
+	local maxWeight = if radarName ~= "" then Config.PlanetSlot.RadarMaxWeight else nil
+	local planet = Planets.pick(from, planetRng, maxWeight)
 	local spin = Config.PlanetSlot.Spin
 	local startAfter = math.clamp(Config.PlanetSlot.StartAfter, 0, math.max(0, resultsSeconds - spin - 1))
 	local startAt = now() + startAfter
 	state:SetAttribute("NextPlanet", planet.Id)
 	state:SetAttribute("SlotFrom", from)
+	state:SetAttribute("SlotRadar", radarName)
 	state:SetAttribute("SlotSeed", planetRng:NextInteger(1, 999999))
 	state:SetAttribute("SlotStopAt", startAt + spin)
 	state:SetAttribute("SlotStartAt", startAt)
@@ -146,6 +155,7 @@ local function clearSlot()
 	state:SetAttribute("SlotStopAt", 0)
 	state:SetAttribute("NextPlanet", "")
 	state:SetAttribute("SlotFrom", "")
+	state:SetAttribute("SlotRadar", "")
 	state:SetAttribute("SlotSeed", 0)
 end
 
@@ -204,6 +214,11 @@ local function resetFlightState()
 	state:SetAttribute("TapTotal", 0) -- 그 연타 미션의 로켓 전체 연타 합계 (ShowInterval 초마다)
 	state:SetAttribute("MissionBonus", 0) -- 이번 비행의 미션 1번 성공 보너스 코인 (비행이 시작할 때 정함)
 	state:SetAttribute("BoosterBonus", 0) -- 이번 비행의 부스터 1개 보너스 코인 (탄 사람 한 명마다, 비행이 시작할 때 정함)
+	-- 대기권 층 돌파 (Config.AirLayers): 이번 비행에 뚫은 층 수와 층마다의 보너스 코인 (탄 사람 한 명마다, 비행이 시작할 때 정함)
+	state:SetAttribute("AirBroken", 0)
+	for index = 1, AirLayers.count() do
+		state:SetAttribute(AirLayers.bonusAttribute(index), 0)
+	end
 end
 
 local function showOptions()
@@ -315,6 +330,7 @@ local function newMember(id: string, name: string, player: Player?, botIndex: nu
 		lastResult = "none",
 		bonus = 0,
 		boostBonus = 0,
+		airBonus = 0,
 	}
 end
 
@@ -536,6 +552,8 @@ local function runBuild(joined: { Player }): any
 		missionCount = 0,
 		missionBonus = 0, -- 미션 1번 성공에 받는 코인 (비행이 시작할 때 예상 거리로 정함, Scoring.missionBonus)
 		boosterBonus = 0, -- 부스터 1개를 쓸 때마다 탄 사람 모두가 받는 코인 (비행이 시작할 때 예상 거리로 정함, Scoring.boosterBonus)
+		airBonus = {}, -- 대기권 층마다 뚫을 때 탄 사람 모두가 받는 코인 (비행이 시작할 때 예상 거리로 정함, Scoring.airBonus)
+		airBroken = 0, -- 이번 비행에 뚫은 층 수 (Config.AirLayers)
 		expectedTap = 1, -- 연타 미션 평균 배율 (refreshAssembly). 디버그 빨리 감기 때 건너뛴 연타 미션에 씀
 		planetId = "", -- 이번 판 발사 행성 Id (lockRules)
 		rulesId = "", -- 이번 판 규칙을 정한 행성 Id (lockRules. 규칙 '끄기'면 빈 글자)
@@ -942,6 +960,28 @@ local function awardPartExp(round: any, force: boolean)
 	end
 end
 
+-- 대기권 층 돌파 (Nick 12-09 "대기권을 각 층으로 나누고 xxx 돌파! 하면서 보너스 코인 더 지급할것", Config.AirLayers):
+-- 로켓이 층의 꼭대기를 넘을 때마다 탄 사람(봇·나간 사람 빼고, 자리 비움은 정산에서 절반) 모두가 그 층 보너스를 받음.
+-- 화면은 AirBroken 이 늘면 'OO 돌파!'를 띄우고 AirBonus_<층> 만큼 코인을 터뜨림 (client/AirBreak, CoinFx).
+-- 웜홀·새총·디버그 빨리 감기로 한 번에 여러 층을 넘으면 넘은 층을 모두 차례로 줌. 비행 계산 한 칸마다 부름
+local function breakLayers(round: any)
+	local broken = AirLayers.broken(round.sim.x)
+	if broken <= round.airBroken then
+		return
+	end
+	for index = round.airBroken + 1, broken do
+		local bonus = round.airBonus[index] or 0
+		for _, member: Member in ipairs(round.crew) do
+			if not member.isBot and not member.left then
+				member.bonus += bonus
+				member.airBonus += bonus
+			end
+		end
+	end
+	round.airBroken = broken
+	state:SetAttribute("AirBroken", broken)
+end
+
 local function runFlight(round: any)
 	local sim = FlightSim.new(round.totals, round.captainBonus, round.rules)
 	round.sim = sim
@@ -951,6 +991,14 @@ local function runFlight(round: any)
 	-- 부스터 보너스 (Nick 11-30 "부스터 1개당 4~5배 보상"): 이번 판 예상 코인 × BoosterBonusShare 로 한 번 정해서 이 비행의 부스터는 모두 같은 값
 	round.boosterBonus = Scoring.boosterBonus(round.expectedKm, roundCoinScale(round))
 	state:SetAttribute("BoosterBonus", round.boosterBonus)
+	-- 대기권 층 돌파 보너스 (Nick 12-09): 층마다 이번 판 예상 코인으로 한 번 정해서 알림 (화면이 'OO 돌파!' 때 이 값만큼 코인을 터뜨림)
+	round.airBroken = 0
+	for index = 1, AirLayers.count() do
+		local bonus = Scoring.airBonus(index, round.expectedKm, roundCoinScale(round))
+		round.airBonus[index] = bonus
+		state:SetAttribute(AirLayers.bonusAttribute(index), bonus)
+	end
+	state:SetAttribute("AirBroken", 0)
 	state:SetAttribute("HotTime", sim.stats.hot)
 	state:SetAttribute("FuelTime", sim.stats.fuel)
 	state:SetAttribute("SailTime", sim.stats.sail)
@@ -1003,6 +1051,7 @@ local function runFlight(round: any)
 				stepShadows(round, autoRate, autoFactor)
 				steps += 1
 			end
+			breakLayers(round) -- 빨리 감는 동안 넘은 층도 보너스
 			-- 다음 미션은 제한 시간을 온전히 주고 시작
 			local nextLimit = missionLimit(missionIndex, sim.x)
 			resolveAt = math.max(resolveAt, sim.t + nextLimit + Config.Mission.InputGrace)
@@ -1039,6 +1088,7 @@ local function runFlight(round: any)
 			FlightSim.step(sim, rate, factor)
 			earnPartExp(round)
 			stepShadows(round, rate, factor)
+			breakLayers(round)
 			if resolved ~= nil and rate ~= nil then
 				broadcastMissionResult(round, resolved, rate, feverMine or {})
 			end
@@ -1123,9 +1173,10 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 		round.ticketsUsed += info.Cost
 	end
 
-	-- 이 부스터 하나만 안 썼을 때의 비행을 따로 이어 감 (황금 항로는 거리를 바꾸지 않아 필요 없음).
+	-- 이 부스터 하나만 안 썼을 때의 비행을 따로 이어 감 (황금 항로·행성 레이더는 거리를 바꾸지 않아 필요 없음).
 	-- 먼저 쓴 부스터들의 그림자에는 이 부스터를 넣어서, 그림자마다 '그 부스터 하나만 뺀' 비행이 되게 함.
-	local shadow = if boosterId == "Golden" then nil else FlightSim.clone(sim)
+	local flightEffect = boosterId ~= "Golden" and boosterId ~= RADAR_ID
+	local shadow = if flightEffect then FlightSim.clone(sim) else nil
 	for _, other in ipairs(round.items) do
 		local otherShadow = other.shadow
 		if otherShadow and not otherShadow.ended then
@@ -1142,7 +1193,7 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 		name = info.Name,
 		member = member,
 		at = sim.t,
-		inCrisis = crisis,
+		inCrisis = crisis and boosterId ~= RADAR_ID, -- 행성 레이더는 로켓을 살리지 않으니 구원자 기록에 안 넣음
 		shadow = shadow,
 		km = 0, -- 정산 때 계산: 이 부스터로 늘린 거리
 		thanks = {}, -- UserId -> 눌렀는지
@@ -1167,7 +1218,7 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 	state:SetAttribute(Boosters.byAttribute(boosterId), member.name)
 	state:SetAttribute(Boosters.untilAttribute(boosterId), boosterUntil(sim, boosterId))
 	state:SetAttribute("RescueUntil", sim.rescueUntil)
-	syncFlight(round) -- 웜홀·새총은 거리·속도가 바로 바뀜
+	syncFlight(round) -- 웜홀은 거리가 바로 바뀜
 	updateCrisis(round)
 	Net.event("ItemUsed"):FireAllClients({
 		item = boosterId,
@@ -1301,7 +1352,9 @@ local function runResults(round: any)
 			return nil
 		end
 		local member = memberById[id]
-		return { name = member.name, userId = member.userId, seat = member.seat, value = value, extra = extra }
+		-- gear: 받은 사람이 후광에 띄우는 부품 6개 (시상대 캐릭터 둘레에 그림, Nick 12-09)
+		local gear = if member.player then RarityHalo.gear(member.player) else nil
+		return { name = member.name, userId = member.userId, seat = member.seat, value = value, extra = extra, gear = gear }
 	end
 
 	local stageIndex = Route.stageIndex(distance)
@@ -1350,9 +1403,10 @@ local function runResults(round: any)
 		if member and not member.left then
 			local coins = Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus, coinScale)
 			local goldenCoins = coins - Scoring.coins(distance, member.afk, nil, nil, member.bonus, coinScale)
-			-- member.bonus = 미션 보너스 + 부스터 보너스. 정산 줄에 따로 적도록 하나씩 뺀 코인과의 차이로 나눔
-			local bonusCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.boostBonus, coinScale)
+			-- member.bonus = 미션 보너스 + 부스터 보너스 + 돌파 보너스. 정산 줄에 따로 적도록 하나씩 뺀 코인과의 차이로 나눔
+			local bonusCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.boostBonus + member.airBonus, coinScale)
 			local boosterCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus - member.boostBonus, coinScale)
+			local airCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus - member.airBonus, coinScale)
 			local tickets = awardTickets[member.id] or 0
 			local newBest = distance > getNumber(player, "BestKm")
 			if newBest then
@@ -1368,6 +1422,8 @@ local function runResults(round: any)
 				goldenCoins = goldenCoins, -- 코인 중 황금 항로로 더 받은 몫
 				bonusCoins = bonusCoins, -- 코인 중 미션 보너스 (미션에 성공할 때마다 받은 몫)
 				boosterCoins = boosterCoins, -- 코인 중 부스터 보너스 (누가 부스터를 쓸 때마다 탄 사람 모두가 받은 몫)
+				airCoins = airCoins, -- 코인 중 대기권 층 돌파 보너스 (로켓이 층을 뚫을 때마다 탄 사람 모두가 받은 몫)
+				airLayers = round.airBroken, -- 이번 비행에 뚫은 대기권 층 수
 				wallet = getNumber(player, "Coins"), -- 정산 코인을 더한 보유 코인 (화면의 보유 코인이 두 번 세지 않게)
 				tickets = tickets,
 				contributionKm = contributions[member.id] or 0,
@@ -1407,7 +1463,8 @@ local function runResults(round: any)
 	lastKingUserId = if kingId then memberById[kingId].userId else 0
 	lastCaptainUserId = if round.captain then round.captain.userId else 0
 
-	rollNextPlanet(Config.Phase.Results)
+	local radarItem = round.used[RADAR_ID]
+	rollNextPlanet(Config.Phase.Results, if radarItem then radarItem.member.name else "")
 	setPhase("Results", Config.Phase.Results)
 	waitPhase(Config.Phase.Results)
 end
@@ -1442,7 +1499,10 @@ local function cleanup()
 	if typeof(nextId) == "string" and nextId ~= "" then
 		local planet = Planets.get(nextId)
 		if planet.Id == currentPlanetId() then
-			planet = Planets.pick(currentPlanetId(), planetRng) -- 그사이 디버그로 같은 행성이 됐으면 다시 뽑음
+			-- 그사이 디버그로 같은 행성이 됐으면 다시 뽑음 (행성 레이더를 쓴 판이면 같은 후보에서)
+			local radar = state:GetAttribute("SlotRadar")
+			local maxWeight = if typeof(radar) == "string" and radar ~= "" then Config.PlanetSlot.RadarMaxWeight else nil
+			planet = Planets.pick(currentPlanetId(), planetRng, maxWeight)
 		end
 		setPlanet(planet)
 	end

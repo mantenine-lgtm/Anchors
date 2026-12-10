@@ -25,15 +25,20 @@ end
 local State = require(script.Parent:WaitForChild("State"))
 
 -- 매 프레임 이 순서로 update. Ending 은 CameraRig·Backdrop 보다 먼저 (로켓이 터지는 그 프레임에 흔들림과 마찰 열 빛 끄기가 바로 맞게).
--- Cosmos 는 Backdrop 다음 (그 프레임의 배경 흐름 빠르기를 씀). AeroAura 도 Ending 다음 (로켓이 터지는 그 프레임에 원뿔 아우라를 끔)
-local MODULE_NAMES = { "Sfx", "Hud", "EventBanner", "BuildUi", "CaptainAlert", "MissionUi", "BoosterMenu", "ShopUi", "CoinFx", "Board", "PartsBoard", "GachaUi", "MyParts", "Ending", "Drift", "CameraRig", "Planet", "PlanetSlot", "Backdrop", "Cosmos", "Exhaust", "AeroAura", "FeverFx", "HaloFx", "FeverAura", "PlanetMood", "DebugPanel" }
+-- Cosmos·AirScene(대기권 풍경)은 Backdrop 다음 (그 프레임의 배경 흐름 빠르기와 번개를 씀). AirSky(대기권 하늘 그림)는 CameraRig 다음·Backdrop 앞 (그 프레임 카메라 둘레에 덮개, 안개·시각 배율을 Backdrop 이 같은 프레임에 씀). AeroAura 도 Ending 다음 (로켓이 터지는 그 프레임에 원뿔 아우라를 끔)
+local MODULE_NAMES = { "Sfx", "Hud", "EventBanner", "BuildUi", "CaptainAlert", "MissionUi", "BoosterMenu", "ShopUi", "CoinFx", "AirBreak", "Board", "PartsBoard", "GachaUi", "MyParts", "Ending", "Drift", "CameraRig", "Planet", "PlanetSlot", "AirSky", "Backdrop", "AirScene", "Cosmos", "Exhaust", "AeroAura", "FeverFx", "HaloFx", "FeverAura", "PlanetMood", "DebugPanel" }
 
 type Entry = { name: string, module: any, warned: boolean }
 local entries: { Entry } = {}
+-- 화면 이펙트 (Nick 12-10): 이펙트 도구 Fx 는 맨 앞 (다른 화면이 시작할 때 Fx 층을 쓸 수 있게), 순간 연출 MomentFx 는 맨 뒤
+table.insert(MODULE_NAMES, 1, "Fx")
+table.insert(MODULE_NAMES, "MomentFx")
 
 State.init()
 -- 시작 화면(TitleScreen, Nick 12-09)은 맨 앞: 다른 화면보다 먼저 뜨고, CameraRig 가 같은 프레임에 시작 화면이 떠 있는지 봄
 table.insert(MODULE_NAMES, 1, "TitleScreen")
+-- 선장 단상의 문·울타리·이름판 (DaisFx, Nick 12-10). 줄을 따로 두어 위 목록 줄을 고치는 다른 작업과 겹치지 않게
+table.insert(MODULE_NAMES, "DaisFx")
 for _, name in ipairs(MODULE_NAMES) do
 	local ok, result = pcall(function()
 		local module = (require :: any)(script.Parent:WaitForChild(name))

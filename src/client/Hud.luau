@@ -61,6 +61,7 @@ local waveKmLabel: TextLabel
 -- 위기
 local crisisBorder: Frame
 local crisisEdges: { Frame } = {}
+local crisisGlow: any = nil -- 가장자리 안쪽으로 번지는 붉은 빛 (UIShadow)
 local crisisLabel: TextLabel
 
 -- 아이템 알림과 감사
@@ -384,11 +385,26 @@ end
 
 local function buildCrisis()
 	-- 화면 가장자리의 붉은 테두리. 테두리 효과(UIStroke)는 틀 바깥에 그려져 화면 밖으로 나가므로 막대 4개로 그림.
+	-- 가는 선 + 안쪽으로 번지는 붉은 빛 (UIShadow 를 모르는 Roblox 면 예전처럼 굵은 막대만)
 	crisisBorder = Ui.frame(flashRoot, "CrisisBorder", {
 		Size = UDim2.fromScale(1, 1),
 		Visible = false,
 	})
 	local thickness = 22
+	local glowOk, glow = pcall(function()
+		local shadow: any = Instance.new("UIShadow")
+		shadow.Name = "CrisisGlow"
+		shadow.Inset = true
+		shadow.Color = C.Red
+		shadow.BlurRadius = UDim.new(0, 110)
+		shadow.Transparency = 0.4
+		shadow.Parent = crisisBorder
+		return shadow
+	end)
+	if glowOk then
+		crisisGlow = glow
+		thickness = 5
+	end
 	local function edge(name: string, anchor: Vector2, position: UDim2, size: UDim2)
 		local bar = Ui.frame(crisisBorder, name, {
 			AnchorPoint = anchor,
@@ -589,7 +605,7 @@ local function onLaunched(info: any)
 	else
 		toast(Lang.t("자동 발사!"), 3)
 	end
-	flash(C.White, 0.7, 0.8)
+	flash(C.White, 0.45, 0.6) -- 속도선·고리·도장 글자는 MomentFx 가 그림: 화면 전체 번쩍임은 약하게
 end
 
 local function onItemUsed(info: any)
@@ -606,11 +622,11 @@ local function onItemUsed(info: any)
 	if booster then
 		toast(string.format("%s: %s", Lang.t(booster.Name), Lang.t(booster.Desc)), 4)
 	end
+	-- 부스터마다 다른 연출은 MomentFx 가 그림: 화면 전체 번쩍임은 약하게 (웜홀만 조금 길게)
 	if info.item == "Wormhole" then
-		-- 웜홀만의 워프 연출: 길고 밝게
-		flash(C.Purple, 0.85, 1.6)
+		flash(C.Purple, 0.4, 1.0)
 	else
-		flash(if booster then BoosterMenu.colorOf(booster.Id) else C.Orange, 0.5, 0.8)
+		flash(if booster then BoosterMenu.colorOf(booster.Id) else C.Orange, 0.25, 0.6)
 	end
 	if info.userId ~= player.UserId or info.isBot then
 		thanksButton.Visible = true
@@ -642,7 +658,8 @@ local function onFlightEnd(info: any)
 		flash(C.Orange, 0.9, 1.4)
 	end
 	endLabel.Visible = true
-	endUntil = os.clock() + 2.2
+	-- 엔딩(탄 사람): 충격파가 로켓을 집어삼키는 동안 띄우고 로켓이 터지는 순간 지움 (불덩이 기둥이 화면 위쪽까지 올라옴)
+	endUntil = os.clock() + (if not info.escaped and State.aboard() then Config.Ending.BlastAt else 2.2)
 end
 
 -- ------------------------------------------------------------ 매 프레임
@@ -739,6 +756,9 @@ local function updateFlight()
 		local pulse = 0.5 + 0.5 * math.sin(os.clock() * 9)
 		for _, bar in ipairs(crisisEdges) do
 			bar.BackgroundTransparency = 0.15 + 0.5 * pulse
+		end
+		if crisisGlow then
+			crisisGlow.Transparency = 0.3 + 0.45 * pulse
 		end
 		crisisLabel.Text = Lang.f("충격파 접근! 약 %d초 뒤 도달", math.ceil(eta))
 	end

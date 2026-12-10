@@ -3,11 +3,17 @@
 --  · 피버 부품이 많을수록 기운이 크고 거셈: 모습은 Config.FeverAura.Levels[피버 부품 수 1~6]
 --    (불꽃 수·크기·솟구치는 빠르기, 2개부터 위로 쏘는 기운 줄기)
 --  · 피버에 들어가거나 피버 부품이 늘어나는 순간(미션 판정) 몸에서 기운이 사방으로 확 터짐 (Burst)
+--  · 콤보 (Nick 12-09 "금빛 기운 고정하지 말고 연속 콤보마다 아우라가 점점 더 크고 화려하게"): 팀 콤보(RoundState.Combo, 미션 판의
+--    '콤보 xN')가 오를 때마다 기운이 한 단계씩 커지고 화려해짐 (Config.FeverAura.Combo[콤보 + 1]: 크기·밝기·뜨거운 색,
+--    x2 부터 바깥 빛무리, x3 부터 튀는 반짝이, x4 부터 맥박처럼 퍼지는 빛 고리). 팀이 미션에 성공해 콤보가 이어질 때마다
+--    (x5 에서 멈춘 뒤에도) 그 단계만큼 확 터지고, 콤보가 끊기면(0) 기본 모습으로 돌아감.
+--    콤보가 한 단계 오른 판정에는 화면마다 한 번 기운이 커지는 소리 (Config.FeverAura.UpSound, 기운이 하나라도 보일 때만)
 --  · 몸·머리 뒤 희귀도 후광을 가리지 않게 기운은 몸 뒤로 밀어 그림 (ZOffset 음수): 앞에서도 뒤에서도 몸 둘레 테두리로만 보임
 -- 피버 여부는 서버가 RoundState.Grid/<종류>의 F<좌석> 속성으로 알려 줌 (shared/Fever.luau, 서버 Round 의 rollFever).
 -- 좌석 → 몸: 사람은 속성 Seat(승무원 번호)인 플레이어의 캐릭터, 봇은 Rofly/Rocket/Bots 의 인형 (State.memberPart 와 같은 길).
 -- 폰 사양 (프로젝트 규칙): 각자 화면에서만 만듦. 카메라에서 Range 스터드 안의 가까운 MaxAuras 명까지만(내 기운은 늘 먼저),
--- 한 명에 투명한 자리 파트 1개 + 파티클 3개(터짐은 평소 0개), 빛(PointLight)·그림자 없음. 비행 중에만 (엔딩·정산엔 꺼짐).
+-- 한 명에 투명한 자리 파트 1개 + 파티클 6개(터짐·고리는 평소 0개, 빛무리·반짝이는 높은 콤보에서만), 빛(PointLight)·그림자 없음.
+-- 비행 중에만 (엔딩·정산엔 꺼짐).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,9 +40,16 @@ type Aura = {
 	flame: ParticleEmitter,
 	streak: ParticleEmitter,
 	burst: ParticleEmitter,
+	outer: ParticleEmitter,
+	spark: ParticleEmitter,
+	pulse: ParticleEmitter,
+	bottom: number, -- 뿌리 파트 가운데에서 발밑까지 (음수)
+	fill: number, -- 자리 상자 높이 (몸 높이 × Fill)
 	offset: number, -- 자리 파트 가운데 = 뿌리 파트 자리 + (0, offset, 0)
 	scale: number,
-	level: number,
+	level: number, -- 피버 부품 수 단계 (Levels 번호)
+	tier: number, -- 콤보 단계 (Combo 번호 = 콤보 + 1)
+	pulseIn: number, -- 다음 빛 고리까지 남은 시간(초)
 }
 
 type Candidate = { seat: number, model: Instance, root: BasePart, count: number, distance: number, rise: boolean }
@@ -45,11 +58,9 @@ local stateFolder: Instance = ReplicatedStorage:WaitForChild(Net.StateName)
 local container: Folder? = nil
 local auras: { [Instance]: Aura } = {} -- 몸(사람 캐릭터·봇 인형) -> 기운
 local known: { [number]: number } = {} -- 좌석 -> 지난번에 본 피버 부품 수 (늘어나는 순간 터짐). 훑을 때마다 새로 만듦
+local lastMission: number? = nil -- 지난번에 본 미션 판정 번호 (RoundState.MissionCount). 바뀌면 그 판정의 콤보를 봄
+local lastCombo = 0 -- 지난 판정의 팀 콤보 (판정 번호가 바뀔 때만 적음: 콤보가 판정 번호보다 먼저 와도 오른 것을 놓치지 않게)
 local untilScan = 0
-
-local function rgb(c: { number }): Color3
-	return Color3.fromRGB(c[1], c[2], c[3])
-end
 
 local function seq(points: { { number } }): NumberSequence
 	local keys = {}
@@ -59,12 +70,17 @@ local function seq(points: { { number } }): NumberSequence
 	return NumberSequence.new(keys)
 end
 
-local function colors(): ColorSequence
-	local c = A.Colors
+local function mix(a: { number }, b: { number }, t: number): Color3
+	return Color3.fromRGB(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t)
+end
+
+-- 기운 색: 가운데 흰 금빛 → 금색 → 끝 진한 금빛. hot(0~1)만큼 HotColors 쪽으로 (콤보가 높을수록 하얗게 뜨겁고 끝이 진함)
+local function colors(hot: number): ColorSequence
+	local c, h = A.Colors, A.HotColors
 	return ColorSequence.new({
-		ColorSequenceKeypoint.new(0, rgb(c[1])),
-		ColorSequenceKeypoint.new(0.35, rgb(c[2])),
-		ColorSequenceKeypoint.new(1, rgb(c[3])),
+		ColorSequenceKeypoint.new(0, mix(c[1], h[1], hot)),
+		ColorSequenceKeypoint.new(0.35, mix(c[2], h[2], hot)),
+		ColorSequenceKeypoint.new(1, mix(c[3], h[3], hot)),
 	})
 end
 
@@ -155,15 +171,25 @@ local function emitter(parent: Instance, name: string, texture: string): Particl
 	local e = Instance.new("ParticleEmitter")
 	e.Name = name
 	e.Texture = texture
-	e.Color = colors()
 	e.LightEmission = 1
 	e.LightInfluence = 0
-	e.Brightness = A.Brightness
 	e.Shape = Enum.ParticleEmitterShape.Box
 	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 	e.EmissionDirection = Enum.NormalId.Top
 	e.Rate = 0
 	e.Parent = parent
+	return e
+end
+
+-- 몸 둘레 원기둥 겉면에서 바깥으로 퍼지는 불꽃 (터짐·빛 고리. 평소 0개, Emit 으로만)
+local function ring(parent: Instance, name: string, zOffset: number): ParticleEmitter
+	local e = emitter(parent, name, A.FlameTexture)
+	e.Shape = Enum.ParticleEmitterShape.Cylinder
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	e.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	e.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
+	e.ZOffset = zOffset * 0.5
+	e.Rotation = NumberRange.new(-20, 20)
 	return e
 end
 
@@ -179,8 +205,7 @@ local function make(seat: number, model: Instance, root: BasePart): Aura
 	local bottom, top = measure(model, root)
 	local height = math.clamp(top - bottom, 3, 9)
 	local scale = math.clamp(height / BASE_HEIGHT, 0.7, 1.6)
-	-- 자리 파트 = 발밑부터 몸 높이 × Fill 까지의 상자 (불꽃이 생기는 곳. 위로 솟아 머리 위까지 감)
-	local fill = height * A.Fill
+	-- 자리 파트 = 발밑부터 몸 높이 × Fill 까지의 상자 (불꽃이 생기는 곳. 위로 솟아 머리 위까지 감). 너비는 콤보만큼 (style 에서)
 	local part = Instance.new("Part")
 	part.Name = "Aura" .. tostring(seat)
 	part.Anchored = true
@@ -189,7 +214,6 @@ local function make(seat: number, model: Instance, root: BasePart): Aura
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Transparency = 1
-	part.Size = Vector3.new(A.Width * scale, fill, A.Depth * scale)
 
 	local zOffset = A.ZOffset * scale
 	-- 불꽃: 몸 안 곳곳에서 생겨 위로 솟구치며 길쭉해지다 사라짐 (세로는 늘 위로 선 채)
@@ -209,27 +233,45 @@ local function make(seat: number, model: Instance, root: BasePart): Aura
 	streak.ZOffset = zOffset
 	streak.Lifetime = NumberRange.new(A.StreakLife[1], A.StreakLife[2])
 	streak.Transparency = seq({ { 0, 0.2 }, { 0.7, 0.4 }, { 1, 1 } })
-	streak.Size = seq({ { 0, A.StreakSize * scale }, { 1, A.StreakSize * 0.4 * scale } })
 	streak.Squash = seq({ { 0, A.StreakSquash }, { 1, A.StreakSquash } })
-	streak.Speed = NumberRange.new(A.StreakSpeed[1] * scale, A.StreakSpeed[2] * scale)
 	streak.SpreadAngle = Vector2.new(6, 6)
 	streak.Enabled = false
 
-	-- 터짐: 피버에 들어가거나 늘어나는 순간 몸 둘레에서 바깥으로 확 퍼지며 솟는 큰 불꽃 (평소 0개, Emit 으로만)
-	local burst = emitter(part, "AuraBurst", A.FlameTexture)
-	burst.Shape = Enum.ParticleEmitterShape.Cylinder
-	burst.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
-	burst.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
-	burst.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
-	burst.ZOffset = zOffset * 0.5
+	-- 터짐: 피버에 들어가거나 늘어나는 순간·콤보가 이어지는 순간 몸 둘레에서 바깥으로 확 퍼지며 솟는 큰 불꽃
+	local burst = ring(part, "AuraBurst", zOffset)
 	burst.Lifetime = NumberRange.new(A.BurstLife[1], A.BurstLife[2])
-	burst.Speed = NumberRange.new(A.BurstSpeed[1] * scale, A.BurstSpeed[2] * scale)
 	burst.Drag = 5
-	burst.Acceleration = Vector3.new(0, A.FlameRise * scale, 0)
-	burst.Size = seq({ { 0, A.BurstSize * 0.6 * scale }, { 0.3, A.BurstSize * scale }, { 1, 0 } })
 	burst.Transparency = seq({ { 0, 0.15 }, { 0.5, 0.45 }, { 1, 1 } })
 	burst.Squash = seq({ { 0, 0 }, { 1, A.FlameSquash } })
-	burst.Rotation = NumberRange.new(-20, 20)
+
+	-- 바깥 빛무리 (콤보 x2 부터): 불꽃 바깥을 크게 감싸며 천천히 솟는 옅은 빛 덩이. 불꽃보다 더 뒤에 그림
+	local outer = emitter(part, "AuraOuter", A.FlameTexture)
+	outer.Orientation = Enum.ParticleOrientation.FacingCamera
+	outer.ZOffset = zOffset * 1.3
+	outer.Lifetime = NumberRange.new(A.OuterLife[1], A.OuterLife[2])
+	outer.Transparency = seq({ { 0, 1 }, { 0.3, A.OuterAlpha }, { 0.7, A.OuterAlpha + 0.1 }, { 1, 1 } })
+	outer.Rotation = NumberRange.new(0, 360)
+	outer.RotSpeed = NumberRange.new(-25, 25)
+	outer.SpreadAngle = Vector2.new(15, 15)
+	outer.Enabled = false
+
+	-- 튀는 반짝이 (콤보 x3 부터): 몸에서 사방으로 튀었다 금방 꺼지는 작은 별빛 (콰콰콰)
+	local spark = emitter(part, "AuraSpark", A.StreakTexture)
+	spark.Orientation = Enum.ParticleOrientation.FacingCamera
+	spark.ZOffset = zOffset * 0.5
+	spark.Lifetime = NumberRange.new(A.SparkLife[1], A.SparkLife[2])
+	spark.Transparency = seq({ { 0, 0 }, { 0.6, 0.2 }, { 1, 1 } })
+	spark.Rotation = NumberRange.new(0, 360)
+	spark.RotSpeed = NumberRange.new(-300, 300)
+	spark.SpreadAngle = Vector2.new(180, 180)
+	spark.Drag = 3
+	spark.Enabled = false
+
+	-- 빛 고리 (콤보 x4 부터): Pulse 초마다 몸 둘레에서 바깥으로 맥박처럼 퍼졌다 멈추는 빛 (평소 0개, Emit 으로만)
+	local pulse = ring(part, "AuraPulse", zOffset)
+	pulse.Lifetime = NumberRange.new(A.PulseLife[1], A.PulseLife[2])
+	pulse.Drag = 7
+	pulse.Transparency = seq({ { 0, 0.25 }, { 0.6, 0.55 }, { 1, 1 } })
 
 	part.Parent = box
 	return {
@@ -240,28 +282,71 @@ local function make(seat: number, model: Instance, root: BasePart): Aura
 		flame = flame,
 		streak = streak,
 		burst = burst,
-		offset = bottom + fill / 2,
+		outer = outer,
+		spark = spark,
+		pulse = pulse,
+		bottom = bottom,
+		fill = height * A.Fill,
+		offset = 0,
 		scale = scale,
 		level = 0,
+		tier = 0,
+		pulseIn = 0,
 	}
 end
 
--- 피버 부품 수에 맞춰 모습을 바꿈 (바뀔 때만 일함. 이미 나온 불꽃은 그대로, 새로 나오는 것부터)
-local function setLevel(aura: Aura, count: number)
+-- 피버 부품 수와 팀 콤보에 맞춰 모습을 바꿈 (바뀔 때만 일함. 이미 나온 불꽃은 그대로, 새로 나오는 것부터)
+local function style(aura: Aura, count: number, combo: number)
 	local level = math.clamp(count, 1, #A.Levels)
-	if aura.level == level then
+	local tier = math.clamp(combo, 0, #A.Combo - 1) + 1
+	if aura.level == level and aura.tier == tier then
 		return
 	end
+	local tierBefore = aura.tier
 	aura.level = level
+	aura.tier = tier
 	local l = A.Levels[level]
-	local s = aura.scale
-	local flame = aura.flame
-	flame.Rate = l.Flame
+	local t = A.Combo[tier]
+	local s = aura.scale * t.Scale
+	-- 자리 상자: 콤보만큼 넓게 (높이는 몸 높이 × Fill 그대로, 아래 끝은 늘 발밑. 불꽃이 크고 빨라져서 더 높이 솟음)
+	local fill = aura.fill
+	aura.part.Size = Vector3.new(A.Width * s, fill, A.Depth * s)
+	aura.offset = aura.bottom + fill / 2
+	local color = colors(t.Hot)
+	local bright = A.Brightness * t.Glow
+	local flame, streak, burst = aura.flame, aura.streak, aura.burst
+	local outer, spark, pulse = aura.outer, aura.spark, aura.pulse
+	for _, e in ipairs({ flame, streak, burst, outer, spark, pulse }) do
+		e.Color = color
+		e.Brightness = bright
+	end
+	flame.Rate = l.Flame * t.Rate
 	flame.Size = seq({ { 0, l.Size * 0.55 * s }, { 0.3, l.Size * s }, { 1, l.Size * 0.3 * s } })
 	flame.Speed = NumberRange.new(A.FlameSpeed[1] * l.Lift * s, A.FlameSpeed[2] * l.Lift * s)
 	flame.Acceleration = Vector3.new(0, A.FlameRise * l.Lift * s, 0)
-	aura.streak.Rate = l.Streak
-	aura.streak.Enabled = l.Streak > 0
+	streak.Rate = l.Streak * t.Rate
+	streak.Enabled = l.Streak > 0
+	streak.Size = seq({ { 0, A.StreakSize * s }, { 1, A.StreakSize * 0.4 * s } })
+	streak.Speed = NumberRange.new(A.StreakSpeed[1] * s, A.StreakSpeed[2] * s)
+	burst.Speed = NumberRange.new(A.BurstSpeed[1] * s, A.BurstSpeed[2] * s)
+	burst.Acceleration = Vector3.new(0, A.FlameRise * s, 0)
+	burst.Size = seq({ { 0, A.BurstSize * 0.6 * s }, { 0.3, A.BurstSize * s }, { 1, 0 } })
+	outer.Rate = t.Outer
+	outer.Enabled = t.Outer > 0
+	outer.Size = seq({ { 0, A.OuterSize * 0.6 * s }, { 0.4, A.OuterSize * s }, { 1, A.OuterSize * 0.7 * s } })
+	outer.Speed = NumberRange.new(A.FlameSpeed[1] * 0.5 * s, A.FlameSpeed[2] * 0.5 * s)
+	outer.Acceleration = Vector3.new(0, A.FlameRise * 0.4 * s, 0)
+	spark.Rate = t.Spark
+	spark.Enabled = t.Spark > 0
+	spark.Size = seq({ { 0, A.SparkSize * s }, { 1, A.SparkSize * 0.3 * s } })
+	spark.Speed = NumberRange.new(A.SparkSpeed[1] * s, A.SparkSpeed[2] * s)
+	pulse.Speed = NumberRange.new(A.PulseSpeed[1] * s, A.PulseSpeed[2] * s)
+	pulse.Acceleration = Vector3.new(0, A.FlameRise * 0.3 * s, 0)
+	pulse.Size = seq({ { 0, A.PulseSize * 0.5 * s }, { 0.4, A.PulseSize * s }, { 1, 0 } })
+	if tier ~= tierBefore and t.Pulse > 0 then
+		-- 빛 고리는 사람마다 박자를 어긋나게 (한꺼번에 깜박이지 않게)
+		aura.pulseIn = t.Pulse * ((aura.seat * 0.37) % 1)
+	end
 end
 
 -- 기운이 확 터짐 (피버에 들어가거나 피버 부품이 늘어난 순간)
@@ -273,12 +358,21 @@ local function burstNow(aura: Aura)
 	end
 end
 
+-- 콤보가 이어지는 순간 (팀이 미션에 성공) 그 콤보 단계만큼 확 터짐 + 반짝이
+local function comboBurst(aura: Aura)
+	local t = A.Combo[aura.tier] or A.Combo[1]
+	if t.Burst > 0 then
+		aura.burst:Emit(t.Burst)
+		aura.spark:Emit(math.ceil(t.Burst / 2))
+	end
+end
+
 -- 자리 파트를 몸에 맞춤 (몸이 보는 방향으로 돌리되 늘 똑바로 세움: 불꽃은 늘 위로)
 local function follow(aura: Aura)
 	local cf = aura.root.CFrame
 	local position = cf.Position + Vector3.new(0, aura.offset, 0)
-	local look = cf.LookVector
-	local flat = Vector3.new(look.X, 0, look.Z)
+	local facing = cf.LookVector
+	local flat = Vector3.new(facing.X, 0, facing.Z)
 	if flat.Magnitude > 1e-3 then
 		aura.part.CFrame = CFrame.lookAt(position, position + flat)
 	else
@@ -290,6 +384,9 @@ end
 local function drop(aura: Aura)
 	aura.flame.Enabled = false
 	aura.streak.Enabled = false
+	aura.outer.Enabled = false
+	aura.spark.Enabled = false
+	aura.pulseIn = math.huge
 	local part = aura.part
 	task.delay(A.FadeSeconds, function()
 		part:Destroy()
@@ -302,6 +399,8 @@ local function dropAll()
 	end
 	table.clear(auras)
 	table.clear(known)
+	lastMission = nil
+	lastCombo = 0
 end
 
 local function byDistance(a: Candidate, b: Candidate): boolean
@@ -322,6 +421,17 @@ function FeverAura.scan()
 	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	local mySeat = if State.role() == "Crew" then State.myNumber("Seat") else 0
 	local grid = stateFolder:FindFirstChild("Grid")
+	-- 팀 콤보: 판정 번호가 바뀌었는데 콤보가 0 보다 크면 이번 판정에서 콤보가 이어진 것 (x5 에서 멈춘 뒤에도)
+	local combo = State.number("Combo")
+	local mission = State.number("MissionCount")
+	local fresh = lastMission ~= nil and mission ~= lastMission
+	local hit = fresh and combo > 0
+	-- 콤보가 한 단계 오른 판정 (0→x1 … x4→x5). x5 에서 멈추거나 끊기면 아님
+	local rose = fresh and combo > lastCombo
+	if mission ~= lastMission then
+		lastCombo = combo
+	end
+	lastMission = mission
 	local want: { Candidate } = {}
 	local now: { [number]: number } = {}
 	for seat, model in pairs(crewBodies()) do
@@ -358,10 +468,13 @@ function FeverAura.scan()
 			aura = make(c.seat, c.model, c.root)
 			auras[c.model] = aura
 		end
-		setLevel(aura, c.count)
+		style(aura, c.count, combo)
 		follow(aura)
 		if c.rise then
 			burstNow(aura)
+		end
+		if hit then
+			comboBurst(aura)
 		end
 	end
 	-- 표를 도는 중에 지우지 않고 모아 두었다가 지움
@@ -375,6 +488,11 @@ function FeverAura.scan()
 		drop(auras[model])
 		auras[model] = nil
 	end
+	-- 기운이 커지는 소리: 콤보가 오른 판정에 화면마다 한 번 (기운마다 부르면 겹침), 기운이 하나라도 보일 때만.
+	-- 높을수록 높은 소리 (x1 = 원래 높이). Config.Sounds 에 그 이름이 없으면 Sfx 가 조용히 넘어감
+	if rose and next(keep) ~= nil then
+		State.emit("Sound", A.UpSound, { pitch = 1 + A.UpPitchStep * (combo - 1) })
+	end
 end
 
 -- 지금 붙은 기운 (검사·디버그용): 좌석 -> 피버 부품 수에 맞춘 단계
@@ -382,6 +500,15 @@ function FeverAura.levels(): { [number]: number }
 	local out: { [number]: number } = {}
 	for _, aura in pairs(auras) do
 		out[aura.seat] = aura.level
+	end
+	return out
+end
+
+-- 지금 붙은 기운의 콤보 단계 (검사·디버그용): 좌석 -> Combo 번호 (콤보 + 1)
+function FeverAura.tiers(): { [number]: number }
+	local out: { [number]: number } = {}
+	for _, aura in pairs(auras) do
+		out[aura.seat] = aura.tier
 	end
 	return out
 end
@@ -405,6 +532,18 @@ function FeverAura.update(dt: number)
 			table.insert(lost :: { Instance }, model)
 		else
 			follow(aura)
+			-- 빛 고리: 콤보 단계의 Pulse 초마다 한 번
+			local t = A.Combo[aura.tier]
+			if t ~= nil and t.Pulse > 0 then
+				aura.pulseIn -= dt
+				if aura.pulseIn <= 0 then
+					aura.pulseIn += t.Pulse
+					if aura.pulseIn <= 0 then
+						aura.pulseIn = t.Pulse
+					end
+					aura.pulse:Emit(A.PulseCount)
+				end
+			end
 		end
 	end
 	if lost then

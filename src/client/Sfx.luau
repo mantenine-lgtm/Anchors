@@ -54,6 +54,7 @@ local lastCountdownSecond = -1
 local nextAlarm = 0
 local titleOn = false -- 시작 화면 사이렌을 켰는지
 local recordCheered = false -- 이번 비행에 최고 기록 팡파르를 울렸는지
+local crackCount = 0 -- 엔딩에서 부품이 뜯긴 횟수 (번마다 소리 높이를 달리함)
 
 -- 시작 화면 (없는 코드에서는 사이렌 없음)
 local titleModule = script.Parent:FindFirstChild("TitleScreen")
@@ -80,7 +81,7 @@ local flightEnded = false -- 이번 비행이 끝났는지 (끝나면 엔진음�
 local caught = false -- 충격파에 잡혀 끝났는지 (엔진이 바로 끊김)
 
 -- 엔진에 힘을 더하는 부스터 (쓰는 순간 굉음이 잠깐 커짐)
-local KICK_BOOSTERS = { RescueFuel = true, Turbo = true, Slingshot = true, Wormhole = true }
+local KICK_BOOSTERS = { RescueFuel = true, Turbo = true, Wormhole = true }
 
 -- 효과음 묶음에서 그 이름의 구간 (묶음을 아직 안 올렸거나 없는 이름이면 nil)
 function Sfx.bankClip(name: string): any?
@@ -336,6 +337,13 @@ function Sfx.init()
 	end)
 	State.on("EndingBlast", function()
 		Sfx.play("Caught")
+	end)
+	-- 엔딩에서 충격파가 로켓을 집어삼키며 큰 부품이 뜯겨 나가는 순간 (Breakup.luau)
+	-- 번마다 높이를 조금씩 달리하고(같은 소리가 5~6번 되풀이돼도 덜 기계적으로), 세게 뜯길수록 크게 (세기 0.3~0.55)
+	State.on("EndingCrack", function(strength: any)
+		local power = if type(strength) == "number" then math.clamp(strength, 0, 1) else 0.4
+		crackCount += 1
+		Sfx.play("Crack", { pitch = 0.9 + 0.25 * ((crackCount * 0.618) % 1), volume = 0.6 + power })
 	end)
 	State.on("Phase", function(phase: string)
 		if phase == "Join" or phase == "Build" or phase == "Countdown" then
