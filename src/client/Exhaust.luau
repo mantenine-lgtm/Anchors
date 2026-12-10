@@ -37,7 +37,7 @@ local PHASE_POWER = { rescue = 1.35, hot = 1, cruise = 0.78, sail = 0.6, coast =
 local TURBO_POWER = 1.2 -- 터보 엔진이 켜져 있는 동안 적어도 이만큼
 local BURST_POWER = 0.45 -- 미션 콤보 성공·추진 부스터를 쓴 순간 더하는 세기 (BURST_SECONDS 동안 줄어듦)
 local BURST_SECONDS = 0.9
-local THRUST_BOOSTERS = { RescueFuel = true, Turbo = true, Slingshot = true, Wormhole = true }
+local THRUST_BOOSTERS = { RescueFuel = true, Turbo = true, Wormhole = true }
 
 -- 추진운 연기 덩어리
 local PUFF_COUNT = 90 -- 미리 만들어 두는 덩어리 수 (모자라면 가장 오래된 것을 다시 씀)

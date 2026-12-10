@@ -61,6 +61,8 @@ type Member = {
 	airBonus: number, -- 그중 대기권 층 돌파 보너스 (로켓이 층을 뚫을 때마다 탄 사람 모두가 받음, Scoring.airBonus)
 }
 
+local RADAR_ID = "PlanetRadar" -- 행성 레이더 부스터: 다음 판 행성 슬롯에서 흔한 행성을 뺌 (Config.PlanetSlot.RadarMaxWeight)
+
 local rng = Random.new()
 local planetRng = Random.new() -- 행성 고르기 전용 (판 진행에 쓰는 rng 의 순서를 바꾸지 않게)
 local feverRng = Random.new() -- 부품 피버 뽑기 전용 (같은 까닭)
@@ -131,14 +133,18 @@ end
 -- 화면(PlanetSlot.luau)은 SlotFrom(뺀 행성 = 지금 행성)으로 확률표를 만들고, SlotSeed 로 칸 순서를 섞어
 -- 모든 사람이 같은 슬롯을 보다가 SlotStopAt 에 NextPlanet 에서 멈춥니다. 바뀌는 것은 판이 끝날 때(cleanup)입니다.
 -- 쓰는 순서: 행성·씨앗을 먼저, 시작 시각(SlotStartAt)을 맨 나중에 (화면은 시작 시각이 오면 나머지를 읽음)
-local function rollNextPlanet(resultsSeconds: number)
+-- 행성 레이더 (Nick 12-10): 이번 비행에 누가 썼으면(radarName = 쓴 사람 이름) 가중치가 Config.PlanetSlot.RadarMaxWeight 이하인
+-- 행성만 후보. 화면은 SlotRadar(쓴 사람 이름, 안 썼으면 "")로 같은 확률표를 만들고 이름을 띄움
+local function rollNextPlanet(resultsSeconds: number, radarName: string)
 	local from = currentPlanetId()
-	local planet = Planets.pick(from, planetRng)
+	local maxWeight = if radarName ~= "" then Config.PlanetSlot.RadarMaxWeight else nil
+	local planet = Planets.pick(from, planetRng, maxWeight)
 	local spin = Config.PlanetSlot.Spin
 	local startAfter = math.clamp(Config.PlanetSlot.StartAfter, 0, math.max(0, resultsSeconds - spin - 1))
 	local startAt = now() + startAfter
 	state:SetAttribute("NextPlanet", planet.Id)
 	state:SetAttribute("SlotFrom", from)
+	state:SetAttribute("SlotRadar", radarName)
 	state:SetAttribute("SlotSeed", planetRng:NextInteger(1, 999999))
 	state:SetAttribute("SlotStopAt", startAt + spin)
 	state:SetAttribute("SlotStartAt", startAt)
@@ -149,6 +155,7 @@ local function clearSlot()
 	state:SetAttribute("SlotStopAt", 0)
 	state:SetAttribute("NextPlanet", "")
 	state:SetAttribute("SlotFrom", "")
+	state:SetAttribute("SlotRadar", "")
 	state:SetAttribute("SlotSeed", 0)
 end
 
@@ -1166,9 +1173,10 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 		round.ticketsUsed += info.Cost
 	end
 
-	-- 이 부스터 하나만 안 썼을 때의 비행을 따로 이어 감 (황금 항로는 거리를 바꾸지 않아 필요 없음).
+	-- 이 부스터 하나만 안 썼을 때의 비행을 따로 이어 감 (황금 항로·행성 레이더는 거리를 바꾸지 않아 필요 없음).
 	-- 먼저 쓴 부스터들의 그림자에는 이 부스터를 넣어서, 그림자마다 '그 부스터 하나만 뺀' 비행이 되게 함.
-	local shadow = if boosterId == "Golden" then nil else FlightSim.clone(sim)
+	local flightEffect = boosterId ~= "Golden" and boosterId ~= RADAR_ID
+	local shadow = if flightEffect then FlightSim.clone(sim) else nil
 	for _, other in ipairs(round.items) do
 		local otherShadow = other.shadow
 		if otherShadow and not otherShadow.ended then
@@ -1185,7 +1193,7 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 		name = info.Name,
 		member = member,
 		at = sim.t,
-		inCrisis = crisis,
+		inCrisis = crisis and boosterId ~= RADAR_ID, -- 행성 레이더는 로켓을 살리지 않으니 구원자 기록에 안 넣음
 		shadow = shadow,
 		km = 0, -- 정산 때 계산: 이 부스터로 늘린 거리
 		thanks = {}, -- UserId -> 눌렀는지
@@ -1210,7 +1218,7 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 	state:SetAttribute(Boosters.byAttribute(boosterId), member.name)
 	state:SetAttribute(Boosters.untilAttribute(boosterId), boosterUntil(sim, boosterId))
 	state:SetAttribute("RescueUntil", sim.rescueUntil)
-	syncFlight(round) -- 웜홀·새총은 거리·속도가 바로 바뀜
+	syncFlight(round) -- 웜홀은 거리가 바로 바뀜
 	updateCrisis(round)
 	Net.event("ItemUsed"):FireAllClients({
 		item = boosterId,
@@ -1455,7 +1463,8 @@ local function runResults(round: any)
 	lastKingUserId = if kingId then memberById[kingId].userId else 0
 	lastCaptainUserId = if round.captain then round.captain.userId else 0
 
-	rollNextPlanet(Config.Phase.Results)
+	local radarItem = round.used[RADAR_ID]
+	rollNextPlanet(Config.Phase.Results, if radarItem then radarItem.member.name else "")
 	setPhase("Results", Config.Phase.Results)
 	waitPhase(Config.Phase.Results)
 end
@@ -1490,7 +1499,10 @@ local function cleanup()
 	if typeof(nextId) == "string" and nextId ~= "" then
 		local planet = Planets.get(nextId)
 		if planet.Id == currentPlanetId() then
-			planet = Planets.pick(currentPlanetId(), planetRng) -- 그사이 디버그로 같은 행성이 됐으면 다시 뽑음
+			-- 그사이 디버그로 같은 행성이 됐으면 다시 뽑음 (행성 레이더를 쓴 판이면 같은 후보에서)
+			local radar = state:GetAttribute("SlotRadar")
+			local maxWeight = if typeof(radar) == "string" and radar ~= "" then Config.PlanetSlot.RadarMaxWeight else nil
+			planet = Planets.pick(currentPlanetId(), planetRng, maxWeight)
 		end
 		setPlanet(planet)
 	end

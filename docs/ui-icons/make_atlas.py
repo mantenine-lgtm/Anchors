@@ -10,7 +10,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-NAMES = ["coin", "ticket", "rescue_fuel", "turbo", "slingshot", "wormhole", "golden_route", "resonance",
+NAMES = ["coin", "ticket", "rescue_fuel", "turbo", "planet_radar", "wormhole", "golden_route", "resonance",
          "view", "thanks", "rocket", "arrow", "trophy", "award_mission", "award_savior", "award_hero"]
 GRID = 4
 

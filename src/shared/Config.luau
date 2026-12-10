@@ -28,7 +28,11 @@ Config.PlanetSlot = {
 	Spin = 5,
 	Intro = 0.6, -- 돌기 전에 슬롯 판이 먼저 나와 있는 시간
 	Cycles = 3, -- 멈추기 전에 후보를 몇 바퀴 돌리는지
-	RarePercent = 10, -- 확률이 이 % 이하면 '희귀'로 표시
+	RarePercent = 10, -- 확률이 이 % 이하면 '희귀'로 표시 (행성 레이더를 쓴 판에도 레이더 없는 확률로 정함)
+	-- 행성 레이더 부스터 (Nick 12-10 "부스트 쓰면 다음판 좀 더 희귀도가 높은 행성으로 지정"): 비행 중에 누가 쓰면 그 판의 슬롯은
+	-- 가중치(Planets.luau 의 Weight)가 이 값 이하인 행성만 후보 (임시: 흔한 정글·사막·바다 22 를 빼고 얼음 16·용암 12·수정 6).
+	-- 남은 행성끼리는 원래 가중치 비율. 후보가 하나도 안 남으면 평소 슬롯
+	RadarMaxWeight = 16,
 }
 
 -- 행성마다 다른 규칙 (Nick 11-29 "행성마다 코인 보너스나 충격파 속도, 폭파 안정권 거리 등 여러 요소에서 다양성 넣어줘,
@@ -242,8 +246,9 @@ Config.Boosters = {
 		{ Id = "RescueFuel", Name = "구원 연료", Cost = 1, Seconds = 0, Value = 0, Desc = "위기 때 충격파 속도까지 가속" },
 		-- Seconds 초 동안 속도 × Value
 		{ Id = "Turbo", Name = "터보 엔진", Cost = 1, Seconds = 20, Value = 2, Desc = "20초간 속도 2배" },
-		-- 쓰는 순간 기본 속도 × (1 + Value). 빠를 때 쓸수록 더 많이 빨라짐
-		{ Id = "Slingshot", Name = "중력 새총", Cost = 1, Seconds = 0, Value = 0.5, Desc = "지금 속도에 비례해 +50% 가속" },
+		-- 다음 판 행성 슬롯에서 흔한 행성을 뺌 (Config.PlanetSlot.RadarMaxWeight). 비행에는 효과 없음.
+		-- Nick 12-10: 중력 새총(쓰는 순간 기본 속도 +50%, 터보와 효과가 겹침) 자리를 바꿈
+		{ Id = "PlanetRadar", Name = "행성 레이더", Cost = 1, Seconds = 0, Value = 0, Desc = "다음 판은 희귀한 행성 중에서" },
 		-- 지금 속도로 Seconds 초 갈 거리를 순간이동 (충격파는 그대로)
 		{ Id = "Wormhole", Name = "웜홀", Cost = 1, Seconds = 15, Value = 0, Desc = "지금 속도로 15초 갈 거리를 순간이동" },
 		-- 쓴 뒤로 나는 거리의 코인 × Value (탄 사람 모두)

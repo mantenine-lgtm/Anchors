@@ -41,7 +41,7 @@ local flightEnded = false -- 이번 비행이 끝났는지 (끝나면 엔진음�
 local caught = false -- 충격파에 잡혀 끝났는지 (엔진이 바로 끊김)
 
 -- 엔진에 힘을 더하는 부스터 (쓰는 순간 굉음이 잠깐 커짐)
-local KICK_BOOSTERS = { RescueFuel = true, Turbo = true, Slingshot = true, Wormhole = true }
+local KICK_BOOSTERS = { RescueFuel = true, Turbo = true, Wormhole = true }
 
 function Sfx.play(name: string)
 	local sound = sounds[name]
