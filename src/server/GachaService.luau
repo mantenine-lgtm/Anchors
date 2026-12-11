@@ -5,6 +5,8 @@
 -- 신화·전설(Config.Gacha.AnnounceRarity 이상. 12-11 희귀도 7단계 전에는 전설만)이 나오면 모두에게 'GachaNews' (다른 사람 화면에 축하 버튼). 축하를 누르면 누른 사람이
 -- CheerCoins 를 받고, 모두에게 'GachaCheered' 로 축하 수를 알립니다 (감사 버튼과 같은 방식).
 -- 판의 파워는 조립이 시작할 때의 부품으로 정해지므로(Round.newMember), 뽑은 부품은 다음 조립부터 로켓에 들어갑니다.
+-- 층 돌파 뽑기(Config.AirGacha, Nick 12-11)는 비행 중에 Round 가 GachaService.grantSet 으로: 부품 6종을 한 번씩 무료로 뽑아 내 부품에
+-- 넣고, 결과는 Round 가 'AirGacha' 로 그 사람 화면에 보냄 (client/AirGacha: 투명한 슬롯 6개).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -133,6 +135,48 @@ local function pull(player: Player, typeId: any, ten: any)
 	if best and best.rarity >= G.AnnounceRarity then
 		announce(player, typeId, best)
 	end
+end
+
+-- 층 돌파 뽑기 (Config.AirGacha, Round 가 부름): 부품 6종을 한 번씩 무료로 (코인·단계·연달아 누름 확인 없음, 확률·규칙은 뽑기 1회와 같음).
+-- 결과는 종류 차례 (Config.Parts.Types), 바뀐 내 부품은 바로 보냄. 가장 높은 레어도 결과와 그 종류도 돌려줌 (신화·전설 알림은
+-- 화면 공개가 끝날 때 부른 쪽이 GachaService.announceLater 로)
+function GachaService.grantSet(player: Player): ({ PartProgress.PullResult }, PartProgress.PullResult?, string)
+	local results: { PartProgress.PullResult } = {}
+	local ups: { [string]: number } = {}
+	local best: PartProgress.PullResult? = nil
+	local bestType = ""
+	for _, info in ipairs(Config.Parts.Types) do
+		local typeId = info.Id
+		local variant = Gacha.roll(typeId, rng)
+		local result = if variant then PartProgress.applyPull(player.UserId, typeId, variant.Id) else nil
+		if result then
+			table.insert(results, result)
+			if result.ups > 0 then
+				ups[typeId] = (ups[typeId] or 0) + result.ups
+			end
+			if best == nil or result.rarity > (best :: PartProgress.PullResult).rarity then
+				best = result
+				bestType = typeId
+			end
+		end
+	end
+	if #results > 0 then
+		PartProgress.send(player, ups, true)
+	end
+	return results, best, bestType
+end
+
+-- 신화·전설(Config.Gacha.AnnounceRarity 이상)이면 seconds 뒤 모두에게 알림 (뽑기 창과 같은 'GachaNews'·축하). 그 사이 나갔으면 안 알림
+function GachaService.announceLater(player: Player, typeId: string, best: PartProgress.PullResult?, seconds: number)
+	if best == nil or best.rarity < G.AnnounceRarity then
+		return
+	end
+	local pulled: PartProgress.PullResult = best
+	task.delay(math.max(seconds, 0), function()
+		if player.Parent == Players then
+			announce(player, typeId, pulled)
+		end
+	end)
 end
 
 local function cheer(player: Player, id: any)

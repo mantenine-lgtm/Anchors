@@ -91,6 +91,9 @@ return {
 	["%s 돌파!"] = "%s Breakthrough!",
 	["%s 돌파"] = "%s Breakthrough",
 	["%s 진입"] = "Entering %s",
+	-- 대류권 돌파 보상 6종 무료 뽑기 (client/AirGacha, Nick 12-11)
+	["부품 %d종 무료 뽑기!"] = "%d FREE PART SPINS!",
+	["%s 돌파 보상 · 미션 잠시 멈춤"] = "%s Reward · Missions paused",
 	-- 위쪽 안내·탑승·발사 (Hud·Board·CaptainAlert)
 	["탑승"] = "Board",
 	["행성 붕괴까지 %s"] = "Planet collapses in %s",

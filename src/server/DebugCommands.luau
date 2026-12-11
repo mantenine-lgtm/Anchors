@@ -66,6 +66,9 @@ local function handle(player: Player, command: any, value: any)
 	elseif command == "TapMode" and typeof(value) == "string" then
 		Round.setTapMode(value)
 		reply(player, "연타 미션: " .. TapMission.modeName(value) .. " (다음 미션부터)")
+	elseif command == "AirGacha" and typeof(value) == "string" then
+		Round.setAirGacha(value)
+		reply(player, "층 돌파 뽑기: " .. (if value == "off" then "끄기" else "보통") .. " (다음에 뚫는 층부터)")
 	elseif command == "BotRescue" then
 		if Round.botUseRescue() then
 			reply(player, "봇이 구원 연료를 썼습니다")

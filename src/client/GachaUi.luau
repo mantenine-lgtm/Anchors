@@ -727,6 +727,11 @@ local function shortOutcome(result: any): string
 	return Lang.f("+%s 경험치", shortExp(number(result, "exp", 0)))
 end
 
+-- 결과 카드 아래 글자와 그 색: big 이면 1회 큰 카드 글자, 아니면 작은 카드 글자 (층 돌파 뽑기 화면도 씀: client/AirGacha)
+function GachaUi.outcome(result: any, big: boolean?): (string, Color3)
+	return if big then outcomeText(result) else shortOutcome(result), OUTCOME_COLOR[result.kind] or C.Dim
+end
+
 -- 결과 화면: 위에 제목(종류 · 1회/10회), 가운데 슬롯머신(GachaSlot), 다 열리면 레어도별 개수 · 지금 부품 줄 · 확인 버튼
 local function showResults(data: any)
 	seq += 1
@@ -799,9 +804,7 @@ local function showResults(data: any)
 		alive = function(): boolean
 			return token == seq and showingResult
 		end,
-		outcome = function(result: any, big: boolean): (string, Color3)
-			return if big then outcomeText(result) else shortOutcome(result), OUTCOME_COLOR[result.kind] or C.Dim
-		end,
+		outcome = GachaUi.outcome,
 		onDone = function()
 			title.TextColor3 = rarityText(best)
 			-- 1회는 개수 줄 대신 슬롯 위 1/n 숫자·희귀도 줄이 같은 것을 알려 줌 (폰에서 숫자와 겹치지 않게)

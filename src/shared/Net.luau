@@ -33,6 +33,7 @@ Net.Events = {
 	"GachaNews", -- 서버 -> 모두: 누가 전설을 뽑았음 (축하 버튼)
 	"GachaCheer", -- 클라 -> 서버: 축하 버튼 (알림 번호)
 	"GachaCheered", -- 서버 -> 모두: 축하 수가 늘었음
+	"AirGacha", -- 서버 -> 그 사람: 층 돌파 뽑기 (뚫은 층, 미션이 멈추는 서버 시각 startAt·untilAt, 부품 6종 결과. Config.AirGacha)
 	"ShopBought", -- 서버 -> 그 사람: 결제를 확인하고 티켓을 넣었음 (상품 Id, 티켓 수). 구매 창은 화면이 Roblox 에 바로 띄움
 }
 
