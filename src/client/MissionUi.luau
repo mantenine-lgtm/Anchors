@@ -322,7 +322,7 @@ local function refreshTap(t: Tap)
 		tapFlash = 1
 		if os.clock() - lastLevelSound >= LEVEL_SOUND_GAP then
 			lastLevelSound = os.clock()
-			State.emit("Sound", "Combo")
+			State.emit("Sound", "TapLevel")
 		end
 	end
 end
@@ -356,7 +356,8 @@ local function pressTap(side: number)
 	end
 	if clock - lastTapSound >= TAP_SOUND_GAP then
 		lastTapSound = clock
-		State.emit("Sound", "Press")
+		-- 게이지 단계가 오를수록 조금씩 높게 (효과음 3차)
+		State.emit("Sound", "TapHit", { pitch = 1 + 0.04 * math.clamp(t.level, 0, Config.Tap.MaxLevel) })
 	end
 	refreshTap(t)
 end
@@ -385,7 +386,8 @@ local function press(key: string)
 		slotColor(m.slots[m.index], C.Green, C.Black)
 		Ui.raise(m.slots[m.index], false) -- 눌린 키처럼 들어감
 		m.index += 1
-		State.emit("Sound", "Press")
+		-- 맞힌 칸마다 조금씩 높게 (효과음 3차: 차례로 오르는 음)
+		State.emit("Sound", "KeyHit", { pitch = 1 + 0.06 * math.min(m.index - 2, 8) })
 		if m.index > #m.sequence then
 			m.finished = true
 			m.success = true
@@ -444,7 +446,7 @@ local function startTap(info: any)
 	tapFlash = 0
 	refreshTap(t)
 	showPanel(info.limit + 3)
-	State.emit("Sound", "Countdown")
+	State.emit("Sound", "MissionStart")
 end
 
 local function onMissionStart(info: any)
@@ -489,7 +491,7 @@ local function onMissionStart(info: any)
 	ownLabel.Visible = false
 	timerBack.Visible = true
 	showPanel(info.limit + 3)
-	State.emit("Sound", "Countdown")
+	State.emit("Sound", "MissionStart")
 end
 
 local function onMissionResult(info: any)
@@ -543,7 +545,10 @@ local function onMissionResult(info: any)
 
 	State.emit("MissionFx", rate, combo, info.perfect == true)
 	if rate >= Config.Mission.ComboRule then
-		State.emit("Sound", if combo >= 2 then "Combo" else "MissionSuccess")
+		-- 콤보는 클수록 조금씩 높게 (효과음 3차)
+		State.emit("Sound", if combo >= 2 then "Combo" else "MissionSuccess", { pitch = 1 + 0.04 * math.clamp(combo - 2, 0, 5) })
+	else
+		State.emit("Sound", "MissionFail")
 	end
 end
 

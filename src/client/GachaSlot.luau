@@ -268,13 +268,18 @@ local function spinLoop(show: any, on: boolean)
 end
 
 -- 공개 소리: 레어도가 높을수록 화려하게 (10회 일반은 멈출 때 딸깍만)
--- 소리는 네 가지 (일반·희귀·영웅·전설)를 일곱 단계가 나눠 씀: 새 단계(고급·초희귀·신화)는 아래 단계 소리를 조금 높게
-local REVEAL_SOUNDS = { "RevealCommon", "RevealCommon", "RevealRare", "RevealRare", "RevealEpic", "RevealEpic", "RevealLegend" }
+-- 일곱 단계마다 소리 하나씩 (효과음 3차, Nick 12-11). 그 단계 소리가 없는 묶음(2차)이면 네 가지(일반·희귀·영웅·전설)를
+-- 일곱 단계가 나눠 씀: 새 단계(고급·초희귀·신화)는 아래 단계 소리를 조금 높게
+local REVEAL_SOUNDS = { "RevealCommon", "RevealUncommon", "RevealRare", "RevealSuper", "RevealEpic", "RevealMythic", "RevealLegend" }
+local REVEAL_OLD = { "RevealCommon", "RevealCommon", "RevealRare", "RevealRare", "RevealEpic", "RevealEpic", "RevealLegend" }
 local REVEAL_PITCH = { 1, 1.15, 1, 1.12, 1, 1.1, 1 }
 
 local function revealName(rarity: number): (string, number)
 	local r = math.clamp(rarity, 1, #REVEAL_SOUNDS)
-	return REVEAL_SOUNDS[r], REVEAL_PITCH[r]
+	if hasSound(REVEAL_SOUNDS[r]) then
+		return REVEAL_SOUNDS[r], 1
+	end
+	return REVEAL_OLD[r], REVEAL_PITCH[r]
 end
 
 local function revealSound(show: any, rarity: number)
