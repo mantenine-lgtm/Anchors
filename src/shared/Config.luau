@@ -1157,7 +1157,8 @@ Config.EngineSound = {
 	MaxLevel = 1.6, -- 크기 비율 상한
 }
 
--- 상점 (Nick 12-04 "79로벅스 기준, 6종팩 5000원"): 부스터 티켓을 Robux 로 팝니다 (Roblox 개발자 상품, server/Shop·client/ShopUi).
+-- 상점 (Nick 12-04 "79로벅스 기준, 6종팩 5000원" → 12-11 "부스터 너무 비쌈, 10 로벅스 수준으로" → "5 로벅스 수준으로": 1장 5·6장 19):
+-- 부스터 티켓을 Robux 로 팝니다 (Roblox 개발자 상품, server/Shop·client/ShopUi).
 -- 티켓 1장 = 부스터 1번 (종류 아무거나, Config.Boosters 의 Cost). 6장 묶음이면 한 비행에 6종을 모두 쓸 수 있습니다.
 -- ProductId 는 Roblox 에 만든 상품 번호 (Creator Hub › Monetization › Developer Products). 실제로 받는 값은 Roblox 에 적은 값이고,
 -- Robux 는 화면이 그 값을 아직 못 읽었을 때 보여 주는 값이라 Roblox 쪽 값을 바꾸면 여기도 같이 바꿉니다. ProductId 가 0 이면 안 팖.
@@ -1165,8 +1166,8 @@ Config.EngineSound = {
 -- 코인·부품·최고 기록은 아직 저장하지 않습니다 (나가면 처음으로)
 Config.Shop = {
 	Products = {
-		{ Id = "Ticket1", ProductId = 3739508467, Robux = 79, Tickets = 1, Name = "티켓 1장", Desc = "부스터 1번" },
-		{ Id = "Ticket6", ProductId = 3739508540, Robux = 299, Tickets = 6, Name = "티켓 6장", Desc = "6종 모두 한 번씩" },
+		{ Id = "Ticket1", ProductId = 3739508467, Robux = 5, Tickets = 1, Name = "티켓 1장", Desc = "부스터 1번" },
+		{ Id = "Ticket6", ProductId = 3739508540, Robux = 19, Tickets = 6, Name = "티켓 6장", Desc = "6종 모두 한 번씩" },
 	},
 	QuickBuy = "Ticket1", -- 티켓 없이 부스터 버튼을 누르면 바로 사는 상품
 	FirstGift = 3, -- 처음 온 계정에 한 번만 주는 티켓 (저장됨. 전에는 서버에 들어올 때마다 3장)

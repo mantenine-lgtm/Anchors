@@ -299,15 +299,16 @@ ROFLY(로블록스FLY) 게임 저장소. [Rojo](https://rojo.space)로 VS Code�
 
 ## 상점 (부스터 티켓)
 
-부스터를 쓸 때마다 티켓 1장이 들고, 티켓은 Robux로 삽니다 (Nick 12-04).
+부스터를 쓸 때마다 티켓 1장이 들고, 티켓은 Robux로 삽니다 (Nick 12-04, 값은 12-11 "5 로벅스 수준으로" 내림. 처음엔 79·299).
 
 | 상품 | 값 | 티켓 | Roblox 상품(개발자 상품) |
 |---|---|---|---|
-| 티켓 1장 | 79 R$ | 1 | Booster Ticket (3739508467) |
-| 티켓 6장 | 299 R$ | 6 (한 비행에 6종 모두) | Booster 6-Pack (3739508540) |
+| 티켓 1장 | 5 R$ | 1 | Booster Ticket (3739508467) |
+| 티켓 6장 | 19 R$ | 6 (한 비행에 6종 모두) | Booster 6-Pack (3739508540) |
 
 - **값 바꾸기:** Creator Hub › 게임 › Monetization › Developer Products에서 값을 바꾸고, `Config.Shop.Products`의 `Robux`도 같은 값으로 고칩니다.
   실제로 받는 값은 Roblox에 적은 값이고, 화면도 그 값을 읽어 보여 줍니다(`Robux`는 못 읽었을 때 보이는 값).
+  두 상품은 관리형 가격(Managed pricing: 지역 가격 + 가격 실험)이 켜져 있어, 나라에 따라 기본값의 30~100%로 보입니다.
 - **무료 티켓:** 처음 온 계정에 3장을 한 번만 줍니다(`Config.Shop.FirstGift`). 시상으로는 티켓을 주지 않습니다(`Config.Rewards.AwardTickets = 0`).
 - **저장:** 티켓은 계정마다 저장합니다(DataStore `RoflyWallet`, 키 `u<UserId>`). 나갔다 와도, 다른 서버에서도 그대로입니다.
   코인·부품·최고 기록은 아직 저장하지 않습니다(나가면 처음으로).
