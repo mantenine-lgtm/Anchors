@@ -55,6 +55,12 @@ export type Sim = {
 	fever: number, -- 부품 피버 속도 배율 (1 = 피버 없음). 미션 판정 때 서버가 정함 (Fever.luau)
 	waveScale: number, -- 충격파가 빨라지는 빠르기 배율 (행성 규칙 Wave, 1 = 기본)
 	routeEnd: number, -- 탈출 지점 = 폭발권 밖 (km, 행성 규칙 EscapeKm)
+	-- 충격파 밀어내기 (Config.Push)
+	pushCount: number, -- 이번 비행에 밀어낸 횟수
+	pushStreak: number, -- 연속으로 밀어낸 횟수 (미션 실패면 0)
+	pushOff: boolean, -- true 면 밀어내지 않음 (디버그 위기 당기기로 빨리 감는 동안)
+	pushKm: number, -- 마지막 미션 판정에서 벌린 충격파와의 거리 (km, 안 밀었으면 0)
+	pushSeconds: number, -- 마지막 미션 판정에서 늘린 도달 예상 시간 (초, 안 밀었으면 0)
 }
 
 -- 파워 자릿수: 파워가 10배가 되면 1씩 늘어남
@@ -107,6 +113,11 @@ function FlightSim.new(totals: Totals, captainBonus: number, rules: PlanetRules.
 		fever = 1,
 		waveScale = planet.Wave,
 		routeEnd = planet.EscapeKm,
+		pushCount = 0,
+		pushStreak = 0,
+		pushOff = false,
+		pushKm = 0,
+		pushSeconds = 0,
 	}
 end
 
@@ -163,7 +174,11 @@ function FlightSim.setFever(sim: Sim, multiplier: number)
 	sim.fever = if multiplier > 0 then multiplier else 1
 end
 
--- 미션 판정 반영. r = 팀 성공률(0~1). factor = 그 미션의 가속 배율 (연타 미션이면 TapMission.factor, 안 주면 1)
+local pushReady: (Sim) -> boolean -- 아래에서 정의 (충격파 밀어내기)
+local pushIfClose: (Sim, number, number) -> () -- 아래에서 정의 (충격파 밀어내기)
+
+-- 미션 판정 반영. r = 팀 성공률(0~1). factor = 그 미션의 가속 배율 (연타 미션이면 TapMission.factor, 안 주면 1).
+-- 충격파가 가까우면 밀어냄 (Config.Push: sim.pushKm·pushSeconds 에 이번에 벌린 거리·늘린 초, 안 밀었으면 0)
 function FlightSim.applyMission(sim: Sim, r: number, factor: number?)
 	if r >= Config.Mission.ComboRule - 1e-9 then
 		sim.combo = math.min(sim.combo + 1, F.ComboMax)
@@ -171,12 +186,21 @@ function FlightSim.applyMission(sim: Sim, r: number, factor: number?)
 		sim.combo = 0
 	end
 	local perfect = if r >= 1 - 1e-9 then F.PerfectMultiplier else 1
+	-- 충격파가 가까운지는 이번 미션 가속 전에 봄 (전원 성공 가속만으로 Window 를 넘어 밀어내기를 놓치지 않게)
+	local close = r >= Config.Mission.ComboRule - 1e-9 and pushReady(sim)
 	local resonance = if sim.t < sim.resonanceUntil then sim.resonanceMultiplier else 1
 	local gain = sim.stats.kick * r * (1 + sim.stats.step * sim.combo) * perfect * resonance
 	if factor ~= nil then
 		gain *= factor
 	end
 	sim.boost += gain
+	sim.pushKm = 0
+	sim.pushSeconds = 0
+	if close then
+		pushIfClose(sim, r, perfect)
+	elseif r < Config.Mission.ComboRule - 1e-9 then
+		sim.pushStreak = 0
+	end
 end
 
 -- 한 칸(Dt) 진행. 이 칸에서 미션이 판정되면 missionRate 에 팀 성공률을, 연타 미션이면 missionFactor 에 가속 배율을 넘깁니다.
@@ -215,6 +239,94 @@ function FlightSim.eta(sim: Sim, limit: number): number
 		return c.t - t0
 	end
 	return limit
+end
+
+-- ------------------------------------------------------------ 충격파 밀어내기 (Config.Push)
+-- 충격파를 자기가 지나온 길을 따라 d 초 전 자리로 되돌림: 속도도 그때 속도로 (가속률은 지금 비행 시각 기준이라 되돌린 뒤에도
+-- 그대로 거세짐). 행성 표면(0 km)보다 뒤로는 안 감
+local function rewindWave(sim: Sim, d: number)
+	if not (d > 0) then
+		return
+	end
+	-- d 초 동안의 평균 가속률 (가속률 = (WaveRate + WaveRateGrowth × t) × 행성 배율 이 시간에 따라 곧게 늘어서 가운데 값이 평균)
+	local rate = (F.WaveRate + F.WaveRateGrowth * (sim.t - d / 2)) * sim.waveScale
+	local w0 = sim.w
+	local back: number
+	if rate > 1e-6 then
+		sim.w = w0 * math.exp(-rate * d)
+		back = w0 * (1 - math.exp(-rate * d)) / rate
+	else
+		back = w0 * d
+	end
+	sim.s = math.max(0, sim.s - back)
+end
+
+-- 충격파를 d 초 되돌렸을 때의 도달 예상 (limit 까지)
+local function etaAfter(sim: Sim, d: number, limit: number): number
+	local c = FlightSim.clone(sim)
+	rewindWave(c, d)
+	return FlightSim.eta(c, limit)
+end
+
+-- 도달 예상이 from + gain 초(Config.Push.MaxEta 까지)가 되도록 충격파를 되돌림. 실제로 늘어난 초를 돌려줌.
+-- 되돌리는 시간을 넓혀 가며 찾은 뒤 좁혀서 맞춤 (도달 예상 계산 한 번 = 비행 계산 최대 600칸, 모두 해서 많아야 열몇 번)
+function FlightSim.pushWave(sim: Sim, from: number, gain: number): number
+	local P = Config.Push
+	local limit = P.MaxEta
+	local target = math.min(from + gain, limit)
+	local lo, elo = 0, FlightSim.eta(sim, limit)
+	if elo >= target then
+		return elo - from
+	end
+	local hi = math.max(gain, 0.5)
+	local ehi = etaAfter(sim, hi, limit)
+	while ehi < target and hi < P.MaxRewind do
+		lo, elo = hi, ehi
+		hi = math.min(hi * 2, P.MaxRewind)
+		ehi = etaAfter(sim, hi, limit)
+	end
+	for _ = 1, 8 do
+		if ehi < target or hi - lo <= 0.05 then
+			break
+		end
+		local share = math.clamp((target - elo) / math.max(ehi - elo, 1e-6), 0.1, 0.9)
+		local mid = lo + (hi - lo) * share
+		local emid = etaAfter(sim, mid, limit)
+		if emid >= target then
+			hi, ehi = mid, emid
+		else
+			lo, elo = mid, emid
+		end
+	end
+	rewindWave(sim, hi)
+	return math.max(0, ehi - from)
+end
+
+-- 미션에 성공(팀 성공률 80% 이상)했을 때: 충격파가 가까이(미션 전 도달 예상 Window 초 이하) 와 있고 이번 비행에 밀어낼 횟수가 남았으면
+-- 로켓 기본 속도를 올리고 충격파를 밀어냄 (도달 예상 max(지금, Floor) + 몫). 연속으로 밀어낼수록 더 멀리. perfect = 전원 성공 배율 (아니면 1)
+pushReady = function(sim: Sim): boolean
+	local P = Config.Push
+	if not P.Enabled or sim.pushOff or sim.ended or sim.pushCount >= P.Max then
+		return false
+	end
+	return FlightSim.eta(sim, P.MaxEta) <= P.Window
+end
+
+-- pushReady 가 미션 가속 전에 참이었을 때 부름. from = 미션 가속까지 들어간 도달 예상, 여기에 더 벌림
+pushIfClose = function(sim: Sim, r: number, perfect: number)
+	local P = Config.Push
+	local from = FlightSim.eta(sim, P.MaxEta)
+	if from >= P.MaxEta - 0.05 then
+		return -- 미션 가속만으로 이미 상한까지 벌어짐
+	end
+	local gain = P.Seconds * r * (1 + P.StreakStep * sim.pushStreak) * perfect
+	local waveBefore = sim.s
+	sim.vb *= 1 + P.Thrust * r
+	-- 거의 닿았으면 Floor 초에서부터 더함 (늘어난 초 = 목표 - 지금)
+	sim.pushSeconds = FlightSim.pushWave(sim, from, math.max(from, P.Floor) - from + gain)
+	sim.pushKm = math.max(0, waveBefore - sim.s)
+	sim.pushCount += 1
+	sim.pushStreak += 1
 end
 
 -- 구원 연료: 로켓 속도를 충격파 속도까지 끌어올리고 잠깐 같이 가속

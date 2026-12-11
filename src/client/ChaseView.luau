@@ -7,6 +7,7 @@
 --   충격파 면의 앞 = 꼬리에서 '충격파 도달 예상 시간'(서버 Eta)만큼 뒤. 30초 이상이면 가장 멀고, 0초면 꼬리에 닿음.
 --   실제 거리 차이는 로그 눈금에서 위기 때 몇 픽셀밖에 안 되므로, 위험한 정도가 보이도록 시간으로 간격을 잡습니다.
 --   미션에 성공하거나 부스터를 쓰면 도달 시간이 늘어 면이 뒤로 밀려납니다.
+--   충격파 밀어내기(Config.Push)로 밀어내면 로켓 꼬리에서 하늘색 빛 띠가 면까지 쏘아 가고 면의 앞이 하늘색으로 번쩍입니다.
 -- Board.luau 가 전광판 안의 틀을 넘겨 ChaseView.build 를 부르고, 매 프레임 ChaseView.update 를 부릅니다.
 -- 크기는 넘겨받은 틀의 픽셀 크기로 잡으므로 전광판 크기가 바뀌어도 그대로 씁니다.
 
@@ -39,6 +40,8 @@ local DEBRIS_COUNT = 14
 local RIPPLE_COUNT = 4 -- 면 안에서 앞으로 밀려가는 물결 선 (충격파가 밀고 오는 느낌)
 local RIPPLE_SPAN = 1.3 -- 물결 선이 생기는 깊이: 면의 앞에서 뒤로 로켓 길이 × 이 값
 local RIPPLE_SPEED = 0.8 -- 물결 선이 1초에 앞으로 나아가는 몫 (깊이 전체 = 1)
+local PUSH_SHOT_TIME = 0.35 -- 충격파 밀어내기: 빛 띠가 꼬리에서 면까지 가는 시간(초)
+local PUSH_FLASH_TIME = 0.9 -- 그 뒤 면의 앞이 하늘색으로 번쩍였다 돌아오는 시간(초)
 
 local BACK = Color3.fromRGB(4, 6, 14)
 local HULL = Color3.fromRGB(226, 232, 242)
@@ -49,6 +52,7 @@ local WAVE = Color3.fromRGB(255, 120, 80)
 local WAVE_EDGE = Color3.fromRGB(255, 190, 110)
 local WAVE_FRONT = Color3.fromRGB(255, 244, 214)
 local FINISH = Color3.fromRGB(120, 255, 170)
+local PUSH = Color3.fromRGB(90, 230, 255) -- 충격파 밀어내기 빛
 
 type Fireball = { frame: Frame, dx: number, dy: number, size: number, delay: number, duration: number }
 type Debris = { frame: Frame, vx: number, vy: number, spin: number, size: number }
@@ -73,6 +77,8 @@ local wallBody: Frame
 local wallGlow: Frame
 local wallFront: Frame
 local ripples: { Frame } = {}
+local pushShot: Frame -- 충격파 밀어내기 빛 띠
+local pushAt = -100 -- 밀어낸 시각 (os.clock)
 local recordLine: Frame
 local recordLabel: TextLabel
 local rocket: Frame
@@ -266,6 +272,11 @@ local function buildWave()
 			Visible = false,
 		}))
 	end
+	pushShot = solid(shaker, "ChasePushShot", PUSH, 4, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(math.max(3, math.floor(L * 0.06)), height - strip * 2),
+		Visible = false,
+	})
 end
 
 -- 로켓: 오른쪽을 보는 옆모습 (꼬리 = 왼쪽 끝, 불꽃은 그 뒤로)
@@ -439,6 +450,33 @@ function ChaseView.build(parent: GuiObject, w: number, h: number)
 	State.on("Launched", function()
 		launchedAt = os.clock()
 	end)
+	State.on("MissionResult", function(info: any)
+		if type(info) == "table" and type(info.pushSeconds) == "number" and info.pushSeconds > 0 then
+			pushAt = os.clock()
+		end
+	end)
+end
+
+-- 충격파 밀어내기: 빛 띠가 꼬리(tail)에서 면의 앞(front)까지 쏘아 가며 옅어지고, 닿은 뒤 면의 앞이 하늘색으로 번쩍였다 돌아옴
+local function updatePush(tail: number, front: number, show: boolean, clock: number)
+	local e = clock - pushAt
+	local shot = show and e >= 0 and e < PUSH_SHOT_TIME
+	pushShot.Visible = shot
+	if shot then
+		local u = e / PUSH_SHOT_TIME
+		local k = 1 - (1 - u) * (1 - u)
+		pushShot.Position = UDim2.fromOffset(tail - (tail - front) * k, midY)
+		pushShot.BackgroundTransparency = 0.1 + 0.6 * u
+	end
+	local f = (e - PUSH_SHOT_TIME * 0.6) / PUSH_FLASH_TIME
+	if show and f >= 0 and f < 1 then
+		local glow = 1 - f
+		wallFront.BackgroundColor3 = WAVE_FRONT:Lerp(PUSH, glow)
+		wallGlow.BackgroundColor3 = WAVE_EDGE:Lerp(PUSH, 0.7 * glow)
+	elseif wallFront.BackgroundColor3 ~= WAVE_FRONT then
+		wallFront.BackgroundColor3 = WAVE_FRONT
+		wallGlow.BackgroundColor3 = WAVE_EDGE
+	end
 end
 
 local function updatePlanet(clock: number, burning: boolean)
@@ -633,6 +671,7 @@ function ChaseView.update(dt: number)
 	updatePlanet(clock, phase == "Flight" or phase == "Results")
 	-- 충격파는 발사한 뒤에만 (발사 전에는 아직 행성이 터지지 않음)
 	updateWave(front, (phase == "Flight" or phase == "Results") and front > 1, crisis, clock)
+	updatePush(tail, front, flying and front > 1, clock)
 	updateRocket(tail, phase, flying, crisis, clock)
 	updateBlast(tail + L * 0.5, clock)
 

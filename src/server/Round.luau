@@ -926,6 +926,10 @@ local function broadcastMissionResult(round: any, mission: any, rate: number, fe
 			tapMine = if tap and member then mission.taps[member.id] or 0 else nil,
 			-- 이번 판정으로 받은 미션 보너스 코인 (내가 성공했을 때만. 화면에서 미션 판의 코인이 내 캐릭터로 모임)
 			bonus = if member and member.lastResult == "success" then round.missionBonus else 0,
+			-- 충격파 밀어내기 (Config.Push): 이번 판정으로 벌린 충격파와의 거리(km)·늘린 도달 예상(초)·이번 비행에 밀어낸 횟수. 안 밀었으면 0
+			push = sim.pushKm,
+			pushSeconds = sim.pushSeconds,
+			pushCount = sim.pushCount,
 		})
 	end
 end
@@ -1059,6 +1063,16 @@ local function runFlight(round: any)
 			state:SetAttribute("TapId", 0)
 			hideFever(round)
 			applyFever(round, 1, 0, 0)
+			-- 빨리 감는 동안은 충격파를 밀어내지 않음 (위기 직전에 멈춰서 밀어내기를 바로 시험할 수 있게, Config.Push)
+			local function setPushOff(off: boolean)
+				sim.pushOff = off
+				for _, item in ipairs(round.items) do
+					if item.shadow then
+						item.shadow.pushOff = off
+					end
+				end
+			end
+			setPushOff(true)
 			local steps = 0
 			while not sim.ended and steps < 12000 do
 				if steps % 5 == 0
@@ -1082,6 +1096,7 @@ local function runFlight(round: any)
 				stepShadows(round, autoRate, autoFactor)
 				steps += 1
 			end
+			setPushOff(false)
 			breakLayers(round) -- 빨리 감는 동안 넘은 층도 보너스
 			-- 다음 미션은 제한 시간을 온전히 주고 시작
 			local nextLimit = missionLimit(missionIndex, sim.x)
@@ -1122,6 +1137,11 @@ local function runFlight(round: any)
 			breakLayers(round)
 			if resolved ~= nil and rate ~= nil then
 				broadcastMissionResult(round, resolved, rate, feverMine or {})
+				if sim.pushSeconds > 0 then
+					-- 충격파를 밀어냄: 거리·충격파 거리·도달 예상을 이 프레임에 바로 알려 화면이 결과와 같이 움직이게
+					lastSync = -1
+					lastEtaCheck = -1
+				end
 			end
 		end
 		updateTap(round, false)
