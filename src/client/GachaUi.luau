@@ -69,6 +69,9 @@ local NEWS_CHEER_SPACE = 150 -- 축하 버튼 자리
 local NEWS_TEXT_SIZE = 20
 local NEWS_TEXT_MIN_SIZE = 13
 local PENDING_TIMEOUT = 3 -- 결과가 이만큼(초) 안 오면 버튼을 다시 풂
+-- 결과 화면 = 화면 전체 무대 (Nick 12-11 참고 영상 "뽑기 이펙트 크게", GachaSlot opts.full): 결과 판은 바탕·테두리 없이 화면 가운데,
+-- 뒤는 GachaSlot 이 까는 화면 덮개. 제목·개수 줄은 판 위쪽 밖(위쪽 가운데는 큰 1/N 숫자 자리), 축하 수는 판 아래쪽 밖
+local FULL_STAGE = true
 -- 뽑기 창 (Nick 12-09 "확률은 표기 작게 줄이고 각 부품 선택을 왼쪽 메뉴로 변경"): 왼쪽 부품 종류 메뉴 6칸 · 오른쪽 위 슬롯 칸
 -- (작은 릴 · 이름 · 작은 확률 7칸) · 오른쪽 아래 1회·10회 버튼과 값 설명 · 맨 아래 안내 글. 내 장비 창은 위쪽 탭 그대로
 local MENU_TOP = 60
@@ -746,9 +749,10 @@ local function showResults(data: any)
 	end
 	-- 제목 색과 레어도별 개수는 다 열린 뒤에 보임 (미리 알려 주지 않음)
 	local title = Ui.label(resultLayer, "ResultTitle", Lang.f("%s 뽑기 %s", Gacha.typeName(data.typeId),
-		if data.ten then Lang.t("10회") else Lang.t("1회")), 26, {
-		Position = UDim2.fromOffset(PAD, 10),
-		Size = UDim2.new(1, -2 * PAD, 0, 34),
+		if data.ten then Lang.t("10회") else Lang.t("1회")), if FULL_STAGE then 22 else 26, {
+		Position = UDim2.fromOffset(PAD, if FULL_STAGE then -46 else 10),
+		Size = UDim2.new(1, -2 * PAD, 0, if FULL_STAGE then 28 else 34),
+		TextXAlignment = if FULL_STAGE then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center, -- 위쪽 가운데는 화면 글자 자리
 		ZIndex = 2,
 	})
 	local parts = {}
@@ -758,7 +762,8 @@ local function showResults(data: any)
 		end
 	end
 	local countLabel = Ui.label(resultLayer, "ResultCounts", table.concat(parts, " · "), 18, {
-		Position = UDim2.fromOffset(PAD, 44),
+		Position = UDim2.fromOffset(PAD, if FULL_STAGE then -18 else 44),
+		TextXAlignment = if FULL_STAGE then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center,
 		Size = UDim2.new(1, -2 * PAD, 0, 24),
 		TextColor3 = C.Dim,
 		ZIndex = 2,
@@ -790,11 +795,16 @@ local function showResults(data: any)
 		resultLayer.Visible = false
 		showingResult = false
 		clear(resultLayer)
+		panel.Visible = isOpen
 		refresh()
 	end)
+	if FULL_STAGE then
+		panel.Visible = false -- 뽑기 창은 결과 동안 숨김 (판이 투명해서 뒤로 비치지 않게)
+	end
 	GachaSlot.play(resultLayer, {
 		typeId = data.typeId,
 		results = list,
+		full = FULL_STAGE,
 		-- 그사이 다시 뽑거나 창을 닫았으면 연출을 멈춤
 		alive = function(): boolean
 			return token == seq and showingResult
@@ -831,7 +841,7 @@ local function showNews(data: any)
 	if mine and isOpen and showingResult then
 		-- 내가 뽑은 전설: 결과 화면이 이미 축하하므로 위쪽 알림 대신 결과 화면에 축하 수를 띄움
 		local label = Ui.label(resultLayer, "ResultCheers", Lang.f("모두에게 알렸어요 · 축하 %s", "0"), 18, {
-			Position = UDim2.new(0, PAD, 1, -124),
+			Position = UDim2.new(0, PAD, 1, if FULL_STAGE then 6 else -124),
 			Size = UDim2.new(1, -2 * PAD, 0, 24),
 			TextColor3 = C.Pink,
 			ZIndex = 2,
@@ -1237,12 +1247,14 @@ local function buildResultLayer()
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT),
 		BackgroundColor3 = DARK,
-		BackgroundTransparency = 0.04,
+		BackgroundTransparency = if FULL_STAGE then 1 else 0.04,
 		ZIndex = 5,
 		Visible = false,
 	})
 	Ui.corner(resultLayer, 12)
-	Ui.stroke(resultLayer, GOLD, 2, 0.3)
+	if not FULL_STAGE then
+		Ui.stroke(resultLayer, GOLD, 2, 0.3)
+	end
 end
 
 local function buildNews()

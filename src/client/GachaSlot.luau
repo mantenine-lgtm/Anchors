@@ -174,6 +174,85 @@ local FX_TEN = {
 local TIER_SHOUT = { "", "고급!", "희귀!", "초희귀!", "영웅!", "신화!", "전설!" }
 local FIREWORK_SPARKS = 10 -- 폭죽 하나의 반짝이 수 (10회는 6)
 
+-- 4차 큰 무대 (Nick 12-11 참고 영상 + "이 동영상처럼 뽑기 이펙트 크게 해줄것"): play 의 opts.full 이 참이면 (뽑기 창 결과만 켬)
+-- 판 그림 없이 화면 전체가 무대. 영상에서 크게 느껴지는 것을 우리 그림·문구로 옮김:
+--  ① 화면 전체가 어두워지고 LUCKY 마다 더 까매짐 (STAGE.veil) ② 위쪽 가운데 거대한 1/N 숫자 + 그 아래 단계 문구 (STAGE.caption, ROFLY 길:
+--  럭키 → 이륙 → 궤도 → 달 → 태양계 → 폭발권 탈출) ③ 1회는 멈춘 실루엣을 화면보다 크게 당겨 보다가 LUCKY 마다 뒤로 빠짐 (STAGE.close)
+--  ④ LUCKY 마다 화면 전체가 그 레어도 색으로 물들고(wash) 초희귀부터 화면 둘레가 빛남(edge)·흔들림 ⑤ 공개 때 화면 전체 번쩍 +
+--  화면 위아래를 꿰는 빛기둥 (희귀부터) ⑥ 공개 뒤 화면 가득 별·조각이 쏟아짐 (희귀부터, 터짐 조각 상한 안).
+-- 무대는 결과 판(layer)의 형제 둘: 뒤 = 덮개(누르면 바로 멈춤)·물듦·둘레 빛·당겨 본 실루엣·빛기둥, 앞 = 번쩍·쏟아지는 조각.
+-- layer 는 화면 가운데에 있어야 함 (GachaUi 결과 판). opts.full 이 없으면 (대기권 뽑기 등) 예전 그대로.
+local STAGE = {
+	veilOpen = 0.24, -- 화면 덮개 투명도 (낮을수록 까맘): 열릴 때. 뒤 화면 글자가 숫자와 겹쳐 보이지 않을 만큼
+	veilLand = 0.17, -- 릴이 멈출 때
+	veilLucky = { 0.12, 0.09, 0.065, 0.045, 0.03, 0.015 }, -- LUCKY 단계(1 고급 … 6 전설)마다
+	veilSettle = 0.2, -- 모두 열린 뒤
+	counter = { 66, 72, 78, 84, 90, 96, 100 }, -- 1회 1/N 숫자 글자 (단계마다 커짐, TextSize 상한 100)
+	counterTen = { 48, 52, 57, 62, 67, 72, 78 }, -- 10회 위쪽 '가장 좋은' 1/N
+	caption = { 36, 40, 44, 48, 52, 58 }, -- 단계 문구 글자
+	captionTen = { 26, 28, 31, 34, 37, 41 },
+	captionTilt = { -4, 3, -3, 4, -2, 0 },
+	closeFrom = 1.7, -- 당겨 보기: 실루엣 높이 = 릴 창 높이 × (closeFrom + closePer × 남은 LUCKY 수). 전설 첫 LUCKY 약 800 (화면보다 큼)
+	closePer = 0.25,
+	wash = { 0.55, 0.5, 0.45, 0.4, 0.34, 0.28 }, -- LUCKY 때 화면이 그 색으로 물드는 시작 투명도
+	washTen = 0.65,
+	flashLucky = { 0, 0, 0, 0.45, 0.55, 0.7 }, -- LUCKY 때 하얀 번쩍 (영웅부터)
+	edge = { 0, 0, 0.55, 0.45, 0.35, 0.25 }, -- 화면 둘레 빛 (초희귀부터, 투명도. 낮을수록 진함)
+	edgeWidth = 170,
+	shakeLucky = { 0, 0, 3, 5, 7, 9 },
+	flash = { 0.2, 0.35, 0.6, 0.7, 0.8, 0.9, 1 }, -- 공개 때 화면 전체 번쩍 (레어도별)
+	beams = { 0, 0, 1, 1, 3, 3, 5 }, -- 공개 때 화면 위아래를 꿰는 빛기둥 수
+	beamWidth = { 0, 0, 70, 84, 104, 124, 150 },
+	shower = { 0, 0, 16, 24, 34, 46, 64 }, -- 공개 뒤 화면 가득 떨어지는 별·조각 (터짐 조각 상한 안)
+	shakeReveal = { 0, 0, 5, 6, 9, 12, 16 },
+	stampScale = 1.5, -- 공개 때 레어도 도장 글자 (1회)
+	burstSize = 2.7, -- 공개 효과 거리 배율 (예전 2.2)
+	tenTop = 132, -- 10회 칸 줄 위 끝 (위에 숫자·문구 자리, 예전 74)
+	tenCounterY = 40, -- 10회 위쪽 숫자 가운데 (결과 판 기준)
+	tenCaptionY = 96,
+	captionY = 130, -- 1회 문구 가운데
+	bannerY = 310, -- 10회 띠 글자 (두 줄 사이)
+}
+-- 단계 문구 (LUCKY 1 고급 … 6 전설): ROFLY 로켓 길을 따라 올라감
+local CAPTION = { "럭키!", "이륙 럭키!", "궤도 럭키!", "달 럭키!", "태양계 럭키!", "폭발권 탈출!" }
+-- 1회 큰 무대 릴 (BIG 보다 큼): 1/N 숫자는 결과 판 위쪽 끝 가까이 (판 y 56), 공개 뒤 '레어도 · 확률' 줄은 문구 자리
+local BIG_FULL = {
+	cell = { 265, 148, 370, 350 },
+	window = { 25, 4, 320, 256 },
+	shadow = 188,
+	pitch = 206,
+	icon = 184,
+	speed = 12,
+	line = 4,
+	lineGap = 14,
+	lineOver = 22,
+	glow = true,
+	counterY = -104, -- 결과 판 y 44
+	counterWidth = 880,
+	counterHeight = 108,
+	percentY = STAGE.captionY - 148,
+}
+-- 큰 무대 공개 효과: 판 번쩍·판 둘레 빛·판 안 빛기둥 대신 화면 전체 번쩍·둘레 빛·빛기둥, 도장은 크게
+local function fullFx(list: { any }, one: boolean): { any }
+	local out = {}
+	for i, row in ipairs(list) do
+		local copy = table.clone(row)
+		copy.flash = 0
+		copy.edge = nil
+		copy.rain = nil -- 판 안 금빛 비 대신 화면 가득 쏟아지는 조각 (shower)
+		if one then
+			copy.pillars = nil -- 10회는 칸마다 작은 빛기둥 그대로 (가장 좋은 칸에 화면 빛기둥이 더해짐)
+			if copy.stamp then
+				copy.stamp = math.floor(copy.stamp * STAGE.stampScale + 0.5)
+			end
+		end
+		out[i] = copy
+	end
+	return out
+end
+local FX_FULL = fullFx(FX, true)
+local FX_TEN_FULL = fullFx(FX_TEN, false)
+
 -- 층 (결과 판의 자식끼리): 판 → 어둡게 → 뒤 빛 → 릴 칸(공개되면 결과 카드, 1/N 숫자 포함) → 앞 효과 → LUCKY·띠 글자 → 건너뛰기 버튼
 local Z_DARK = 2
 local Z_BACK = 3
@@ -187,6 +266,7 @@ local active: any = nil -- 지금 연출 (하나만)
 local idleReel: any = nil -- 뽑기 창 왼쪽 작은 릴
 local lastTick = 0
 local ranges: { { number } }? = nil -- 레어도별 1/N 범위 (표대로, 처음 쓸 때 셈)
+local stageShow: any = nil -- 큰 무대를 깐 연출 (무대는 결과 판 밖이라 연출이 끝나면 따로 치움)
 
 -- ------------------------------------------------------------ 작은 도구
 local function dispose(obj: Instance, seconds: number)
@@ -632,6 +712,9 @@ end
 
 -- 레어도 띠 글자 (10회, '영웅!'·'신화!'·'전설!'): 왼쪽에서 쾅 들어와 잠깐 멈췄다가 오른쪽으로 빠짐
 local function banner(show: any, text: string, color: Color3, y: number)
+	if show.full then
+		y = STAGE.bannerY -- 큰 무대 10회는 위쪽이 큰 숫자 자리라 두 줄 사이로
+	end
 	local band = Ui.frame(show.layer, "Banner", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(-500, y),
@@ -719,7 +802,10 @@ local function percentPop(show: any, x: number, y: number, count: number, color:
 end
 
 -- 'LUCKY!' 글자: (x, y) 에 크게 꽝 박혔다가 위로 떠오르며 사라짐. 단계마다 ! 가 늘고 글자가 커짐
-local function luckyLabel(show: any, stage: number, x: number, y: number, big: boolean): TextLabel
+local function luckyLabel(show: any, stage: number, x: number, y: number, big: boolean): TextLabel?
+	if show.full and big then
+		return nil -- 큰 무대 1회: 칸 가운데 LUCKY 글자 대신 위쪽 단계 문구 (fullLucky)
+	end
 	local color = rarityColor(stage + 1)
 	local text = "LUCKY" .. string.rep("!", stage)
 	local size = if big then 40 + 7 * stage else math.floor(15 + 1.5 * stage) -- 1회 47(고급) … 82(전설)
@@ -767,10 +853,11 @@ local function stamp(show: any, reel: any, rarity: number, size: number)
 		return
 	end
 	local x, y = reel.center.X, reel.center.Y - reel.height * 0.5 + 34
-	local label = Ui.label(show.layer, "Stamp", text, Ui.fitText(text, size, math.floor(size * 0.6), 280), {
+	local wide = if show.full then 640 else 280 -- 큰 무대는 도장도 큼 (FX_FULL)
+	local label = Ui.label(show.layer, "Stamp", text, Ui.fitText(text, size, math.floor(size * 0.6), wide), {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(300, size + 16),
+		Size = UDim2.fromOffset(wide + 20, size + 16),
 		TextColor3 = color:Lerp(WHITE, 0.35),
 		TextStrokeTransparency = 1,
 		Rotation = -8,
@@ -782,6 +869,10 @@ local function stamp(show: any, reel: any, rarity: number, size: number)
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
 		Parent = label,
 	})
+	if show.full then
+		label.Font = Enum.Font.GothamBlack
+		outline.Thickness = 5
+	end
 	local slam = Ui.make("UIScale", { Scale = 2.6, Parent = label })
 	Ui.tween(slam, 0.2, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 	local hold = 0.55 + 0.05 * rarity
@@ -928,6 +1019,14 @@ end
 -- ------------------------------------------------------------ 릴 칸
 -- 릴 칸 하나 (공개되면 그 자리에서 결과 카드가 됨). 공개 전에는 바탕·테두리 없이 양옆 세로 줄과 창 속 실루엣만
 local function makeReel(show: any, spec: any, big: boolean, result: any, x: number, y: number, w: number, h: number): any
+	if show.full then -- 큰 무대: 1회는 더 큰 릴, 10회는 칸 줄을 내려 위에 큰 숫자·문구 자리
+		if big then
+			spec = BIG_FULL
+			x, y, w, h = BIG_FULL.cell[1], BIG_FULL.cell[2], BIG_FULL.cell[3], BIG_FULL.cell[4]
+		else
+			y += STAGE.tenTop - TEN.top
+		end
+	end
 	local variant = Catalog.get(result.id)
 	local rarity = math.clamp(math.floor(tonumber(result.rarity) or 1), 1, #RARITY_NAMES)
 	local typeId = if variant then variant.Type else show.typeId
@@ -966,7 +1065,7 @@ local function makeReel(show: any, spec: any, big: boolean, result: any, x: numb
 	local counter = Ui.label(cell, "OneIn", "", if big then COUNTER_SIZE[1] else 15, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0, spec.counterY),
-		Size = UDim2.fromOffset(spec.counterWidth, if big then 62 else 18),
+		Size = UDim2.fromOffset(spec.counterWidth, if big then spec.counterHeight or 62 else 18),
 		TextColor3 = WHITE,
 		TextStrokeColor3 = DARK,
 		TextStrokeTransparency = 0.15,
@@ -978,7 +1077,10 @@ local function makeReel(show: any, spec: any, big: boolean, result: any, x: numb
 	if big then
 		-- 큰 숫자는 굵은 글자 테두리 (글자 모양대로)
 		counter.TextStrokeTransparency = 1
-		Ui.make("UIStroke", { Color = DARK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Parent = counter })
+		Ui.make("UIStroke", { Color = DARK, Thickness = if show.full then 5 else 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Parent = counter })
+		if show.full then
+			counter.Font = Enum.Font.GothamBlack
+		end
 		percent = Ui.label(cell, "OneInPercent", "", 17, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0.5, 0, 0, spec.percentY),
@@ -1175,6 +1277,10 @@ local function landedItem(reel: any): Frame?
 end
 
 local function fxOf(show: any, rarity: number): any
+	if show.full then -- 큰 무대: 판 번쩍·판 둘레 빛·금빛 비(1회는 카드 뒤 빛기둥도) 대신 화면 쪽 효과 (fullBurst)
+		local rows = if show.ten then FX_TEN_FULL else FX_FULL
+		return rows[math.clamp(rarity, 1, #rows)]
+	end
 	local list = if show.ten then FX_TEN else FX
 	return list[math.clamp(rarity, 1, #list)]
 end
@@ -1214,6 +1320,399 @@ local function darken(show: any, reel: any, level: number, seconds: number)
 	end
 end
 
+-- ------------------------------------------------------------ 큰 무대 (opts.full, 4차: Nick 12-11 참고 영상 "뽑기 이펙트 크게")
+-- 결과 판 안의 자리 (x, y) → 무대(화면 전체) 안의 자리. 결과 판은 화면 가운데
+local function stageAt(show: any, x: number, y: number): UDim2
+	return UDim2.new(0.5, x - show.layerW / 2, 0.5, y - show.layerH / 2)
+end
+
+local function stageLive(show: any): boolean
+	return show.back ~= nil and show.back.Parent ~= nil
+end
+
+-- 화면 덮개를 level(투명도, 낮을수록 까맘)로: 더 까매지는 쪽만 (settle 이면 그 값으로 걷힘)
+local function veil(show: any, level: number, seconds: number, settle: boolean?)
+	if not stageLive(show) then
+		return
+	end
+	if settle or level < show.veilLevel then
+		show.veilLevel = level
+		Ui.tween(show.back, seconds, { BackgroundTransparency = level })
+	end
+end
+
+-- 화면 전체 번쩍 (앞 무대: 숫자·카드 위까지)
+local function screenFlash(show: any, opacity: number, life: number)
+	if opacity <= 0 or not stageLive(show) then
+		return
+	end
+	local light = Ui.frame(show.front, "Flash", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 1 - math.min(opacity, 1),
+		ZIndex = 1,
+	})
+	Ui.tween(light, life, { BackgroundTransparency = 1 })
+	dispose(light, life + 0.05)
+end
+
+-- 화면이 그 레어도 색으로 확 물들었다 빠짐 (뒤 무대: 덮개 위, 당겨 본 실루엣 아래)
+local function screenWash(show: any, color: Color3, from: number, life: number)
+	if not stageLive(show) then
+		return
+	end
+	local wash = show.wash
+	wash.BackgroundColor3 = color
+	wash.BackgroundTransparency = from
+	Ui.tween(wash, life, { BackgroundTransparency = 1 })
+end
+
+-- 화면 둘레 빛 (초희귀부터): 네 변에서 그 레어도 색이 안쪽으로 번짐. 무대에 하나 (색·진하기만 바꿈, fullStep 이 숨 쉬게)
+local EDGE_FADE = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+local EDGE_SIDES = { -- 왼쪽 · 오른쪽 · 위 · 아래 (기울기는 화면 끝이 진하고 안쪽으로 투명)
+	{ anchor = Vector2.new(0, 0), at = UDim2.fromScale(0, 0), wide = false, rotation = 0 },
+	{ anchor = Vector2.new(1, 0), at = UDim2.fromScale(1, 0), wide = false, rotation = 180 },
+	{ anchor = Vector2.new(0, 0), at = UDim2.fromScale(0, 0), wide = true, rotation = 90 },
+	{ anchor = Vector2.new(0, 1), at = UDim2.fromScale(0, 1), wide = true, rotation = 270 },
+}
+
+local function screenEdge(show: any, color: Color3, level: number)
+	if not stageLive(show) then
+		return
+	end
+	if show.edges == nil then
+		local edges = {}
+		local w = STAGE.edgeWidth
+		for i, side in ipairs(EDGE_SIDES) do
+			local frame = Ui.frame(show.back, "ScreenEdge", {
+				AnchorPoint = side.anchor,
+				Position = side.at,
+				Size = if side.wide then UDim2.new(1, 0, 0, w) else UDim2.new(0, w, 1, 0),
+				BackgroundColor3 = color,
+				BackgroundTransparency = 1,
+				ZIndex = 4,
+			})
+			Ui.make("UIGradient", { Rotation = side.rotation, Transparency = EDGE_FADE, Parent = frame })
+			edges[i] = frame
+		end
+		show.edges = edges
+	end
+	for _, frame in ipairs(show.edges) do
+		frame.BackgroundColor3 = color
+	end
+	show.edgeBase = level
+end
+
+-- 단계 문구 (위쪽 숫자 아래): LUCKY 마다 그 단계 말로 바뀌며 꽝
+local function caption(show: any, stage: number)
+	local label = show.caption
+	if label == nil or label.Parent == nil or stage < 1 then
+		return
+	end
+	stage = math.clamp(stage, 1, #CAPTION)
+	local text = Lang.t(CAPTION[stage])
+	local size = (if show.ten then STAGE.captionTen else STAGE.caption)[stage]
+	label.Text = text
+	label.TextSize = Ui.fitText(text, size, math.floor(size * 0.6), 860, nil, Enum.Font.GothamBlack)
+	label.TextColor3 = Catalog.rarityText(stage + 1):Lerp(WHITE, 0.2)
+	label.TextTransparency = 0
+	label.Rotation = STAGE.captionTilt[stage]
+	label.Visible = true
+	show.captionStroke.Color = rarityColor(stage + 1):Lerp(DARK, 0.65)
+	show.captionStroke.Transparency = 0
+	show.captionPop.Scale = 2.4
+	Ui.tween(show.captionPop, 0.22, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+end
+
+-- 10회 위쪽 큰 1/N: 칸 숫자 가운데 가장 큰 값만 따라 오름 (영상처럼 한 줄 숫자)
+local function topCounter(show: any, value: number, stage: number)
+	local top = show.top
+	if top == nil or value <= top.value then
+		return
+	end
+	top.value = value
+	local text = Gacha.oneInText(value)
+	local label = top.label
+	label.Text = text
+	label.TextSize = Ui.fitAny(Ui.digitShape(text, Enum.Font.GothamBlack), STAGE.counterTen[math.clamp(stage + 1, 1, #STAGE.counterTen)], 24, 860, nil, Enum.Font.GothamBlack)
+	label.TextColor3 = if stage <= 0 then WHITE else Catalog.rarityText(stage + 1)
+	local jump = stage > top.stage
+	top.stage = math.max(top.stage, stage)
+	top.pop.Scale = if jump then 1.5 else 1.08
+	Ui.tween(top.pop, if jump then 0.26 else 0.09, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+end
+
+-- 당겨 보기 (1회, LUCKY 마다): 멈춘 실루엣을 화면보다 크게 당겨 보다가 단계마다 뒤로 빠짐 (영상의 카메라처럼).
+-- 뒤에 그 색 빛, 초희귀부터 도는 빛살. 작은 릴 실루엣·뒤 빛은 숨김 (당겨 본 것이 그 부품)
+local function closeUp(show: any, reel: any, stage: number)
+	local holder = show.closeHolder
+	if show.ten or holder == nil or holder.Parent == nil then
+		return
+	end
+	local color = rarityColor(stage + 1)
+	local left = math.max(reel.rarity - 1 - stage, 0)
+	local px = reel.height * (STAGE.closeFrom + STAGE.closePer * left)
+	local close = reel.close
+	if close == nil then
+		local at = stageAt(show, reel.center.X, reel.center.Y)
+		local shape = if reel.variant then reel.variant.Look.Shape else 1
+		local glow = sprite(holder, "CloseGlow", "Glow", color, reel.shadow, 0.6, 1)
+		glow.Position = at
+		local rays = sprite(holder, "CloseRays", "Rays", color, reel.shadow, 0, 2)
+		rays.Position = at
+		local shadow = newShadow(holder, reel.typeId, shape, reel.shadow)
+		shadow.Name = "CloseShadow"
+		shadow.Position = at
+		shadow.ZIndex = 3
+		local art = shadow:FindFirstChild("Art")
+		local fade = if art then art:FindFirstChild("Fade") else nil
+		if fade then
+			fade:Destroy() -- 릴 창 끝 흐림은 여기선 필요 없음
+		end
+		close = { glow = glow, rays = rays, shadow = shadow }
+		reel.close = close
+		table.insert(show.spinners, { obj = rays, speed = 14 })
+		if reel.shadowItem then
+			reel.shadowItem.Visible = false
+		end
+		setOpacity(reel.backLight, 0)
+		reel.nameLabel.Visible = false -- '???' 가 당겨 본 실루엣 위에 뜨지 않게 (공개 때 다시)
+		if reel.holdGlow then
+			reel.holdGlow.Visible = false -- 릴 창 안 빛 (창에 잘려 네모로 보이지 않게)
+		end
+		for _, line in ipairs(reel.glows) do
+			line.Visible = false
+		end
+	end
+	tintShadow(close.shadow, color:Lerp(WHITE, 0.25))
+	tintSprite(close.glow, color)
+	tintSprite(close.rays, if stage >= 5 then GOLD else color:Lerp(WHITE, 0.2))
+	setOpacity(close.rays, if stage >= 3 then 0.16 + 0.05 * stage else 0)
+	local ease = Enum.EasingStyle.Quint
+	Ui.tween(close.shadow, 0.38, { Size = UDim2.fromOffset(px, px) }, ease, Enum.EasingDirection.Out)
+	Ui.tween(close.glow, 0.38, { Size = UDim2.fromOffset(px * 1.45, px * 1.45) }, ease, Enum.EasingDirection.Out)
+	Ui.tween(close.rays, 0.38, { Size = UDim2.fromOffset(px * 1.9, px * 1.9) }, ease, Enum.EasingDirection.Out)
+	show.closeTremble = 1 + 0.7 * stage
+end
+
+-- 끝 숫자에 서면: 당겨 본 실루엣이 릴 창 크기로 빨려 들어감 (곧 공개)
+local function closeLock(show: any, reel: any)
+	local close = reel.close
+	if close == nil then
+		return
+	end
+	local seconds = LOCK[math.clamp(reel.rarity, 1, #LOCK)]
+	Ui.tween(close.shadow, seconds, { Size = UDim2.fromOffset(reel.shadow, reel.shadow) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	Ui.tween(close.glow, seconds, { Size = UDim2.fromOffset(reel.height, reel.height) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	vanish(close.rays, seconds)
+	show.closeTremble = 0
+end
+
+-- 공개: 당겨 본 실루엣이 커지며 사라짐 (그 자리에서 색이 든 부품이 튀어나옴)
+local function closeClear(show: any, reel: any)
+	local close = reel.close
+	if close == nil then
+		return
+	end
+	reel.close = nil
+	show.closeTremble = 0
+	if close.shadow.Parent then
+		Ui.tween(close.shadow, 0.3, { Size = UDim2.fromOffset(reel.shadow * 1.35, reel.shadow * 1.35) })
+		for _, child in ipairs(close.shadow:GetChildren()) do
+			if child:IsA("ImageLabel") then
+				Ui.tween(child, 0.28, { ImageTransparency = 1 })
+			end
+		end
+		dispose(close.shadow, 0.32)
+	end
+	if close.glow.Parent then
+		vanish(close.glow, 0.3)
+	end
+	if close.rays.Parent then
+		close.rays:Destroy()
+	end
+end
+
+-- 화면 위아래를 꿰는 빛기둥 (희귀부터): 가운데가 하얗고 양옆이 그 색. 확인을 누를 때까지 숨 쉬듯 남음. 영웅부터 양옆에 가는 기둥
+local BEAM_FADE = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.3, 0.45),
+	NumberSequenceKeypoint.new(0.5, 0),
+	NumberSequenceKeypoint.new(0.7, 0.45),
+	NumberSequenceKeypoint.new(1, 1),
+})
+
+local function beams(show: any, reel: any, color: Color3, count: number, width: number)
+	local holder = show.beamHolder
+	if holder == nil or holder.Parent == nil then
+		return
+	end
+	local x = reel.center.X
+	for i = 1, count do
+		local side = math.floor(i / 2) * (if i % 2 == 0 then -1 else 1) -- 0, -1, 1, -2, 2
+		local w = width * (if i == 1 then 1 else 0.38)
+		local tint = if i == 1 then color elseif reel.rarity >= TIER.Legend then GOLD else color:Lerp(WHITE, 0.35)
+		local beam = Ui.frame(holder, "Beam", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, x - show.layerW / 2 + side * width * 0.9, 0.5, 0),
+			Size = UDim2.new(0, 0, 1, 60),
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 0.1,
+			ZIndex = if i == 1 then 2 else 1,
+		})
+		Ui.make("UIGradient", {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, tint),
+				ColorSequenceKeypoint.new(0.5, tint:Lerp(WHITE, 0.85)),
+				ColorSequenceKeypoint.new(1, tint),
+			}),
+			Transparency = BEAM_FADE,
+			Parent = beam,
+		})
+		Ui.tween(beam, 0.14, { Size = UDim2.new(0, w * 1.8, 1, 60) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.delay(0.14, function()
+			if beam.Parent then
+				Ui.tween(beam, 0.45, { Size = UDim2.new(0, w, 1, 60) })
+			end
+		end)
+		table.insert(show.spinners, { obj = beam, speed = 0, pulse = 0.3, base = 0.78, phase = i * 1.1 })
+	end
+end
+
+-- 공개 뒤 화면 가득 쏟아지는 별·조각 (앞 무대, 화면 위에서 아래로. 터짐 조각 상한 안)
+local function shower(show: any, color: Color3, count: number)
+	if count <= 0 or not stageLive(show) then
+		return
+	end
+	local pieces = math.floor(count * popScale(show, count) + 0.5)
+	for i = 1, pieces do
+		local x = rng:NextNumber(0.02, 0.98)
+		local tint = if i % 3 == 0 then GOLD elseif i % 3 == 1 then color:Lerp(WHITE, 0.25) else WHITE
+		local piece: GuiObject
+		if i % 2 == 0 then
+			piece = sprite(show.front, "Shower", "Star", tint, rng:NextInteger(16, 30), 1, 2)
+		else
+			piece = Ui.frame(show.front, "Shower", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.fromOffset(rng:NextInteger(6, 10), rng:NextInteger(12, 18)),
+				BackgroundColor3 = tint,
+				BackgroundTransparency = 0,
+				ZIndex = 2,
+			})
+		end
+		piece.Position = UDim2.new(x, 0, -0.05, 0)
+		piece.Rotation = rng:NextNumber(0, 180)
+		piece.Visible = false
+		local wait = rng:NextNumber(0, 1.1)
+		local life = rng:NextNumber(1.5, 2.3)
+		local spin = if rng:NextNumber() < 0.5 then -1 else 1
+		task.delay(wait, function()
+			if piece.Parent then
+				piece.Visible = true
+				Ui.tween(piece, life, {
+					Position = UDim2.new(x + rng:NextNumber(-0.05, 0.05), 0, 1.05, 0),
+					Rotation = piece.Rotation + rng:NextNumber(220, 520) * spin,
+				}, Enum.EasingStyle.Linear)
+			end
+		end)
+		dispose(piece, wait + life + 0.05)
+	end
+end
+
+-- LUCKY 때 화면 쪽 (1회는 늘, 10회는 칸들 가운데 새로 가장 높은 단계일 때만)
+local function fullLucky(show: any, reel: any, stage: number, value: number)
+	if show.ten then
+		topCounter(show, value, stage)
+		if stage <= show.luckyBest then
+			return
+		end
+	end
+	show.luckyBest = math.max(show.luckyBest, stage)
+	local color = rarityColor(stage + 1)
+	caption(show, stage)
+	veil(show, STAGE.veilLucky[stage], 0.25)
+	screenWash(show, color, if show.ten then STAGE.washTen else STAGE.wash[stage], 0.6)
+	screenFlash(show, STAGE.flashLucky[stage] * (if show.ten then 0.6 else 1), 0.35)
+	if STAGE.edge[stage] > 0 then
+		screenEdge(show, color, STAGE.edge[stage])
+	end
+	closeUp(show, reel, stage)
+	if STAGE.shakeLucky[stage] > 0 then
+		shake(show, STAGE.shakeLucky[stage] * (if show.ten then 0.5 else 1), 0.35)
+	end
+	if stage == 1 then
+		sound("GachaBlackout") -- 효과음 3차 묶음에 있을 때만
+	end
+end
+
+-- 큰 공개 효과 (화면 번쩍·빛기둥·쏟아지는 조각·흔들림): 1회는 그 칸, 10회는 새로 가장 높은 레어도가 열릴 때, 건너뛰면 가장 좋은 칸만
+local function fullBurst(show: any, reel: any, quick: boolean)
+	local rarity = reel.rarity
+	if show.ten and rarity <= show.revealBest then
+		return
+	end
+	show.revealBest = math.max(show.revealBest, rarity)
+	local color = rarityColor(rarity)
+	local scale = if quick then 0.6 else 1
+	if quick and show.ten and rarity >= TIER.Uncommon then
+		caption(show, rarity - 1) -- 건너뛴 10회: 가장 높은 단계 문구 (1회는 그 자리에 '레어도 · 확률' 줄)
+	end
+	screenFlash(show, STAGE.flash[rarity] * scale * (if show.ten then 0.75 else 1), if rarity >= TIER.Mythic then 0.7 else 0.45)
+	if STAGE.beams[rarity] > 0 then
+		beams(show, reel, color, STAGE.beams[rarity], STAGE.beamWidth[rarity] * (if show.ten then 0.55 else 1))
+		sound("GachaBeam")
+	end
+	if STAGE.shower[rarity] > 0 then
+		shower(show, color, math.floor(STAGE.shower[rarity] * scale))
+		task.delay(0.2, function()
+			if active == show and show.alive() then
+				sound("GachaShards")
+			end
+		end)
+	end
+	if not quick and STAGE.shakeReveal[rarity] > 0 then
+		shake(show, STAGE.shakeReveal[rarity] * (if show.ten then 0.6 else 1), 0.45)
+	end
+end
+
+-- 공개 때 화면 쪽: 당겨 본 실루엣 치움, 10회 위 숫자, 숨 고르는 칸이 없으면 덮개가 걷힘, 1회는 문구 자리에 '레어도 · 확률'
+local function fullReveal(show: any, reel: any, quick: boolean)
+	closeClear(show, reel)
+	reel.nameLabel.Visible = true
+	if show.ten then
+		topCounter(show, reel.oneIn, reel.rarity - 1)
+	end
+	local holding = false
+	for _, other in ipairs(show.reels) do
+		if other.landed and not other.revealed and other.stage > 0 then
+			holding = true
+			break
+		end
+	end
+	if not holding then
+		veil(show, STAGE.veilSettle, 0.6, true)
+		if show.edges then
+			show.edgeBase = if show.revealBest >= TIER.Epic or reel.rarity >= TIER.Epic then 0.7 else 1
+		end
+	end
+	if not show.ten then
+		local label = show.caption
+		if label and label.Parent and label.Visible then
+			Ui.tween(label, 0.2, { TextTransparency = 1 })
+			Ui.tween(show.captionStroke, 0.2, { Transparency = 1 })
+		end
+		local percent = reel.percent
+		if percent then
+			percent.Visible = true
+			percent.Size = UDim2.fromOffset(820, 34)
+			percent.TextSize = Ui.fitAny(percent.Text, 26, 14, 800)
+		end
+	end
+	if not quick then
+		fullBurst(show, reel, false)
+	end
+end
+
 -- ------------------------------------------------------------ LUCKY 사다리 (멈춘 뒤 1/N 숫자)
 -- 숫자 칸에 value 를 씀 (stage: 지금 LUCKY 단계 → 글자 크기·색, pop: 튀는 크기)
 local function setCounter(show: any, reel: any, value: number, stage: number, pop: number)
@@ -1223,12 +1722,14 @@ local function setCounter(show: any, reel: any, value: number, stage: number, po
 	counter.Text = text
 	if show.ten then
 		counter.TextSize = Ui.fitAny(Ui.digitShape(text), 15, 9, reel.rect[3] - 6)
+	elseif show.full then
+		counter.TextSize = Ui.fitAny(Ui.digitShape(text, Enum.Font.GothamBlack), STAGE.counter[math.clamp(stage + 1, 1, #STAGE.counter)], 30, BIG_FULL.counterWidth - 20, nil, Enum.Font.GothamBlack)
 	else
 		counter.TextSize = Ui.fitAny(Ui.digitShape(text), COUNTER_SIZE[math.clamp(stage + 1, 1, #COUNTER_SIZE)], 24, BIG.counterWidth - 20)
 	end
 	counter.TextColor3 = if stage <= 0 then WHITE else Catalog.rarityText(stage + 1)
 	local percent = reel.percent
-	if percent then
+	if percent and not show.full then -- 큰 무대는 숫자 아래가 단계 문구 자리 (% 는 공개 뒤 '레어도 · 확률' 줄로)
 		percent.Visible = true
 		percent.Text = Gacha.percent(1 / math.max(value, 1))
 	end
@@ -1314,6 +1815,9 @@ local function countUp(show: any, reel: any, event: any)
 		local x = reel.counterAt.X + side * (counterHalf(reel) + rng:NextNumber(4, 26))
 		percentPop(show, x, reel.counterAt.Y + rng:NextNumber(-10, 10), 1, color, 44, 16 + event.stage, "up", Z_BACK)
 	end
+	if show.full and show.ten then
+		topCounter(show, event.value, event.stage)
+	end
 end
 
 -- LUCKY! (stage 1 고급 · 2 희귀 · 3 초희귀 · 4 영웅 · 5 신화 · 6 전설): 글자가 꽝, % 가 사방으로 팍팍, 숫자가 다음 단계로 뛰고,
@@ -1363,7 +1867,7 @@ local function lucky(show: any, reel: any, stage: number, value: number)
 	-- 초희귀부터 둘레가 어두워지고, 영웅부터 흔들림 (10회는 신화부터)
 	local darkList = if ten then DARK_STAGE_TEN else DARK_STAGE
 	local dark = darkList[math.clamp(stage, 1, #darkList)]
-	if dark > 0 then
+	if dark > 0 and not show.full then -- 큰 무대는 화면 덮개가 대신 (fullLucky)
 		darken(show, reel, dark, 0.3)
 	end
 	if stage >= TIER.Epic - 1 and (not ten or stage >= TIER.Mythic - 1) then
@@ -1390,6 +1894,9 @@ local function lucky(show: any, reel: any, stage: number, value: number)
 			State.emit("Sound", "ItemUse")
 		end
 	end
+	if show.full then
+		fullLucky(show, reel, stage, value)
+	end
 end
 
 -- 끝 숫자에 섬 (이 부품의 1/N 과 % 그대로)
@@ -1407,6 +1914,12 @@ local function lockCounter(show: any, reel: any, quick: boolean)
 		counterFlash(show, reel, rarityColor(rarity), if show.ten then 0.45 else 0.8)
 	end
 	tick(0.75)
+	if show.full then
+		closeLock(show, reel)
+		if show.ten then
+			topCounter(show, reel.oneIn, rarity - 1)
+		end
+	end
 end
 
 -- ------------------------------------------------------------ 멈춤 → LUCKY 사다리 → 공개
@@ -1420,6 +1933,9 @@ local function land(show: any, reel: any, t: number, quick: boolean)
 	end
 	ladder(show, reel, t)
 	sound("ReelStop", "PartPlace")
+	if show.full then
+		veil(show, STAGE.veilLand, 0.3)
+	end
 	reel.bump.Scale = 1.04
 	Ui.tween(reel.bump, 0.16, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 	setOpacity(reel.backLight, 0.6)
@@ -1431,7 +1947,7 @@ local function burst(show: any, reel: any, quick: boolean)
 	local color = rarityColor(rarity)
 	local fx = fxOf(show, rarity)
 	local cx, cy = reel.center.X, reel.center.Y
-	local size = if show.ten then 1 else 2.2 -- 효과 거리 배율
+	local size = if show.ten then 1 elseif show.full then STAGE.burstSize else 2.2 -- 효과 거리 배율
 	local layer = show.layer
 	local scale = if quick then 0.5 else 1
 	local confettiCount = if quick then 0 else fx.confetti
@@ -1671,6 +2187,9 @@ local function reveal(show: any, reel: any, quick: boolean)
 		})
 		Ui.corner(tag, 6)
 	end
+	if show.full then
+		fullReveal(show, reel, quick)
+	end
 	burst(show, reel, quick)
 	if quick then
 		return
@@ -1727,8 +2246,117 @@ local function skipAll(show: any)
 		end
 		local name, pitch = revealName(bestReel.rarity)
 		sound(name, if bestReel.rarity >= TIER.Epic then "Combo" else "MissionSuccess", if pitch ~= 1 then pitch else nil)
+		if show.full then
+			fullBurst(show, bestReel, true)
+		end
 	end
 	show.finishAt = t + SKIP_FINISH
+end
+
+-- 큰 무대 깔기 (opts.full): 결과 판 뒤 = 화면 덮개(누르면 바로 멈춤) + 물듦 · 당겨 본 실루엣 · 빛기둥 · 둘레 빛, 앞 = 번쩍 · 쏟아지는 조각.
+-- 판 안에는 단계 문구, 10회는 위쪽 큰 1/N. 판 그림(바탕·테두리)은 GachaUi 가 뺌
+local function clearFull(show: any)
+	for _, key in ipairs({ "back", "front" }) do
+		local obj = show[key]
+		if obj and obj.Parent then
+			obj:Destroy()
+		end
+	end
+	show.edges = nil
+	if stageShow == show then
+		stageShow = nil
+	end
+end
+
+local function setupFull(show: any, opts: any)
+	if stageShow and stageShow ~= show then
+		clearFull(stageShow)
+	end
+	show.full = opts.full == true
+	if not show.full then
+		return
+	end
+	stageShow = show
+	local layer = show.layer
+	show.layerW = layer.Size.X.Offset
+	show.layerH = layer.Size.Y.Offset
+	show.veilLevel = 1
+	show.edgeBase = 1
+	show.luckyBest = 0
+	show.revealBest = 0
+	show.closeTremble = 0
+	local back = Ui.make("TextButton", {
+		Name = "SlotStage",
+		Text = "",
+		AutoButtonColor = false,
+		BorderSizePixel = 0,
+		BackgroundColor3 = INK,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = layer.ZIndex - 1,
+		Parent = layer.Parent,
+	})
+	back.Activated:Connect(function()
+		if show.alive() and active == show then
+			skipAll(show) -- 덮개를 눌러도 바로 멈춤 (판 밖 어디든)
+		end
+	end)
+	show.back = back
+	show.wash = Ui.frame(back, "Wash", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, ZIndex = 1 })
+	show.closeHolder = Ui.frame(back, "CloseUp", { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+	show.beamHolder = Ui.frame(back, "Beams", { Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+	show.front = Ui.frame(layer.Parent, "SlotStageFront", { Size = UDim2.fromScale(1, 1), ZIndex = layer.ZIndex + 1 })
+	veil(show, STAGE.veilOpen, 0.25)
+	-- 단계 문구 (LUCKY 마다 바뀜)
+	local label = Ui.label(layer, "StageCaption", "", STAGE.caption[1], {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(show.layerW / 2, if show.ten then STAGE.tenCaptionY else STAGE.captionY),
+		Size = UDim2.fromOffset(880, 64),
+		Font = Enum.Font.GothamBlack,
+		TextStrokeTransparency = 1,
+		ZIndex = Z_BANNER,
+		Visible = false,
+	})
+	show.captionStroke = Ui.make("UIStroke", { Color = DARK, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Parent = label })
+	show.captionPop = Ui.make("UIScale", { Parent = label })
+	show.caption = label
+	if show.ten then
+		local top = Ui.label(layer, "TopOneIn", "", STAGE.counterTen[1], {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(show.layerW / 2, STAGE.tenCounterY),
+			Size = UDim2.fromOffset(880, 90),
+			Font = Enum.Font.GothamBlack,
+			TextColor3 = WHITE,
+			TextStrokeTransparency = 1,
+			ZIndex = Z_BANNER,
+		})
+		Ui.make("UIStroke", { Color = DARK, Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Parent = top })
+		show.top = { label = top, pop = Ui.make("UIScale", { Parent = top }), value = 0, stage = 0 }
+	end
+end
+
+-- 매 프레임 (큰 무대): 화면 둘레 빛이 숨 쉬고, 당겨 본 실루엣은 떨리며 화면 흔들림을 따라감
+local function fullStep(show: any, now: number)
+	if show.edges then
+		local level = math.clamp(show.edgeBase + 0.2 * (0.5 + 0.5 * math.sin(now * 3.4)), 0, 1)
+		for _, frame in ipairs(show.edges) do
+			frame.BackgroundTransparency = level
+		end
+	end
+	local holder = show.closeHolder
+	if holder and holder.Parent then
+		local x, y = 0, 0
+		if now < show.shakeUntil then
+			local amp = show.shakeAmp * (show.shakeUntil - now) / show.shakeLen
+			x, y = rng:NextNumber(-amp, amp), rng:NextNumber(-amp, amp)
+		end
+		local tremble = show.closeTremble
+		if tremble > 0 then
+			x += rng:NextNumber(-tremble, tremble)
+			y += rng:NextNumber(-tremble, tremble)
+		end
+		holder.Position = UDim2.fromOffset(x, y)
+	end
 end
 
 -- ------------------------------------------------------------ 연출 시작
@@ -1763,6 +2391,7 @@ function GachaSlot.play(layer: Frame, opts: any)
 		spinLoop(active, false)
 	end
 	active = show
+	setupFull(show, opts) -- opts.full: 화면 전체 무대 (뽑기 창 결과)
 	local best = 1
 	if ten then
 		local count = #results
@@ -1925,6 +2554,9 @@ local function stepShow(show: any, dt: number)
 		show.shaking = false
 		show.layer.Position = show.basePosition
 	end
+	if show.full then
+		fullStep(show, now)
+	end
 end
 
 -- 뽑기 창 작은 릴: IDLE_GAP 마다 한 칸씩 툭 내려감
@@ -1958,6 +2590,7 @@ function GachaSlot.update(dt: number, panelOpen: boolean?)
 				show.layer.Position = show.basePosition
 			end
 			spinLoop(show, false)
+			clearFull(show) -- 큰 무대는 결과 판 밖이라 따로 치움
 			active = nil
 		else
 			stepShow(show, dt)
