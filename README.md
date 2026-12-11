@@ -322,6 +322,18 @@ ROFLY(로블록스FLY) 게임 저장소. [Rojo](https://rojo.space)로 VS Code�
   저장까지 시험하려면 Game Settings › Security › Enable Studio Access to API Services를 켜고 `Config.Shop.SaveInStudio = true`로
   돌립니다(실서버 티켓과 같은 저장소를 쓰니 시험 뒤에는 되돌립니다).
 
+## 커뮤니티 가입 보상
+
+Roblox 커뮤니티(옛 그룹)에 가입하면 부스터 티켓 3장을 계정마다 한 번 줍니다 (Nick 12-11).
+
+- **게시판:** 리스폰 광장 앞 왼쪽(엘리베이터 가는 길 옆)에 서 있고, '1. 좋아요 눌러 주세요! 2. 커뮤니티 가입하면 부스터권 3장!'.
+  좋아요는 코드로 알 수 없어 확인하지 않고 부탁만 합니다 (보상 문장은 가입에만, Nick 12-11 카드).
+- **받기:** 게시판 받기 버튼 → Roblox 커뮤니티 가입 창 → 가입했거나 이미 회원이면 서버가 다시 확인(`GroupService:GetGroupsAsync`)하고
+  티켓과 '받음'을 티켓 저장소(`RoflyWallet`)의 같은 키에 한 번에 적습니다 (`Shop.claim`). 다른 서버·다시 들어와도 두 번 받지 않습니다.
+- **켜기:** 커뮤니티를 만든 뒤 `Config.Community.GroupId`에 커뮤니티 번호를 넣습니다 (커뮤니티 주소 `roblox.com/communities/<번호>/…`의 숫자).
+  0이면 게시판이 안 생깁니다. 티켓 수는 `Config.Community.Tickets`, 자리는 `Board`·`BoardFace`.
+- **Studio 테스트:** 저장소 없이 그 접속 동안만 기억합니다 (다시 들어오면 또 받음).
+
 ## 화면 언어 (번역)
 
 화면 글자는 플레이어의 Roblox 앱 언어를 따릅니다. 한국어 Roblox로 들어오면 한국어, 그 밖의 언어는 모두 영어입니다. 디버그 패널은 개발용이라 한국어 그대로입니다.
@@ -340,7 +352,7 @@ ROFLY(로블록스FLY) 게임 저장소. [Rojo](https://rojo.space)로 VS Code�
 - **영어가 칸보다 길 때:** 영어는 같은 뜻이어도 한글보다 깁니다(공명 → Resonance). 칸 너비가 정해진 글자는 `Ui.fitText(글자, 크기, 가장 작은 크기, 칸 너비[, 칸 높이])`로 글자 크기를 정합니다. 영어 화면에서만 칸에 들어갈 때까지 줄이고, 한국어 화면은 크기 그대로입니다. 좁은 칸에는 짧은 영어를 따로 둘 수 있습니다: `Lang.t(이름, "short")` → `LangEn`의 `["short|용암 행성"] = "Lava"`. 숫자처럼 한국어 화면에서도 길어지는 글자는 `Ui.fitAny`(같은 인자, 언어와 상관없이 줄임)를 쓰고, 계속 바뀌는 숫자는 `Ui.digitShape(글자)`로 꼴만 넘깁니다(숫자를 모두 가장 넓은 숫자로 바꾼 글자: 자릿수가 늘 때만 크기가 바뀜). `내 부품` 판의 경험치 숫자가 이 방식입니다(100만을 넘으면 22에서 18, 8자리끼리는 16).
 - **서버가 화면에 보내는 안내**는 완성된 글자 대신 틀과 값을 보냅니다: `FireClient(player, "못 꽂은 부품 %d개를 ...", 개수)`. 화면이 내 언어로 채웁니다.
 - 한국어 조사(`을/를`)는 영어에서 빠집니다(`Fmt.josa`). 거리는 영어에서 `239.0K km`처럼 줄입니다(`Fmt.km`).
-- **다른 언어(일본어·스페인어 등):** 지금은 영어 그대로 나옵니다. 나중에 그 언어로도 보여 주려면 Creator Dashboard › 게임 › Localization에서 원문 언어를 English로 두고 `docs/localization/source-en.csv`(영어 원문 869줄, 값 자리는 `{1}` 꼴)를 올려 언어별 자동 번역을 켠 뒤, `src/client/Locale.luau`의 `ROBLOX_TRANSLATE`를 `true`로 바꿉니다(영어 글자를 Roblox 번역기로 한 번 더 바꾸고, 번역 표에 없는 글자는 영어로 나옴). 이 단계는 아직 대시보드에서 해 보지 않았습니다(올리는 표 형식 확인 필요).
+- **다른 언어(일본어·스페인어 등):** 지금은 영어 그대로 나옵니다. 나중에 그 언어로도 보여 주려면 Creator Dashboard › 게임 › Localization에서 원문 언어를 English로 두고 `docs/localization/source-en.csv`(영어 원문 884줄, 값 자리는 `{1}` 꼴)를 올려 언어별 자동 번역을 켠 뒤, `src/client/Locale.luau`의 `ROBLOX_TRANSLATE`를 `true`로 바꿉니다(영어 글자를 Roblox 번역기로 한 번 더 바꾸고, 번역 표에 없는 글자는 영어로 나옴). 이 단계는 아직 대시보드에서 해 보지 않았습니다(올리는 표 형식 확인 필요).
 
 ## 매일 작업
 
