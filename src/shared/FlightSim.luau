@@ -22,6 +22,7 @@ export type Totals = {
 	sail: number,
 	nav: number,
 	core: number,
+	fuelBonus: number?, -- 연비 특성 (Config.Traits): 연료 시간 × (1 + 이 값). 없으면 0
 }
 
 -- 파워 합계에서 나온 비행 성능
@@ -68,7 +69,8 @@ function FlightSim.computeStats(totals: Totals): Stats
 	local gSail = digits(totals.sail)
 	local gNav = digits(totals.nav)
 	local gCore = digits(totals.core)
-	local fuelTime = F.FuelBase + F.FuelPerDigit * gFuel
+	local fuelBonus = totals.fuelBonus
+	local fuelTime = (F.FuelBase + F.FuelPerDigit * gFuel) * (1 + (if fuelBonus ~= nil and fuelBonus > 0 then fuelBonus else 0))
 	return {
 		v0 = F.BaseSpeed * 10 ^ (gEngine * F.EngineExp),
 		hot = math.min(F.HotBase + F.HotPerDigit * gHeat, fuelTime),

@@ -16,6 +16,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Fever = require(Shared:WaitForChild("Fever"))
 local Grid = require(Shared:WaitForChild("Grid"))
 local Net = require(Shared:WaitForChild("Net"))
+local Parts = require(Shared:WaitForChild("Parts"))
 
 local Assembly = {}
 
@@ -30,6 +31,7 @@ type Member = {
 	left: boolean,
 	loadout: { [string]: number },
 	parts: { [string]: { rarity: number, level: number } }?, -- 자기 부품을 꽂는 사람만 (없으면 이번 판 장비)
+	traits: { [string]: { id: string, value: number } }?, -- 자기 부품의 특성 (Config.Traits. 조립이 시작할 때의 모양에서)
 }
 
 type BotStep = { at: number, member: Member, typeId: string }
@@ -342,8 +344,17 @@ function Assembly.loadouts(session: Session): { { [string]: number } }
 	local out: { { [string]: number } } = {}
 	for _, member in ipairs(session.crew) do
 		local loadout: { [string]: number } = {}
+		local fuel = 0
 		for typeId in pairs(session.placed[member]) do
 			loadout[typeId] = member.loadout[typeId] or 0
+			-- 연비 특성: 꽂은 부품의 값만 더해 Parts.totals 로 넘김
+			local trait = member.traits and member.traits[typeId]
+			if trait and trait.id == "fuel" then
+				fuel += trait.value
+			end
+		end
+		if fuel > 0 then
+			loadout[Parts.FuelKey] = fuel
 		end
 		table.insert(out, loadout)
 	end

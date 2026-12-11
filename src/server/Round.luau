@@ -21,6 +21,7 @@ local Planets = require(Shared:WaitForChild("Planets"))
 local Route = require(Shared:WaitForChild("Route"))
 local Scoring = require(Shared:WaitForChild("Scoring"))
 local TapMission = require(Shared:WaitForChild("TapMission"))
+local Traits = require(Shared:WaitForChild("Traits"))
 local WeekendEvent = require(Shared:WaitForChild("WeekendEvent"))
 
 local Assembly = require(script.Parent.Assembly)
@@ -47,6 +48,8 @@ type Member = {
 	loadout: { [string]: number },
 	parts: Parts.PartLevels?, -- '각자 부품'일 때 사람의 부품 레어도·레벨 (조립 화면에 보임)
 	levels: { [string]: number }, -- 종류별 부품 레벨 (조립이 시작할 때 정해짐. 부품 피버 확률이 레벨에 따라 오름, Fever.levelScale)
+	traits: Traits.Equipped?, -- '각자 부품'일 때 사람의 부품 특성 (Config.Traits. 조립이 시작할 때의 모양에서, 그 판 동안 그대로)
+	coinTrait: number, -- 수확 특성: 꽂은 수확 부품 값의 합 (발사 때 정해짐). 이 사람의 거리 코인 × (1 + 이 값)
 	power: number,
 	successes: number,
 	attempts: number,
@@ -293,10 +296,14 @@ end
 -- 장비 묶음이 '각자 부품'(Own)이면 사람은 조립이 시작할 때의 자기 부품 레어도·레벨로, 봇과 다른 묶음은 묶음 장비로
 local function newMember(id: string, name: string, player: Player?, botIndex: number): Member
 	local parts: Parts.PartLevels? = nil
+	local traits: Traits.Equipped? = nil
 	local loadout
 	if player and Parts.preset(options.gear).Own then
-		parts = PartProgress.parts(player.UserId)
-		loadout = Parts.ownLoadout(parts :: Parts.PartLevels)
+		local own = PartProgress.parts(player.UserId)
+		parts = own
+		-- 부품 특성 (Config.Traits): 지금 고른 모양의 특성. 추진은 여기서 파워에 들어가고 나머지는 꽂은 부품만 그때그때
+		traits = PartProgress.traits(own)
+		loadout = Parts.ownLoadout(own, traits)
 	else
 		loadout = Parts.loadout(options.gear)
 	end
@@ -319,6 +326,8 @@ local function newMember(id: string, name: string, player: Player?, botIndex: nu
 		loadout = loadout,
 		parts = parts,
 		levels = levels,
+		traits = traits,
+		coinTrait = 0,
 		power = Parts.loadoutPower(loadout),
 		successes = 0,
 		attempts = 0,
@@ -863,7 +872,8 @@ local function rollFever(round: any): { [Member]: number }
 		for _, info in ipairs(Config.Parts.Types) do
 			if Assembly.hasPart(session, member, info.Id) then
 				placed += 1
-				local chance = Fever.chance(success, options.fever, round.rules.Fever, member.levels[info.Id])
+				-- 열기 특성: 그 부품의 피버 확률 × (1 + 값), 1 을 넘지 않음 (Traits.feverChance)
+				local chance = Traits.feverChance(Fever.chance(success, options.fever, round.rules.Fever, member.levels[info.Id]), member.traits, info.Id)
 				local on = feverRng:NextNumber() < chance
 				Assembly.setFever(session, member, info.Id, on)
 				if on then
@@ -955,7 +965,17 @@ local function awardPartExp(round: any, force: boolean)
 	for _, member in ipairs(round.crew) do
 		local player = member.player
 		if player and not member.left and player.Parent == Players then
-			PartProgress.send(player, PartProgress.award(player.UserId, gain))
+			-- 숙련 특성: 그 부품이 얻는 경험치 × (1 + 값). 로켓에 꽂은 부품만
+			local bonus: { [string]: number }? = nil
+			if member.traits then
+				for typeId, trait in pairs(member.traits) do
+					if trait.id == "exp" and Assembly.hasPart(round.assembly, member, typeId) then
+						bonus = bonus or {}
+						(bonus :: { [string]: number })[typeId] = trait.value
+					end
+				end
+			end
+			PartProgress.send(player, PartProgress.award(player.UserId, gain, bonus))
 		end
 	end
 end
@@ -985,6 +1005,17 @@ end
 local function runFlight(round: any)
 	local sim = FlightSim.new(round.totals, round.captainBonus, round.rules)
 	round.sim = sim
+	-- 수확 특성 (Config.Traits): 로켓에 꽂은 수확 부품 값의 합을 사람마다 정해 그 사람 화면에 알림
+	-- (화면의 이번 비행 코인이 정산과 같은 값으로 오르게. 탄 사람이 아니면 0)
+	for _, member: Member in ipairs(round.crew) do
+		member.coinTrait = Traits.sum(member.traits, "coin", function(typeId: string): boolean
+			return Assembly.hasPart(round.assembly, member, typeId)
+		end)
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		local member: Member? = round.byPlayer[player]
+		player:SetAttribute("CoinTrait", if member then member.coinTrait else 0)
+	end
 	-- 미션 보너스: 이번 판 예상 코인으로 한 번 정해서 이 비행의 미션은 모두 같은 값 (Config.Rewards.MissionBonusShare, 행성 코인 배율 포함)
 	round.missionBonus = Scoring.missionBonus(round.expectedKm, roundCoinScale(round))
 	state:SetAttribute("MissionBonus", round.missionBonus)
@@ -1401,12 +1432,15 @@ local function runResults(round: any)
 		local member: Member? = round.byPlayer[player]
 		local me: any = nil
 		if member and not member.left then
-			local coins = Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus, coinScale)
-			local goldenCoins = coins - Scoring.coins(distance, member.afk, nil, nil, member.bonus, coinScale)
+			-- 수확 특성: 이 사람의 거리 코인(황금 항로 몫 포함)만 (1 + 값) 배. 보너스 코인(member.bonus)은 그대로
+			local memberScale = coinScale * (1 + member.coinTrait)
+			local coins = Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus, memberScale)
+			local traitCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus, coinScale)
+			local goldenCoins = coins - Scoring.coins(distance, member.afk, nil, nil, member.bonus, memberScale)
 			-- member.bonus = 미션 보너스 + 부스터 보너스 + 돌파 보너스. 정산 줄에 따로 적도록 하나씩 뺀 코인과의 차이로 나눔
-			local bonusCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.boostBonus + member.airBonus, coinScale)
-			local boosterCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus - member.boostBonus, coinScale)
-			local airCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus - member.airBonus, coinScale)
+			local bonusCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.boostBonus + member.airBonus, memberScale)
+			local boosterCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus - member.boostBonus, memberScale)
+			local airCoins = coins - Scoring.coins(distance, member.afk, goldenKm, goldenMultiplier, member.bonus - member.airBonus, memberScale)
 			local tickets = awardTickets[member.id] or 0
 			local newBest = distance > getNumber(player, "BestKm")
 			if newBest then
@@ -1423,6 +1457,7 @@ local function runResults(round: any)
 				bonusCoins = bonusCoins, -- 코인 중 미션 보너스 (미션에 성공할 때마다 받은 몫)
 				boosterCoins = boosterCoins, -- 코인 중 부스터 보너스 (누가 부스터를 쓸 때마다 탄 사람 모두가 받은 몫)
 				airCoins = airCoins, -- 코인 중 대기권 층 돌파 보너스 (로켓이 층을 뚫을 때마다 탄 사람 모두가 받은 몫)
+				traitCoins = traitCoins, -- 코인 중 수확 특성으로 더 받은 몫 (꽂은 수확 부품, Config.Traits)
 				airLayers = round.airBroken, -- 이번 비행에 뚫은 대기권 층 수
 				wallet = getNumber(player, "Coins"), -- 정산 코인을 더한 보유 코인 (화면의 보유 코인이 두 번 세지 않게)
 				tickets = tickets,

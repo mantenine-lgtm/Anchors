@@ -199,7 +199,7 @@ local function placedFx(cell: Cell, color: Color3, mine: boolean, rarity: number
 	if mine then
 		fxLayer:sparks({
 			at = at,
-			count = 4 + 3 * math.clamp(math.floor(rarity), 1, 4),
+			count = 7 + math.floor(1.5 * (math.clamp(math.floor(rarity), 1, #Config.Parts.RarityNames) - 1)), -- 일반 7 … 전설 16
 			speed = { 120, 300 },
 			gravity = 520,
 			size = { 4, 8 },
@@ -207,8 +207,8 @@ local function placedFx(cell: Cell, color: Color3, mine: boolean, rarity: number
 			time = { 0.35, 0.6 },
 			spin = 300,
 		})
-		if rarity >= 3 then
-			fxLayer:glint({ at = at, size = 34 + 14 * rarity, color = C.White })
+		if rarity >= Config.Parts.Tier.Epic then
+			fxLayer:glint({ at = at, size = 34 + 8 * rarity, color = C.White }) -- 영웅 74 · 신화 82 · 전설 90
 		end
 	end
 end

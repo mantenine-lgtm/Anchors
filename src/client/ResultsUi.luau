@@ -101,8 +101,9 @@ local CONFETTI_COLORS = { GOLD, C.Yellow, CHAMPAGNE, WHITE }
 
 local AVATAR_URL = "rbxthumb://type=Avatar&id=%d&w=352&h=352"
 
--- 뽑기 슬롯 그림의 빛 칸 (Catalog.SlotArt, GachaSlot 과 같은 칸)
-local SPRITE = { Glow = 30, Star = 31, Rays = 32, Streak = 33 }
+-- 뽑기 슬롯 그림의 빛 조각 (Catalog.SlotArt, GachaSlot 과 같은 자리): Catalog.SlotSprites 에 적힌 자리·크기,
+-- 그 표가 없으면 실루엣 칸(종류 × 모양 수) 바로 뒤에 이 차례로 한 칸씩
+local SPRITE_ORDER = { Glow = 0, Star = 1, Rays = 2, Streak = 3 }
 
 -- 시상 3종. order: 나오는 차례(0 부터), side: -1 왼쪽 · 0 가운데 · 1 오른쪽
 type Spec = { key: string, title: string, color: Color3, order: number, side: number }
@@ -313,11 +314,21 @@ local function hasArt(): boolean
 	return type(Catalog.SlotArt) == "string" and Catalog.SlotArt ~= ""
 end
 
+local function spriteRect(kind: string): (Vector2, Vector2)
+	local custom = (Catalog :: any).SlotSprites
+	local rect = if type(custom) == "table" then custom[kind] else nil
+	if type(rect) == "table" then
+		return Vector2.new(rect[1], rect[2]), Vector2.new(rect[3], rect[3])
+	end
+	local tile = Catalog.SlotTile
+	local index = #Config.Parts.Types * Catalog.Shapes + (SPRITE_ORDER[kind] or 0)
+	return Vector2.new((index % Catalog.SlotGrid) * tile, math.floor(index / Catalog.SlotGrid) * tile), Vector2.new(tile, tile)
+end
+
 -- 빛 조각 하나 (가운데 기준, 처음엔 안 보임). 슬롯 그림이 없으면 Glow 만 둥근 판으로(옅게), 나머지는 없음(nil)
 local function sprite(parent: Instance, name: string, kind: string, color: Color3, w: number, h: number, z: number): GuiObject?
 	if hasArt() then
-		local tile = Catalog.SlotTile
-		local index = SPRITE[kind]
+		local offset, size = spriteRect(kind)
 		return Ui.make("ImageLabel", {
 			Name = name,
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -325,8 +336,8 @@ local function sprite(parent: Instance, name: string, kind: string, color: Color
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Image = Catalog.SlotArt,
-			ImageRectOffset = Vector2.new((index % Catalog.SlotGrid) * tile, math.floor(index / Catalog.SlotGrid) * tile),
-			ImageRectSize = Vector2.new(tile, tile),
+			ImageRectOffset = offset,
+			ImageRectSize = size,
 			ImageColor3 = color,
 			ImageTransparency = 1,
 			ZIndex = z,
@@ -577,7 +588,7 @@ local function buildPart(p: any, index: number, entry: any, cx: number, cy: numb
 	end
 	partArt(holder, variant, px)
 	-- 도착 반짝 (희귀도가 높을수록 크게)
-	local pop = sprite(panel, "PartPop", if rarity >= 4 then "Rays" else "Star", mix(WHITE, rarityColor(rarity), 0.3), px, px, 7)
+	local pop = sprite(panel, "PartPop", if rarity >= Config.Parts.Tier.Mythic then "Rays" else "Star", mix(WHITE, rarityColor(rarity), 0.3), px, px, 7)
 	if pop then
 		pop.Position = UDim2.fromOffset(x, y)
 	end
@@ -1210,9 +1221,10 @@ local function animatePart(p: Podium, q: HaloPart, s: number, t: number)
 	-- 앉는 순간 반짝 (희귀도가 높을수록 크게·오래)
 	local pop = q.pop
 	if pop then
-		local life = 0.3 + 0.08 * q.rarity
+		local grade = 1 + (q.rarity - 1) / 2 -- 일곱 단계를 예전 네 단계 크기(일반 1 … 전설 4)로
+		local life = 0.3 + 0.08 * grade
 		local a = (s - q.start - R.PartFly) / life
-		local px2 = q.holder.Size.X.Offset * (1 + 0.45 * q.rarity) * (0.5 + easeOut(a))
+		local px2 = q.holder.Size.X.Offset * (1 + 0.45 * grade) * (0.5 + easeOut(a))
 		pop.Size = UDim2.fromOffset(px2, px2)
 		pop.Rotation = t * 40
 		setAlpha(pop, if a >= 0 and a < 1 then 1 - a else 0)
@@ -1230,7 +1242,7 @@ local function animatePart(p: Podium, q: HaloPart, s: number, t: number)
 	end
 	if u >= 1 and not q.sounded then
 		q.sounded = true
-		if q.rarity >= 4 then
+		if q.rarity >= Config.Parts.Tier.Mythic then
 			State.emit("Sound", "Combo")
 		end
 	end

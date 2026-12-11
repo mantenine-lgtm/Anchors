@@ -1,6 +1,6 @@
 --!strict
--- 부품 아이콘 (부품 도감 180종, Catalog.luau). 바탕 타일은 레어도 색 테두리, 뒤에는 빛 무늬(Look.Aura: 고리·날개·빛살 등).
--- 가운데 그림은 GPT 로 만든 모양(Look.Shape, 종류마다 5개)을 금속·칠·빛 세 층으로 겹쳐 부품 색으로 칠함
+-- 부품 아이콘 (부품 도감 264종, Catalog.luau). 바탕 타일은 레어도 색 테두리, 뒤에는 빛 무늬(Look.Aura: 고리·날개·빛살 등).
+-- 가운데 그림은 GPT 로 만든 모양(Look.Shape, 종류마다 8개)을 금속·칠·빛 세 층으로 겹쳐 부품 색으로 칠함
 -- (Nick 11-28 "부품 이미지 GPT로 생성", "색 필터 바꿔서 애셋 사용을 줄여줘": 그림은 종류마다 1장, 모두 6장).
 -- 그림 Id(Catalog.IconImages)가 비어 있으면 예전처럼 Frame 몇 개로 몸통(Look.Body)을 그림.
 
@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Catalog = require(Shared:WaitForChild("Catalog"))
+local Config = require(Shared:WaitForChild("Config"))
 
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
@@ -346,7 +347,7 @@ end
 
 function PartIcon.make(parent: Instance, variant: Catalog.Variant, px: number, silhouette: boolean?): Frame
 	local rarityColor = Catalog.RarityColors[math.clamp(variant.Rarity, 1, #Catalog.RarityColors)]
-	local bright = variant.Rarity >= 3 and not silhouette -- 영웅·전설은 바탕도 레어도 빛으로
+	local bright = variant.Rarity >= Config.Parts.Tier.Epic and not silhouette -- 영웅·신화·전설은 바탕도 레어도 빛으로
 	local holder = Ui.frame(parent, "PartIcon", {
 		Size = UDim2.fromOffset(px, px),
 		BackgroundColor3 = if silhouette
