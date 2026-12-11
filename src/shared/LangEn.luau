@@ -342,6 +342,7 @@ return {
 	["뽑지 못했어요"] = "Couldn't spin",
 	["응답이 없어요. 다시 눌러 주세요"] = "No response. Tap again",
 	["뽑을 부품 종류를 골라 주세요"] = "Choose a part type",
+	["저장된 코인·부품을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요"] = "Loading your saved coins and parts. Try again in a moment",
 	-- 서버 알림·엘리베이터 (Round·Assembly·Lift)
 	["%s 님, %s %s 장착!"] = "%s equipped %s %s!",
 	["못 꽂은 부품 %d개를 빈 칸에 자동으로 꽂았습니다"] = "Auto-placed %d leftover part(s) in empty slots",

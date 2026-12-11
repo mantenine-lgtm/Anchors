@@ -11,6 +11,7 @@ Net.setupServer()
 
 local World = require(script.Parent.World)
 local Shop = require(script.Parent.Shop)
+local Profile = require(script.Parent.Profile)
 local Round = require(script.Parent.Round)
 local Lift = require(script.Parent.Lift)
 local Hatch = require(script.Parent.Hatch)
@@ -20,6 +21,7 @@ local RarityHalo = require(script.Parent.RarityHalo)
 
 World.build()
 Shop.start() -- 티켓 지갑·구매 처리 (판이 돌기 전에: 들어온 사람의 티켓을 먼저 읽기 시작)
+Profile.start() -- 계정 저장: 코인·최고 기록·부품 (들어온 사람의 속성 Coins·BestKm 도 여기서 넣음)
 Round.start()
 Lift.start() -- 발사탑 엘리베이터 (발사장에 있으면)
 Hatch.start() -- 탑승 해치: 참여 확인 동안 열리고, 걸어서 선실에 들어오면 탑승
