@@ -250,10 +250,11 @@ local function buildJoin()
 	Ui.stroke(joinButton, C.White, 3, 0.4)
 	UiIcons.beside(joinButton, "Rocket", 56) -- 그림이 있으면 글자 왼쪽에 로켓 (UiIcons)
 	Ui.shine(joinButton) -- UI 틀 그림이 있으면 몇 초마다 은은한 빛 띠 (주 버튼)
+	-- 누르면 먼저 탐 (시간이 끝나면 어차피 모두 자동으로 타고, 모두 먼저 타면 곧 출발)
 	joinButton.Activated:Connect(function()
-		if State.phase() == "Join" then
+		if State.phase() == "Join" and not State.joined() then
 			State.emit("Sound", "Press")
-			Net.event("Join"):FireServer(not State.joined())
+			Net.event("Join"):FireServer(true)
 		end
 	end)
 end
@@ -715,7 +716,8 @@ local function updateBanner(phase: string)
 		if State.joined() then
 			bannerSub.Text = Lang.f("탑승 완료 · %d/%d명 탑승 · 곧 로켓을 조립합니다", joined, total)
 		else
-			bannerSub.Text = Lang.f("탑승 버튼을 누르거나 엘리베이터로 올라가 로켓에 타세요 · %d/%d명 탑승", joined, total)
+			-- 자동 탑승 (Nick 12-11): 시간이 끝나면 서버의 모두가 탐. 탑승 버튼·해치는 먼저 타는 길 (모두 먼저 타면 곧 출발)
+			bannerSub.Text = Lang.f("시간이 되면 모두 자동으로 탑승해요 · %d/%d명 탑승", joined, total)
 		end
 	elseif phase == "Build" then
 		bannerTitle.Text = Lang.f("로켓 조립 중 %s", Fmt.clock(State.phaseLeft()))
@@ -846,18 +848,8 @@ function Hud.update(dt: number)
 
 	placeUnderBoard()
 
-	-- 탑승 버튼
-	local showJoin = phase == "Join"
-	joinButton.Visible = showJoin
-	if showJoin then
-		if State.joined() then
-			joinButton.Text = Lang.t("탑승 취소")
-			joinButton.BackgroundColor3 = C.PanelLight
-		else
-			joinButton.Text = Lang.t("탑승")
-			joinButton.BackgroundColor3 = C.Green
-		end
-	end
+	-- 탑승 버튼: 참여 확인 동안 아직 먼저 타지 않았을 때만 (자동 탑승이라 취소 버튼은 없음, Nick 12-11)
+	joinButton.Visible = phase == "Join" and not State.joined()
 
 	-- 비행 (충격파에 잡히면 엔딩 동안 비행 판을 숨겨 터지는 장면만 보이게)
 	local flying = State.flying()
