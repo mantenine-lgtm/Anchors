@@ -12,6 +12,7 @@
 """
 
 import argparse
+import concurrent.futures
 import json
 import os
 import sys
@@ -103,6 +104,7 @@ def main():
     ap.add_argument("--variants", type=int, default=0, help="소리마다 만들 안 수 (기본: sounds.json)")
     ap.add_argument("--allow-free", action="store_true", help="무료 요금제여도 만듦 (상업적 이용 불가)")
     ap.add_argument("--dry-run", action="store_true", help="요금제·예상 크레딧만 보고 만들지 않음")
+    ap.add_argument("--jobs", type=int, default=1, help="동시에 만들 개수 (기본 1)")
     args = ap.parse_args()
 
     key = read_key(args.env_file)
@@ -152,54 +154,70 @@ def main():
             json.dump(manifest, f, ensure_ascii=False, indent=1)
         os.replace(tmp, manifest_path)
 
-    made, failed, cost_total = 0, [], 0
-    for sound in sounds:
+    class KeyRejected(Exception):
+        pass
+
+    def make_one(sound, variant):
+        """한 안을 만듦 (다시 시도·대체 모델 포함). (item, None) 또는 (None, 오류) 를 돌려줌."""
         model = spec["model"]
-        for variant in range(1, variants + 1):
-            if (sound["name"], variant) in have:
-                continue
-            influence = influences[(variant - 1) % len(influences)]
-            name = "%s_%d" % (sound["name"], variant)
-            audio, cost, last_error = None, None, ""
-            for attempt in range(6):
-                try:
-                    audio, cost = make_sound(key, sound, influence, model, fmt)
-                    break
-                except urllib.error.HTTPError as e:
-                    last_error = "%d %s" % (e.code, error_text(e))
-                    if e.code in (401, 403):
-                        save()
-                        sys.exit("키가 거절됨: " + last_error)
-                    if e.code in (400, 422) and spec.get("fallbackModel") and model != spec["fallbackModel"]:
-                        print("  %s: %s 가 거절함 (%s), %s 로 다시" % (name, model, last_error, spec["fallbackModel"]))
-                        model = spec["fallbackModel"]
-                        continue
-                    if e.code not in RETRY_CODES:
-                        break
-                except Exception as e:  # 시간 초과, 연결 끊김
-                    last_error = str(e)
-                wait = 0 if TEST_BASE else min(60, 3 * 2 ** attempt)
-                print("  %s: %s, %d초 뒤 다시" % (name, last_error, wait))
-                time.sleep(wait)
-            if audio is None:
-                failed.append("%s (%s)" % (name, last_error))
-                print("  실패 %s: %s" % (name, last_error))
-                continue
-            file = name + ".mp3"
-            with open(os.path.join(out, file), "wb") as f:
-                f.write(audio)
+        influence = influences[(variant - 1) % len(influences)]
+        name = "%s_%d" % (sound["name"], variant)
+        audio, cost, last_error = None, None, ""
+        for attempt in range(6):
             try:
-                cost_total += int(cost or 0)
-            except ValueError:
-                pass
-            manifest["items"].append({
-                "name": sound["name"], "variant": variant, "file": file, "model": model,
-                "prompt": sound["prompt"], "duration": sound["duration"], "loop": bool(sound.get("loop")),
-                "influence": influence, "bytes": len(audio), "cost": cost,
-            })
+                audio, cost = make_sound(key, sound, influence, model, fmt)
+                break
+            except urllib.error.HTTPError as e:
+                last_error = "%d %s" % (e.code, error_text(e))
+                if e.code in (401, 403):
+                    raise KeyRejected(last_error)
+                if e.code in (400, 422) and spec.get("fallbackModel") and model != spec["fallbackModel"]:
+                    print("  %s: %s 가 거절함 (%s), %s 로 다시" % (name, model, last_error, spec["fallbackModel"]), flush=True)
+                    model = spec["fallbackModel"]
+                    continue
+                if e.code not in RETRY_CODES:
+                    break
+            except Exception as e:  # 시간 초과, 연결 끊김
+                last_error = str(e)
+            wait = 0 if TEST_BASE else min(60, 3 * 2 ** attempt)
+            print("  %s: %s, %d초 뒤 다시" % (name, last_error, wait), flush=True)
+            time.sleep(wait)
+        if audio is None:
+            return None, "%s (%s)" % (name, last_error)
+        file = name + ".mp3"
+        with open(os.path.join(out, file), "wb") as f:
+            f.write(audio)
+        return {
+            "name": sound["name"], "variant": variant, "file": file, "model": model,
+            "prompt": sound["prompt"], "duration": sound["duration"], "loop": bool(sound.get("loop")),
+            "influence": influence, "bytes": len(audio), "cost": cost,
+        }, None
+
+    todo = [(sound, v) for sound in sounds for v in range(1, variants + 1) if (sound["name"], v) not in have]
+    made, failed, cost_total = 0, [], 0
+    # --jobs 개를 동시에 (요금제마다 동시 요청 수가 정해져 있음: 429 면 기다렸다 다시)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        futures = [pool.submit(make_one, sound, v) for sound, v in todo]
+        try:
+            for fut in concurrent.futures.as_completed(futures):
+                item, err = fut.result()
+                if err:
+                    failed.append(err)
+                    print("  실패 " + err, flush=True)
+                    continue
+                try:
+                    cost_total += int(item["cost"] or 0)
+                except ValueError:
+                    pass
+                manifest["items"].append(item)
+                save()
+                made += 1
+                print("  %s: %d KB, %s, 크레딧 %s (%d/%d)" % (item["file"], item["bytes"] // 1024, item["model"], item["cost"], made + len(failed), len(todo)), flush=True)
+        except KeyRejected as e:
+            for f in futures:
+                f.cancel()
             save()
-            made += 1
-            print("  %s: %d KB, %s, 크레딧 %s" % (file, len(audio) // 1024, model, cost))
+            sys.exit("키가 거절됨: %s" % e)
 
     save()
     print("새로 만든 것 %d개, 쓴 크레딧 %d, 실패 %d개%s" % (made, cost_total, len(failed), (": " + ", ".join(failed)) if failed else ""))

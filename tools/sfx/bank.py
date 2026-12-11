@@ -134,7 +134,7 @@ def main():
     for c in clips:
         a, n = int(round(c["at"] * RATE)), c["samples"]
         body = back[a:a + n]
-        before = back[max(0, a - 2000):max(0, a - 200)]
+        before = back[max(0, a - 2000):max(0, a - 600)]  # 바로 앞 600 샘플은 ogg 의 앞울림이 있을 수 있음 (구간 밖이라 안 들림)
         if len(body) < n or np.sqrt(np.mean(body ** 2)) < 1e-3 or (len(before) and np.max(np.abs(before)) > 0.02):
             bad.append(c["name"])
     report["misplaced"] = bad

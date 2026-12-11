@@ -42,6 +42,7 @@ local Scoring = require(Shared:WaitForChild("Scoring"))
 
 local BoosterMenu = require(script.Parent:WaitForChild("BoosterMenu"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
+local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 local UiIcons = require(script.Parent:WaitForChild("UiIcons"))
@@ -618,7 +619,7 @@ local function playSound(speed: number, volume: number, force: boolean?)
 	local sound = sounds[soundIndex]
 	sound.PlaybackSpeed = speed
 	sound.Volume = volume
-	sound.TimePosition = 0
+	Sfx.rewind(sound) -- 효과음 묶음의 Coin 구간 처음으로
 	sound:Play()
 end
 
@@ -1568,16 +1569,16 @@ function CoinFx.init()
 	layer = Ui.frame(root, "CoinLayer", { Size = UDim2.fromScale(1, 1) })
 	resetCount()
 
-	-- 코인 소리: 여러 개를 돌려 써서 빨리 이어져도 앞 소리가 끊기지 않게
+	-- 코인 소리: 여러 개를 돌려 써서 빨리 이어져도 앞 소리가 끊기지 않게 (효과음 묶음의 Coin 구간, 묶음이 없으면 조용함)
 	local folder = Instance.new("Folder")
 	folder.Name = "RoflyCoinSounds"
 	for i = 1, 6 do
-		local sound = Instance.new("Sound")
-		sound.Name = "Coin" .. tostring(i)
-		sound.SoundId = FX.SoundId
-		sound.Volume = FX.SoundVolume
-		sound.Parent = folder
-		table.insert(sounds, sound)
+		local sound = Sfx.newSound("Coin", folder)
+		if sound then
+			sound.Name = "Coin" .. tostring(i)
+			sound.Volume = FX.SoundVolume
+			table.insert(sounds, sound)
+		end
 	end
 	folder.Parent = SoundService
 

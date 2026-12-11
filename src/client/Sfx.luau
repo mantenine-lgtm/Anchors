@@ -1,9 +1,13 @@
 -- 소리. 짧은 효과음(Config.Sounds)과 비행 내내 깔리는 엔진음(Config.EngineSound).
 -- 효과음은 두 가지입니다: 에셋 Id 가 있는 소리(소리마다 파일 하나)와 효과음 묶음(Config.SfxBank)의 구간.
 -- 묶음은 짧은 소리를 이어 붙인 파일 하나라서, 소리마다 그 구간(At~At+Len)만 틀게 Sound.PlaybackRegion 을 씁니다.
+-- (효과음 3차, Nick 12-11 부터는 엔진음·코인 소리까지 모두 묶음 구간)
 -- 다른 화면 코드는 State.emit("Sound", 이름, { pitch =, volume = }) 로 한 번 틀고,
 -- State.emit("SoundLoop", 이름, true/false) 로 반복 소리(뽑기 릴 등)를 켜고 끕니다. 없는 이름은 조용히 넘어갑니다.
 -- 시작 화면이 떠 있는 동안은 비상 사이렌(TitleSiren), 비행 중 이 서버 최고 기록을 넘는 순간 팡파르(Fanfare) 한 번.
+-- 게임 신호로 여기서 직접 트는 순간 (효과음 3차, Nick 12-11 "최대한 화려하고 크게"): 카운트다운 5·4초 삑·3·2·1초 쿵(CountHot),
+-- 발사 + 발사 게이지 퍼펙트·그레이트, 부스터마다 다른 소리(Boost<Id>), 위기 시작·탈출, 폭발권 탈출, 탑승 완료,
+-- 새 스테이지(층 돌파와 겹치면 층 돌파 소리만), 주말 이벤트 2배 판 시작.
 -- 캐릭터 발소리·점프·착지는 CharacterSfx 가 냅니다 (Roblox 기본 캐릭터 소리 대신, 여기서 켜고 매 프레임 돌림).
 -- 엔진음은 반복 소리 세 겹입니다: 굉음(추력만큼), 웅웅 소리(비행 중에는 늘 조금은 남음), 바람(대기권 안에서 빠를수록).
 -- 굉음과 웅웅 소리는 같은 엔진 소리 하나를 씁니다 (용량을 줄이려고). 웅웅 소리는 낮게 틀고 시작 위치를 어긋나게 해서 다른 겹으로 들립니다.
@@ -17,6 +21,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Boosters = require(Shared:WaitForChild("Boosters"))
 local Config = require(Shared:WaitForChild("Config"))
 local EngineMix = require(Shared:WaitForChild("EngineMix"))
+local Route = require(Shared:WaitForChild("Route"))
 
 local State = require(script.Parent:WaitForChild("State"))
 
@@ -55,6 +60,19 @@ local nextAlarm = 0
 local titleOn = false -- 시작 화면 사이렌을 켰는지
 local recordCheered = false -- 이번 비행에 최고 기록 팡파르를 울렸는지
 local crackCount = 0 -- 엔딩에서 부품이 뜯긴 횟수 (번마다 소리 높이를 달리함)
+local startedAt = os.clock() -- 화면이 시작된 때 (들어오자마자 이미 2배 판이면 이벤트 소리를 안 냄)
+local crisisOn = false -- 위기 중인지 (시작·탈출 소리는 MomentFx 의 화면 연출과 같은 간격 규칙)
+local crisisSince = 0
+local crisisSoundAt = -100
+local reliefSoundAt = -100
+local joinedBefore = false -- 참여 확인 동안 이미 탔는지 (탄 순간 한 번 탑승 소리)
+local stageSeen = 0 -- 비행 중 지금 스테이지 번호 (0 = 아직 모름: 처음 본 스테이지에는 소리 없음)
+local stageDue = 0 -- 새 스테이지 소리를 낼 때 (층 돌파와 같은 순간인지 잠깐 기다렸다 봄)
+local lastAirBreak = -100 -- 마지막 대기권 층 돌파 (client/AirBreak 의 신호)
+local boostSeen: boolean? = nil -- 지난 프레임에 주말 이벤트 2배 판이었는지
+local STAGE_WAIT = 0.4 -- 새 스테이지 소리를 이만큼(초) 기다렸다가 냄
+local STAGE_QUIET = 1.5 -- 그 사이·그 전 이 시간(초) 안에 층 돌파가 있었으면 새 스테이지 소리는 안 냄 (같은 순간에 두 소리)
+local EVENT_SETTLE = 5 -- 들어온 지 이 시간(초) 안의 2배 판은 '시작'이 아님 (이미 2배인 판에 들어온 것)
 
 -- 시작 화면 (없는 코드에서는 사이렌 없음)
 local titleModule = script.Parent:FindFirstChild("TitleScreen")
@@ -93,6 +111,16 @@ function Sfx.bankClip(name: string): any?
 		return nil
 	end
 	return clip
+end
+
+-- 그 이름의 효과음을 틀 수 있는지 (Config.Sounds 에 있고 소리가 만들어짐)
+function Sfx.has(name: string): boolean
+	return voices[name] ~= nil
+end
+
+-- 따로 만든 소리(Sfx.newSound)를 처음부터 다시: 묶음 구간이면 그 구간 시작, 아니면 파일 처음 (CoinFx·MyParts 가 씀)
+function Sfx.rewind(sound: Sound)
+	sound.TimePosition = if sound.PlaybackRegionsEnabled then sound.PlaybackRegion.Min else 0
 end
 
 -- 묶음 소리가 그 구간만 틀게 (반복이면 그 구간을 되풀이)
@@ -250,8 +278,11 @@ local function preload(parent: Instance)
 			end
 			local swapped = false
 			for name, loop in pairs(loops) do
-				if loop.sound.SoundId == contentId and contentId ~= E.Fallback and name ~= "Wind" and not loop.clip then
+				if loop.sound.SoundId == contentId and contentId ~= E.Fallback and name ~= "Wind" then
+					-- 굉음·웅웅 소리 (묶음 구간이었어도): 기본 내장 소리 파일 전체를 반복
+					loop.sound.PlaybackRegionsEnabled = false
 					loop.sound.SoundId = E.Fallback
+					loop.clip = nil
 					loop.pitchScale = E.FallbackPitch
 					loop.on = false -- 켜져 있었으면 다음 프레임에 새 소리로 다시 틂
 					swapped = true
@@ -305,16 +336,29 @@ function Sfx.init()
 			Sfx.setLoop(name, on == true, opts)
 		end
 	end)
-	State.on("Launched", function()
+	State.on("Launched", function(info: any)
 		flightEnded = false
 		caught = false
 		Sfx.play("Launch")
+		-- 발사 게이지 판정 (퍼펙트·그레이트): 발사 소리 위에 겹쳐 한 번 더
+		local quality = if type(info) == "table" then info.quality else nil
+		if quality == "perfect" then
+			Sfx.play("PerfectLaunch")
+		elseif quality == "good" then
+			Sfx.play("GoodLaunch")
+		end
 	end)
 	State.on("ItemUsed", function(info: any)
-		Sfx.play("ItemUse")
-		if type(info) == "table" and KICK_BOOSTERS[info.item] then
+		-- 부스터마다 다른 소리 (Boost<부스터 Id>), 그 소리가 없는 부스터는 ItemUse
+		local item = if type(info) == "table" and type(info.item) == "string" then info.item else ""
+		local name = "Boost" .. item
+		Sfx.play(if voices[name] then name else "ItemUse")
+		if KICK_BOOSTERS[item] then
 			kick = 1
 		end
+	end)
+	State.on("AirBreak", function()
+		lastAirBreak = os.clock()
 	end)
 	State.on("ThanksFx", function()
 		Sfx.play("Thanks")
@@ -327,6 +371,9 @@ function Sfx.init()
 	end)
 	State.on("FlightEnd", function(info: any)
 		flightEnded = true
+		if type(info) == "table" and info.escaped then
+			Sfx.play("Escape") -- 폭발권 밖으로 탈출 (화면의 새벽빛·'탈출' 글자와 같이)
+		end
 		if type(info) == "table" and not info.escaped then
 			caught = true
 			-- 탄 사람은 엔딩에서 로켓이 터지는 순간(EndingBlast)에 폭발음. 그때까지는 엔진음이 끊긴 채 조용함
@@ -383,7 +430,7 @@ local function drive(loop: Loop, level: number, pitch: number, dt: number)
 	if not loop.on then
 		loop.on = true
 		if loop.clip then
-			sound.TimePosition = loop.clip.At -- 묶음 구간의 처음부터
+			sound.TimePosition = loop.clip.At + loop.offset * loop.clip.Len -- 묶음 구간 안에서, 같은 소리를 쓰는 다른 겹과 어긋나게
 		elseif loop.offset > 0 and sound.TimeLength > 0 then
 			sound.TimePosition = loop.offset * sound.TimeLength -- 같은 소리를 쓰는 다른 겹과 어긋나게
 		end
@@ -419,12 +466,14 @@ end
 function Sfx.update(dt: number)
 	local phase = State.phase()
 	if phase == "Countdown" then
-		-- 마지막 5초는 1초마다 삑
+		-- 마지막 5초는 1초마다: 5·4초는 삑, 3·2·1초는 쿵 (CountHot, 1초에 가까울수록 높게. 없으면 삑)
 		local left = State.number("LaunchAt") - State.now()
 		local second = math.ceil(left)
 		if second ~= lastCountdownSecond then
 			lastCountdownSecond = second
-			if second >= 1 and second <= 5 then
+			if second >= 1 and second <= 3 and voices.CountHot then
+				Sfx.play("CountHot", { pitch = 1 + 0.06 * (3 - second) })
+			elseif second >= 1 and second <= 5 then
 				Sfx.play("Countdown")
 			end
 		end
@@ -438,6 +487,53 @@ function Sfx.update(dt: number)
 			Sfx.play("CrisisAlarm")
 		end
 	end
+	-- 위기 시작·탈출: 화면 연출(MomentFx)과 같은 규칙 (경계에서 깜빡일 때 연달아 나지 않게 간격을 둠)
+	local flying = State.flying()
+	local crisis = flying and State.flag("Crisis") and not State.caught()
+	if crisis ~= crisisOn then
+		crisisOn = crisis
+		local clock = os.clock()
+		if crisis then
+			crisisSince = clock
+			if clock - crisisSoundAt > 4 then
+				crisisSoundAt = clock
+				Sfx.play("CrisisStart")
+			end
+		elseif flying and not State.caught() and clock - crisisSince > 2 and clock - reliefSoundAt > 8 then
+			reliefSoundAt = clock
+			Sfx.play("CrisisEnd")
+		end
+	end
+	-- 새 스테이지: 비행 중 스테이지 번호가 오르면 (위쪽 제목이 바뀌는 순간). 대기권 층 돌파와 같은 순간이면 층 돌파 소리만
+	local clock = os.clock()
+	if phase == "Flight" and flying then
+		local index = Route.progress(State.flight.km, State.rules().EscapeKm)
+		if stageSeen > 0 and index > stageSeen then
+			stageDue = clock + STAGE_WAIT
+		end
+		stageSeen = index
+	else
+		stageSeen = 0
+		stageDue = 0
+	end
+	if stageDue > 0 and clock >= stageDue then
+		stageDue = 0
+		if clock - lastAirBreak > STAGE_QUIET then
+			Sfx.play("StageUp")
+		end
+	end
+	-- 탑승 완료: 참여 확인 동안 내가 탄 순간 한 번
+	local joined = phase == "Join" and State.joined()
+	if joined and not joinedBefore then
+		Sfx.play("Board")
+	end
+	joinedBefore = joined
+	-- 주말 이벤트 2배 판이 시작되는 순간 (판이 시작할 때 서버가 다 차 있었음). 이미 2배인 판에 들어온 때는 없음
+	local boosted = State.flag("EventOn") and State.eventBoost() > 1 and phase ~= "Join"
+	if boosted and boostSeen == false and clock - startedAt > EVENT_SETTLE then
+		Sfx.play("EventStart")
+	end
+	boostSeen = boosted
 	-- 비행 중 이 서버 최고 기록(BestKm)을 넘는 순간 팡파르 한 번 (첫 비행처럼 기록이 없으면 없음)
 	if phase == "Flight" and State.flying() and not recordCheered then
 		local best = State.number("BestKm")
