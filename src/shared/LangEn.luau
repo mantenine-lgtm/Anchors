@@ -1,5 +1,5 @@
 --!strict
--- 화면 글자 영어: 한국어 원문 → 영어 (shared/Lang 이 씀. 부품 도감 180종은 LangCatalogEn).
+-- 화면 글자 영어: 한국어 원문 → 영어 (shared/Lang 이 씀. 부품 도감 264종은 LangCatalogEn).
 -- 원문은 코드의 Lang.t("…") / Lang.f("…", …) 글자와 Config·Planets 이름 그대로. 원문을 바꾸면 여기 키도 같이 바꿔야 영어 화면에 한글이 안 남음.
 -- %s %d %.1f %% 자리는 원문과 같은 차례로. 차례를 바꿔야 하면 %2$s 처럼 번호를 붙임 (원문에만 있는 자리는 빼도 됨: 한국어 조사 등).
 -- "award|영웅" 처럼 | 앞은 뜻 구분 (Lang.t(원문, "award")). short = 좁은 칸에 쓰는 짧은 이름, cost = 쓰는 값.
@@ -14,9 +14,23 @@ return {
 	["항법컴퓨터"] = "Navigator",
 	["코어"] = "Core",
 	["일반"] = "Common",
+	["고급"] = "Uncommon",
 	["희귀"] = "Rare",
+	["초희귀"] = "Super Rare",
 	["영웅"] = "Epic",
+	["신화"] = "Mythic",
 	["전설"] = "Legendary",
+	-- 부품 특성 (Config.Traits): 이름과 효과 틀 (%s = 값, 예: 5 · 0.5)
+	["추진"] = "Thrust",
+	["연비"] = "Fuel Saver",
+	["수확"] = "Harvest",
+	["숙련"] = "Mastery",
+	["열기"] = "Blaze",
+	["이 부품 파워 +%s%%"] = "This part's power +%s%%",
+	["로켓 연료 시간 +%s%%"] = "Rocket fuel time +%s%%",
+	["내 거리 코인 +%s%%"] = "My distance coins +%s%%",
+	["이 부품 경험치 +%s%%"] = "This part's EXP +%s%%",
+	["이 부품 피버 확률 +%s%%"] = "This part's fever chance +%s%%",
 	["구원 연료"] = "Rescue Fuel",
 	["터보 엔진"] = "Turbo Engine",
 	["행성 레이더"] = "Planet Radar",
@@ -302,8 +316,14 @@ return {
 	["확인"] = "OK",
 	["누르면 바로 멈춰요"] = "Tap to stop now",
 	["부품 슬롯"] = "Lucky Spin",
+	["고급!"] = "UNCOMMON!",
+	["희귀!"] = "RARE!",
+	["초희귀!"] = "SUPER RARE!",
 	["영웅!"] = "EPIC!",
+	["신화!"] = "MYTHIC!",
 	["전설!"] = "LEGENDARY!",
+	["특성 ???"] = "Trait ???",
+	["특성 없음 (기본 부품)"] = "No trait (starter part)",
 	["모두에게 알렸어요 · 축하 %s"] = "Shared with everyone · Cheers %s",
 	["내가 %s '%s'%s 뽑았어요!"] = "You got '%2$s' (%1$s)!",
 	["%s 님이 %s '%s'%s 뽑았어요!"] = "%1$s got '%3$s' (%2$s)!",
@@ -317,7 +337,7 @@ return {
 	["10회는 %d개 (%d개 덤)"] = "×10 gives %d (%d free)",
 	["코인이 모자라요 (%s 코인 더 필요)"] = "Not enough coins (need %s more)",
 	["뽑는 중..."] = "Spinning...",
-	["같은 레어도로 모은 부품은 '이 모양으로 바꾸기'로 모양만 바꿔 낄 수 있어요 (능력치는 같아요)"] = "Parts of the same rarity can swap looks with 'Use this look' (same stats)",
+	["같은 레어도로 모은 부품은 '이 모양으로 바꾸기'로 바꿔 낄 수 있어요 (파워는 같고 특성이 달라요)"] = "Parts of the same rarity can swap with 'Use this look' (same power, different trait)",
 	["현재 장착 중"] = "Equipped now",
 	["뽑지 못했어요"] = "Couldn't spin",
 	["응답이 없어요. 다시 눌러 주세요"] = "No response. Tap again",

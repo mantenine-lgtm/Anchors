@@ -2,8 +2,8 @@
 (= 모양 전체)를 조금 넓히고 흐리게 해서, 모양을 따라 퍼지는 빛 한 장으로 모음. 흰색 + 알파라서 게임에서 ImageColor3 로
 희귀도 색을 칠함 (src/client/HaloFx.luau).
 
-칸: 한 칸 TILE 픽셀. 가로 = 모양 1~5, 세로 = 종류 (Config.Parts.Types 차례: engine, heat, fuel, sail, nav, core).
-빛 칸 하나는 부품 그림 한 칸(256)의 CANVAS 배 넓이를 덮음: 모양을 칸 가운데에 1/CANVAS 크기로 줄여 넣고 넓히고 흐림.
+칸: 한 칸 TILE 픽셀. 가로 = 모양 1~8 (12-11 희귀도 7단계부터. 그 전에는 1~5), 세로 = 종류 (Config.Parts.Types 차례: engine, heat, fuel, sail, nav, core).
+빛 칸 하나는 부품 그림 한 칸(204)의 CANVAS 배 넓이를 덮음: 모양을 칸 가운데에 1/CANVAS 크기로 줄여 넣고 넓히고 흐림.
 게임은 빛 칸을 아이콘의 CANVAS 배 크기로, 아이콘과 같은 가운데에 그림 (Config.Halo.GlowCanvas = CANVAS, GlowTile = TILE).
 
 쓰는 법: python3 make_glow.py <부품 그림 폴더(parts_<종류>.png)> <출력 png>
@@ -14,9 +14,9 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 TYPES = ["engine", "heat", "fuel", "sail", "nav", "core"]
-SHAPES = 5
-ICON_TILE = 256   # 부품 그림 한 칸 (make_icons.py TILE)
-ICON_GRID = 4
+SHAPES = 8
+ICON_TILE = 204   # 부품 그림 한 칸 (make_icons.py TILE)
+ICON_GRID = 5
 TILE = 128        # 빛 칸 (흐린 빛이라 작아도 됨: 폰 사양)
 CANVAS = 1.6      # 빛 칸이 덮는 넓이 = 아이콘 칸 × CANVAS
 DILATE = 2        # 모양을 이만큼(빛 칸 픽셀) 넓힌 뒤 흐림: 가장자리 바로 바깥이 가장 밝게

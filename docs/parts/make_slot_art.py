@@ -1,12 +1,13 @@
 """뽑기 슬롯 그림 한 장 (Nick 12-09 "뽑기 화면 슬롯형태로 ... 외곽선 하얀 까만 실루엣만 보이다가 얻게 되면 화려한 효과").
 
-1024x1024, 칸 170x170 이 6x6 (오른쪽·아래 4px 은 빈 곳).
-  칸 0~29: 부품 실루엣. 칸 번호 = 종류 차례(엔진 0 · 방열판 1 · 연료탱크 2 · 솔라 세일 3 · 항법컴퓨터 4 · 코어 5) × 5 + (모양 - 1).
+1024x1024, 칸 128x128 이 8x8 (12-11 희귀도 7단계부터 모양 8개: 그 전에는 170 칸 6x6 에 모양 5개).
+  칸 0~47: 부품 실루엣. 칸 번호 = 종류 차례(엔진 0 · 방열판 1 · 연료탱크 2 · 솔라 세일 3 · 항법컴퓨터 4 · 코어 5) × 8 + (모양 - 1).
            까만 몸통 + 하얀 외곽선 (ImageColor3 를 곱하면 외곽선만 그 색이 되고 몸통은 까만 그대로).
            모양은 parts_<종류>.png 의 금속 층(물체 전체 모양) 알파에서 따옴.
-  칸 30: 부드러운 빛 (가운데 하얗고 가장자리로 사라짐)   칸 31: 네 갈래 반짝이 별
-  칸 32: 빛살 16줄 (가운데에서 퍼짐)                     칸 33: 꼬리 긴 불똥 (오른쪽이 머리)
-  칸 34: 뾰족한 폭발 별 (전설 뒤)                        칸 35: 비어 있음
+  아래 두 줄(y 768~1023)은 빛 조각 (크게 늘여 쓰는 것은 256 칸으로): 자리·크기는 SPRITES (게임의 Catalog.SlotSprites 와 같아야 함)
+    Glow  (0, 768) 256: 부드러운 빛 (가운데 하얗고 가장자리로 사라짐)   Rays (256, 768) 256: 빛살 16줄 (가운데에서 퍼짐)
+    Burst (512, 768) 256: 뾰족한 폭발 별 (신화·전설 뒤)                 Star (768, 768) 128: 네 갈래 반짝이 별
+    Streak (896, 768) 128: 꼬리 긴 불똥 (오른쪽이 머리)                  나머지 (768~1023, 896~1023) 는 비어 있음
 모두 흰색 + 알파라서 게임에서 ImageColor3 로 레어도 색을 입힘. 칸 가장자리는 모두 투명 (이웃 칸이 번지지 않게).
 
 쓰는 법: python3 make_slot_art.py <parts_*.png 폴더> <출력 png>
@@ -19,15 +20,17 @@ import numpy as np
 from PIL import Image
 
 TYPES = ["engine", "heat", "fuel", "sail", "nav", "core"]
-SHAPES = 5
-SRC_TILE = 256
-SRC_GRID = 4
-TILE = 170
-GRID = 6
+SHAPES = 8
+SRC_TILE = 204
+SRC_GRID = 5
+TILE = 128
+GRID = 8
 SIZE = 1024
 WORK = TILE * 2  # 두 배로 그린 뒤 줄임 (가장자리를 매끄럽게)
-FIT = 270  # WORK 칸 안에서 물체의 긴 변
-OUTLINE = 13  # WORK 칸에서 외곽선 두께 (줄이면 약 6.5px)
+FIT = 204  # WORK 칸 안에서 물체의 긴 변
+OUTLINE = 10  # WORK 칸에서 외곽선 두께 (줄이면 약 5px)
+# 빛 조각: 이름 → (x, y, 한 변). 게임의 Catalog.SlotSprites 와 같아야 함
+SPRITES = {"Glow": (0, 768, 256), "Rays": (256, 768, 256), "Burst": (512, 768, 256), "Star": (768, 768, 128), "Streak": (896, 768, 128)}
 
 
 def disk_dilate(alpha, radius):
@@ -111,19 +114,23 @@ def silhouette(alpha):
     return to_tile(rgb, rgb, rgb, a)
 
 
-def to_tile(r, g, b, a):
-    """WORK 크기 RGB+알파 → TILE 크기 (미리 곱한 알파로 줄여서 가장자리에 검은 테가 안 생기게)"""
+def to_tile(r, g, b, a, size=TILE):
+    """그린 크기(size × 2) RGB+알파 → size 크기 (미리 곱한 알파로 줄여서 가장자리에 검은 테가 안 생기게)"""
     pre = np.dstack([r * a, g * a, b * a, a]) * 255
     im = Image.fromarray(pre.round().clip(0, 255).astype(np.uint8), "RGBa")
-    im = im.resize((TILE, TILE), Image.LANCZOS).convert("RGBA")
+    im = im.resize((size, size), Image.LANCZOS).convert("RGBA")
     arr = np.asarray(im).copy()
     arr[0, :, 3] = arr[-1, :, 3] = arr[:, 0, 3] = arr[:, -1, 3] = 0  # 가장자리 1px 은 늘 투명
     return Image.fromarray(arr, "RGBA")
 
 
+SPRITE_SIZE = TILE  # 지금 그리는 빛 조각의 한 변 (build 가 조각마다 바꿈)
+
+
 def polar():
-    c = (WORK - 1) / 2
-    yy, xx = np.mgrid[0:WORK, 0:WORK].astype(np.float64)
+    work = SPRITE_SIZE * 2
+    c = (work - 1) / 2
+    yy, xx = np.mgrid[0:work, 0:work].astype(np.float64)
     dx, dy = (xx - c) / c, (yy - c) / c
     return np.hypot(dx, dy), np.arctan2(dy, dx), dx, dy
 
@@ -135,7 +142,7 @@ def smoothstep(a, b, x):
 
 def white(alpha):
     one = np.ones_like(alpha)
-    return to_tile(one, one, one, np.clip(alpha, 0, 1))
+    return to_tile(one, one, one, np.clip(alpha, 0, 1), SPRITE_SIZE)
 
 
 def glow():
@@ -191,8 +198,11 @@ def build(folder):
     for t, kind in enumerate(TYPES):
         for shape in range(1, SHAPES + 1):
             put(t * SHAPES + (shape - 1), silhouette(metal_alpha(folder, kind, shape)))
-    for index, make in ((30, glow), (31, star), (32, rays), (33, streak), (34, burst)):
-        put(index, make())
+    global SPRITE_SIZE
+    for name, make in (("Glow", glow), ("Star", star), ("Rays", rays), ("Streak", streak), ("Burst", burst)):
+        x, y, side = SPRITES[name]
+        SPRITE_SIZE = side
+        sheet.paste(make(), (x, y))
     return sheet
 
 

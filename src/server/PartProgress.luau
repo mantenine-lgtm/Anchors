@@ -16,6 +16,7 @@ local Catalog = require(Shared:WaitForChild("Catalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Leveling = require(Shared:WaitForChild("Leveling"))
 local Net = require(Shared:WaitForChild("Net"))
+local Traits = require(Shared:WaitForChild("Traits"))
 
 local PartProgress = {}
 
@@ -74,14 +75,16 @@ local function gainExp(part: Part, gain: number): number
 	return up
 end
 
--- 부품 6개에 경험치 gain 씩. 레벨이 오른 종류와 오른 수를 돌려줌
-function PartProgress.award(userId: number, gain: number): { [string]: number }
+-- 부품 6개에 경험치 gain 씩. 레벨이 오른 종류와 오른 수를 돌려줌.
+-- bonus (종류 Id -> 비율)를 주면 그 종류는 gain × (1 + 비율): 숙련 특성 (Config.Traits, Round 가 조립 때의 특성으로 줌)
+function PartProgress.award(userId: number, gain: number, bonus: { [string]: number }?): { [string]: number }
 	local ups: { [string]: number } = {}
 	if not (gain > 0) then -- NaN 도 막음
 		return ups
 	end
 	for typeId, part in pairs(record(userId)) do
-		local up = gainExp(part, gain)
+		local extra = bonus and bonus[typeId]
+		local up = gainExp(part, if extra ~= nil and extra > 0 then gain * (1 + extra) else gain)
 		if up > 0 then
 			ups[typeId] = up
 		end
@@ -94,6 +97,19 @@ function PartProgress.parts(userId: number): { [string]: { rarity: number, level
 	local out = {}
 	for typeId, part in pairs(record(userId)) do
 		out[typeId] = { rarity = part.rarity, level = part.level, star = part.star, look = part.look }
+	end
+	return out
+end
+
+-- 부품 사본(PartProgress.parts)의 모양에서 읽은 특성 (종류 Id -> { id, value }). 특성이 없는 부품(기본 부품)의 종류는 없음.
+-- 값은 그 부품 레어도의 값 (Config.Traits). 판에 쓰는 동안 모양을 바꿔도 그 판의 특성은 그대로 (Round.newMember 가 조립 때 읽음)
+function PartProgress.traits(parts: { [string]: { rarity: number, look: string } }): Traits.Equipped
+	local out: Traits.Equipped = {}
+	for typeId, part in pairs(parts) do
+		local id = Catalog.traitOf(part.look)
+		if id ~= nil and Traits.get(id) ~= nil then
+			out[typeId] = { id = id, value = Traits.value(id, part.rarity) }
+		end
 	end
 	return out
 end

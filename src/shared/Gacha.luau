@@ -10,7 +10,7 @@ local Gacha = {}
 
 local G = Config.Gacha
 
--- 확률표 (일반·희귀·영웅·전설 합). 뽑기는 하나 (Nick 11-28 "일반 고급 최고급 넣지 말고 뽑기 일괄").
+-- 확률표 (레어도별 합, 일반부터 전설까지 일곱 단계). 뽑기는 하나 (Nick 11-28 "일반 고급 최고급 넣지 말고 뽑기 일괄").
 -- 12-09 부터 부품마다 확률 1/N (Config.Gacha.OneIn, Nick "각 제품별 희귀도를 재조정"): 레어도 합은 그 표에서 나옴
 Gacha.Odds = G.Odds :: { number }
 
@@ -41,7 +41,7 @@ local function weightSum(rarity: number, count: number): number
 	return sum
 end
 
--- 표대로의 확률: 희귀 이상은 1/N, 일반은 남은 확률을 1/N 비율로 (화면에 보이는 숫자는 늘 이 표에서. 검사가 확률표를
+-- 표대로의 확률: 일반 밖의 단계는 1/N, 일반은 남은 확률을 1/N 비율로 (화면에 보이는 숫자는 늘 이 표에서. 검사가 확률표를
 -- 그 자리에서 바꿔 레어도를 정해도 화면 숫자는 그대로)
 local function designed(rarity: number, index: number, count: number): number
 	if rarity >= 2 then
@@ -123,7 +123,7 @@ local function round3(x: number): number
 	return math.floor(x / unit + 0.5) * unit
 end
 
--- 1회 값: 내 최고 기록(km) × PricePerKm, 적어도 BasePrice (코인을 km 만큼 받으므로 늘 한 판에 50번쯤)
+-- 1회 값: 내 최고 기록(km) × PricePerKm, 적어도 BasePrice (코인을 km 만큼 받으므로 늘 한 판에 5번쯤)
 function Gacha.unitPrice(bestKm: number?): number
 	local km = if type(bestKm) == "number" and bestKm == bestKm and bestKm > 0 then bestKm else 0
 	return math.max(G.BasePrice, round3(km * G.PricePerKm))

@@ -2,7 +2,7 @@
 -- 'GachaPull' (종류 Id, 10회인지) 를 받으면: 뽑을 수 있는 단계(탑승 대기·조립·정산)인지, 코인이 되는지 보고
 -- (값은 그 사람의 최고 기록 BestKm 으로 정함, Gacha.price)
 -- 코인을 빼고 결과를 하나씩 PartProgress.applyPull 로 그 종류 부품에 넣은 뒤, 그 사람에게 'GachaResult' 와 바뀐 내 부품을 보냅니다.
--- 전설(Config.Gacha.AnnounceRarity 이상)이 나오면 모두에게 'GachaNews' (다른 사람 화면에 축하 버튼). 축하를 누르면 누른 사람이
+-- 신화·전설(Config.Gacha.AnnounceRarity 이상. 12-11 희귀도 7단계 전에는 전설만)이 나오면 모두에게 'GachaNews' (다른 사람 화면에 축하 버튼). 축하를 누르면 누른 사람이
 -- CheerCoins 를 받고, 모두에게 'GachaCheered' 로 축하 수를 알립니다 (감사 버튼과 같은 방식).
 -- 판의 파워는 조립이 시작할 때의 부품으로 정해지므로(Round.newMember), 뽑은 부품은 다음 조립부터 로켓에 들어갑니다.
 

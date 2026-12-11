@@ -8,11 +8,11 @@
 -- 돌다가 멈추면 1/n 숫자가 오르고 희귀할수록 LUCKY 가 여러 번 터지며 숫자가 뛰고 (Nick 12-09 2차), 마지막에 터지며 부품 공개
 -- (10회는 작은 릴 11개, 누르면 바로 멈춤). 결과마다 '새 부품!' / '★ 돌파' / '경험치 +N'. 뽑기 창 슬롯 칸에도 작은 릴이 돎.
 -- 내 장비 창: 종류 탭 6개 → 그 종류 도감 → 안내 글 → 맨 아래 '현재 장착 중' 줄(아이콘·이름·레어도·★·레벨·경험치).
--- 도감은 그 종류 30개(일반 14·희귀 9·영웅 5·전설 2, 모두 180개)를 레어도 버튼으로 나눠 한 번에 14장까지 보여 줌
+-- 도감은 그 종류 44개(일반 14·고급 7·희귀 9·초희귀 4·영웅 5·신화 3·전설 2, 모두 264개)를 레어도 버튼 7개로 나눠 한 번에 14장까지 보여 줌
 -- (휴대폰 사양: 아이콘을 한꺼번에 많이 만들지 않음). 모은 것은 그림과 이름, 아직 못 뽑은 것은 그림 없이 물음표와 '???'
 -- (Nick 11-28 "도감에서 아직 못뽑은건 못보게 물음표로 표시"). 카드를 누르면 오른쪽에 큰 그림·도감 번호·설명·나올 확률.
--- 지금 부품과 레어도가 같은 모은 부품은 '이 모양으로 바꾸기' 로 바꿔 낌 (능력치는 같음).
--- 누가 전설을 뽑으면 모두의 화면 위쪽에 알림이 뜨고, 다른 사람은 '축하' 를 누를 수 있음 (누른 사람 코인 +50).
+-- 지금 부품과 레어도가 같은 모은 부품은 '이 모양으로 바꾸기' 로 바꿔 낌 (파워는 같고 부품마다 특성이 다름, Config.Traits).
+-- 누가 신화·전설(Config.Gacha.AnnounceRarity 이상)을 뽑으면 모두의 화면 위쪽에 알림이 뜨고, 다른 사람은 '축하' 를 누를 수 있음 (누른 사람 코인 +50).
 -- 뽑은 사람은 결과 화면에 '모두에게 알렸어요 · 축하 N' 이 뜸 (위쪽 알림이 결과 제목을 가리지 않게).
 
 local Players = game:GetService("Players")
@@ -26,6 +26,7 @@ local Gacha = require(Shared:WaitForChild("Gacha"))
 local Lang = require(Shared:WaitForChild("Lang"))
 local Leveling = require(Shared:WaitForChild("Leveling"))
 local Net = require(Shared:WaitForChild("Net"))
+local Traits = require(Shared:WaitForChild("Traits"))
 
 local BuildUi = require(script.Parent:WaitForChild("BuildUi"))
 local GachaSlot = require(script.Parent:WaitForChild("GachaSlot"))
@@ -69,7 +70,7 @@ local NEWS_TEXT_SIZE = 20
 local NEWS_TEXT_MIN_SIZE = 13
 local PENDING_TIMEOUT = 3 -- 결과가 이만큼(초) 안 오면 버튼을 다시 풂
 -- 뽑기 창 (Nick 12-09 "확률은 표기 작게 줄이고 각 부품 선택을 왼쪽 메뉴로 변경"): 왼쪽 부품 종류 메뉴 6칸 · 오른쪽 위 슬롯 칸
--- (작은 릴 · 이름 · 작은 확률 4칸) · 오른쪽 아래 1회·10회 버튼과 값 설명 · 맨 아래 안내 글. 내 장비 창은 위쪽 탭 그대로
+-- (작은 릴 · 이름 · 작은 확률 7칸) · 오른쪽 아래 1회·10회 버튼과 값 설명 · 맨 아래 안내 글. 내 장비 창은 위쪽 탭 그대로
 local MENU_TOP = 60
 local MENU_WIDTH = 188
 local MENU_ITEM_HEIGHT = 50
@@ -82,9 +83,9 @@ local BUTTON_BOX_TOP = SLOT_BOX_HEIGHT + 10
 local IDLE_WIDTH = 104 -- 슬롯 칸 왼쪽 작은 릴 (양옆 세로 줄 + 위아래 이웃 실루엣)
 local IDLE_HEIGHT = 136
 local SLOT_TEXT_LEFT = 16 + IDLE_WIDTH + 16
-local ODDS_TOP = 96 -- 작은 확률 4칸 (전설부터 왼쪽에서 오른쪽으로)
+local ODDS_TOP = 96 -- 작은 확률 칸 (레어도마다 하나 = 7칸, 전설부터 왼쪽에서 오른쪽으로)
 local ODDS_HEIGHT = 44
-local ODDS_GAP = 8
+local ODDS_GAP = 6
 local GACHA_FOOT_TOP = MENU_TOP + MENU_HEIGHT + 6
 local RETRY = 4 -- 내 부품 값을 못 받았으면 이 간격(초)으로 다시 요청
 
@@ -371,11 +372,13 @@ local function crateIcon(parent: Instance, name: string, px: number, glow: Color
 	return holder
 end
 
--- 도감 한 쪽 (Nick 11-28 "도감 목록도 너무 성의없어보임"): 위에 레어도 버튼 4개(모은 수와 막대)와 모은 부품 수,
+-- 도감 한 쪽 (Nick 11-28 "도감 목록도 너무 성의없어보임"): 위에 레어도 버튼 7개(모은 수와 막대)와 모은 부품 수,
 -- 왼쪽에 그 레어도 부품 카드(한 줄 7장, 많아야 14장 = 두 줄, 카드마다 도감 번호·그림·이름. 전설처럼 2장 이하면 큰 카드),
 -- 오른쪽에 고른 부품의 큰 그림·번호·이름·설명·뽑기 1회에 나올 확률과 '이 모양으로 바꾸기' 버튼
 -- (지금 부품과 레어도가 같고 모은 것만)
-local DEX_FILTER_WIDTH = 124
+local DEX_FILTER_WIDTH = 92 -- 레어도 버튼 7개 (12-11 일곱 단계. 네 단계일 때는 124)
+local DEX_FILTER_GAP = 6
+local DEX_TOTAL_WIDTH = PANEL_WIDTH - 2 * PAD - #RARITY_NAMES * (DEX_FILTER_WIDTH + DEX_FILTER_GAP) -- 버튼 줄 오른쪽 '모은 부품' 글자
 local DEX_FILTER_HEIGHT = 38
 local DEX_CELL_WIDTH = 76
 local DEX_CELL_HEIGHT = 112
@@ -387,7 +390,8 @@ local DEX_GRID_TOP = DEX_FILTER_HEIGHT + 10
 local DEX_GRID_WIDTH = DEX_PER_ROW * DEX_CELL_WIDTH + (DEX_PER_ROW - 1) * DEX_GAP
 local DEX_DETAIL_LEFT = PAD + DEX_GRID_WIDTH + 14
 local DEX_DETAIL_WIDTH = PANEL_WIDTH - PAD - DEX_DETAIL_LEFT
-local DEX_DETAIL_ICON = 112
+local DEX_DETAIL_ICON = 96
+local DEX_TRAIT_HEIGHT = 24 -- 설명 칸의 특성 줄 (그림 아래)
 
 local function dexNumber(item: Catalog.Variant): string
 	return string.format("No.%02d", item.No)
@@ -411,7 +415,21 @@ local function mystery(parent: Instance, px: number, rarity: number): Frame
 	return box
 end
 
--- 오른쪽 설명 칸: 고른 부품 (모은 것은 그림·이름·설명, 못 뽑은 것은 물음표와 확률만)
+-- 부품의 특성 글자와 색 (Config.Traits): "추진 · 이 부품 파워 +5%". 특성이 없는 기본 부품은 '특성 없음', 못 뽑은 부품은 물음표
+local function traitLine(item: Catalog.Variant, have: boolean): (string, Color3)
+	if not have then
+		return Lang.t("특성 ???"), C.Dim
+	end
+	local info = Traits.get(item.Trait)
+	if info == nil then
+		return Lang.t("특성 없음 (기본 부품)"), C.Dim
+	end
+	local rgb = info.Color
+	local effect = Lang.f(info.Effect, Traits.percentText(Traits.value(info.Id, item.Rarity)))
+	return Lang.t(info.Name) .. " · " .. effect, Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+-- 오른쪽 설명 칸: 고른 부품 (모은 것은 그림·이름·특성·설명, 못 뽑은 것은 물음표와 확률만)
 local function dexDetail(item: Catalog.Variant, have: boolean, wearing: boolean, rarity: number)
 	local color = Catalog.RarityColors[item.Rarity]
 	local detail = Ui.frame(dexArea, "DexDetail", {
@@ -442,9 +460,9 @@ local function dexDetail(item: Catalog.Variant, have: boolean, wearing: boolean,
 		Font = Ui.FontLight,
 	})
 	local detailName = if have then Lang.t(item.Name) else "???"
-	Ui.label(detail, "DetailName", detailName, Ui.fitText(detailName, 22, 14, textWidth, 56), {
+	Ui.label(detail, "DetailName", detailName, Ui.fitText(detailName, 22, 14, textWidth, 52), {
 		Position = UDim2.fromOffset(textLeft, 36),
-		Size = UDim2.fromOffset(textWidth, 56),
+		Size = UDim2.fromOffset(textWidth, 52),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		TextWrapped = true,
@@ -452,15 +470,28 @@ local function dexDetail(item: Catalog.Variant, have: boolean, wearing: boolean,
 	})
 	local chanceText = Lang.f("1회에 %s", Gacha.oneInText(Gacha.oneIn(item)) .. " (" .. Gacha.percent(Gacha.chance(item)) .. ")")
 	Ui.label(detail, "DetailChance", chanceText, Ui.fitAny(chanceText, 14, 10, textWidth), {
-		Position = UDim2.fromOffset(textLeft, 96),
-		Size = UDim2.fromOffset(textWidth, 20),
+		Position = UDim2.fromOffset(textLeft, 90),
+		Size = UDim2.fromOffset(textWidth, 18),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = C.Dim,
 		Font = Ui.FontLight,
 	})
+	-- 특성 줄 (Nick 12-11 "아이템간 특성을 추가할것"): 모은 부품만 보임. 못 뽑은 부품은 물음표
+	local traitText, traitColor = traitLine(item, have)
+	local traitTop = 12 + DEX_DETAIL_ICON + 6
+	local trait = Ui.label(detail, "DetailTrait", traitText, Ui.fitAny(traitText, 15, 10, DEX_DETAIL_WIDTH - 28 - 16), {
+		Position = UDim2.fromOffset(14, traitTop),
+		Size = UDim2.fromOffset(DEX_DETAIL_WIDTH - 28, DEX_TRAIT_HEIGHT),
+		BackgroundColor3 = traitColor:Lerp(DARK, 0.8),
+		BackgroundTransparency = 0,
+		TextColor3 = traitColor,
+		TextStrokeTransparency = 1,
+	})
+	trait:SetAttribute("Trait", if have then item.Trait or "" else "")
+	Ui.corner(trait, 8)
 	Ui.label(detail, "DetailDesc", Lang.t(if have then item.Desc else "아직 못 뽑은 부품이에요. 부품 뽑기에서 나와요."), 16, {
-		Position = UDim2.fromOffset(14, 12 + DEX_DETAIL_ICON + 10),
-		Size = UDim2.fromOffset(DEX_DETAIL_WIDTH - 28, 62),
+		Position = UDim2.fromOffset(14, traitTop + DEX_TRAIT_HEIGHT + 6),
+		Size = UDim2.fromOffset(DEX_DETAIL_WIDTH - 28, 58),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		TextWrapped = true,
@@ -504,9 +535,10 @@ local function refreshDex()
 		local on = r == dexRarity
 		local total = #Catalog.ofRarity(selected, r)
 		local have = ownedCount(selected, r)
-		local filter = Ui.button(dexArea, "DexRarity_" .. r, string.format("%s %d/%d", Lang.t(RARITY_NAMES[r]), have, total), 16,
+		local filterText = string.format("%s %d/%d", Lang.t(RARITY_NAMES[r]), have, total)
+		local filter = Ui.button(dexArea, "DexRarity_" .. r, filterText, Ui.fitAny(filterText, 16, 9, DEX_FILTER_WIDTH - 8),
 			if on then C.PanelLight else C.Panel, {
-				Position = UDim2.fromOffset(PAD + (r - 1) * (DEX_FILTER_WIDTH + 8), 0),
+				Position = UDim2.fromOffset(PAD + (r - 1) * (DEX_FILTER_WIDTH + DEX_FILTER_GAP), 0),
 				Size = UDim2.fromOffset(DEX_FILTER_WIDTH, DEX_FILTER_HEIGHT),
 				BackgroundTransparency = if on then 0 else 0.3,
 				TextColor3 = rarityText(r),
@@ -527,10 +559,11 @@ local function refreshDex()
 			end
 		end)
 	end
-	Ui.label(dexArea, "DexTotal", Lang.f("모은 부품 %d / %d", ownedCount(nil, nil), Catalog.count()), 16, {
+	local totalText = Lang.f("모은 부품 %d / %d", ownedCount(nil, nil), Catalog.count())
+	Ui.label(dexArea, "DexTotal", totalText, Ui.fitAny(totalText, 16, 10, DEX_TOTAL_WIDTH), {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -PAD, 0, 0),
-		Size = UDim2.fromOffset(200, DEX_FILTER_HEIGHT),
+		Size = UDim2.fromOffset(DEX_TOTAL_WIDTH, DEX_FILTER_HEIGHT),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = C.Dim,
 		Font = Ui.FontLight,
@@ -705,9 +738,9 @@ local function showResults(data: any)
 	revealDone = false
 	local list = if type(data.results) == "table" then data.results else {}
 	local best = 1
-	local counts = { 0, 0, 0, 0 }
+	local counts: { number } = table.create(#RARITY_NAMES, 0)
 	for _, result in ipairs(list) do
-		local r = math.clamp(math.floor(number(result, "rarity", 1)), 1, 4)
+		local r = math.clamp(math.floor(number(result, "rarity", 1)), 1, #RARITY_NAMES)
 		counts[r] += 1
 		best = math.max(best, r)
 	end
@@ -719,7 +752,7 @@ local function showResults(data: any)
 		ZIndex = 2,
 	})
 	local parts = {}
-	for r = 4, 1, -1 do
+	for r = #RARITY_NAMES, 1, -1 do
 		if counts[r] > 0 then
 			table.insert(parts, string.format("%s %d", Lang.t(RARITY_NAMES[r]), counts[r]))
 		end
@@ -732,7 +765,7 @@ local function showResults(data: any)
 		Visible = false,
 	})
 	local rarity, star, level = partOf(data.typeId)
-	rarity = math.clamp(math.floor(number(data, "rarity", rarity)), 1, 4)
+	rarity = math.clamp(math.floor(number(data, "rarity", rarity)), 1, #RARITY_NAMES)
 	star = math.floor(number(data, "star", star))
 	level = math.floor(number(data, "level", level))
 	local afterText = Lang.f("지금 %s: %s %s · Lv %s / %s", Gacha.typeName(data.typeId), RARITY_NAMES[rarity], stars(star),
@@ -993,14 +1026,14 @@ local function buildPanel()
 	})
 	buildMenu(panel, "GachaTab_", tabs)
 
-	-- 뽑기 (하나): 위 슬롯 칸(작은 릴이 실루엣으로 천천히 돎 · 이름 · 작은 확률 4칸), 아래 1회·10회 버튼과 값 설명
+	-- 뽑기 (하나): 위 슬롯 칸(작은 릴이 실루엣으로 천천히 돎 · 이름 · 작은 확률 7칸), 아래 1회·10회 버튼과 값 설명
 	pullArea = Ui.frame(panel, "PullArea", {
 		Position = UDim2.fromOffset(SIDE_LEFT, MENU_TOP),
 		Size = UDim2.fromOffset(SIDE_WIDTH, MENU_HEIGHT),
 	})
 	local oddsBox = Ui.frame(pullArea, "OddsBox", {
 		Size = UDim2.fromOffset(SIDE_WIDTH, SLOT_BOX_HEIGHT),
-		BackgroundColor3 = Catalog.RarityColors[4]:Lerp(DARK, 0.85),
+		BackgroundColor3 = Catalog.RarityColors[#Catalog.RarityColors]:Lerp(DARK, 0.85),
 		BackgroundTransparency = 0,
 	})
 	Ui.corner(oddsBox, 12)
@@ -1023,9 +1056,11 @@ local function buildPanel()
 		TextColor3 = C.Dim,
 		Font = Ui.FontLight,
 	})
-	-- 확률: 작은 칸 4개 (Nick "확률은 표기 작게"), 전설부터 왼쪽에서 오른쪽으로. 부품마다의 1/N 은 도감 설명 칸에
-	local chipWidth = (textWidth - 3 * ODDS_GAP) / 4
-	for line, r in ipairs({ 4, 3, 2, 1 }) do
+	-- 확률: 작은 칸을 레어도 수(7)만큼 (Nick "확률은 표기 작게"), 전설부터 왼쪽에서 오른쪽으로. 부품마다의 1/N 은 도감 설명 칸에
+	local tiers = #RARITY_NAMES
+	local chipWidth = (textWidth - (tiers - 1) * ODDS_GAP) / tiers
+	for line = 1, tiers do
+		local r = tiers + 1 - line
 		local row = Ui.frame(oddsBox, "Odds_" .. r, {
 			Position = UDim2.fromOffset(SLOT_TEXT_LEFT + (line - 1) * (chipWidth + ODDS_GAP), ODDS_TOP),
 			Size = UDim2.fromOffset(chipWidth, ODDS_HEIGHT),
@@ -1034,16 +1069,16 @@ local function buildPanel()
 		})
 		Ui.corner(row, 8)
 		local rarityName = Lang.t(RARITY_NAMES[r])
-		Ui.label(row, "Name", rarityName, Ui.fitText(rarityName, 13, 10, chipWidth - 12), {
-			Position = UDim2.fromOffset(6, 3),
-			Size = UDim2.new(1, -12, 0, 17),
+		Ui.label(row, "Name", rarityName, Ui.fitText(rarityName, 13, 9, chipWidth - 8), {
+			Position = UDim2.fromOffset(4, 3),
+			Size = UDim2.new(1, -8, 0, 17),
 			TextColor3 = rarityText(r),
 			Font = Ui.FontLight,
 		})
 		local percent = Gacha.percent(Gacha.Odds[r])
-		Ui.label(row, "Percent", percent, Ui.fitAny(percent, 16, 11, chipWidth - 12), {
-			Position = UDim2.fromOffset(6, 20),
-			Size = UDim2.new(1, -12, 0, 21),
+		Ui.label(row, "Percent", percent, Ui.fitAny(percent, 16, 9, chipWidth - 8), {
+			Position = UDim2.fromOffset(4, 20),
+			Size = UDim2.new(1, -8, 0, 21),
 			TextColor3 = rarityText(r),
 		})
 	end
@@ -1133,7 +1168,7 @@ local function buildEquipPanel()
 		Size = UDim2.new(1, 0, 0, BODY_HEIGHT),
 	})
 	Ui.label(equipPanel, "EquipFoot",
-		Lang.t("같은 레어도로 모은 부품은 '이 모양으로 바꾸기'로 모양만 바꿔 낄 수 있어요 (능력치는 같아요)"), 16, {
+		Lang.t("같은 레어도로 모은 부품은 '이 모양으로 바꾸기'로 바꿔 낄 수 있어요 (파워는 같고 특성이 달라요)"), 16, {
 			Position = UDim2.fromOffset(PAD, FOOT_TOP),
 			Size = UDim2.new(1, -2 * PAD, 0, FOOT_HEIGHT),
 			TextColor3 = C.Dim,

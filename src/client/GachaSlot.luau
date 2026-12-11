@@ -5,14 +5,17 @@
 -- 단계별로 럭키 한번 뜨면 1/xxx 럭키 한번 더 뜨면 1/xxxxxxxx ... 이쪽에 공을 많이 들여서 더 극적으로".
 -- 뽑기 결과 화면(GachaUi 의 결과 판)에서 1회는 큰 릴 하나, 10회는 작은 릴 11개(6 + 5). 판 그림은 없고 릴 양옆에 세로 빛줄
 -- 두 개만. 릴 창 위아래로 이웃 실루엣이 흐리게 살짝 보임(가운데에서 멀수록 옅고, 창 끝으로 갈수록 투명).
--- 릴에는 고른 종류의 부품 모양 5가지가 하얀 외곽선 · 까만 실루엣으로만 돌다가, 서버가 뽑은 부품 모양에서 멈춤.
--- 멈추면 LUCKY 사다리: 릴 위 숫자 1/N 이 1/1 부터 타탁타탁 오름(일반 범위). 희귀 이상이면 'LUCKY!' 가 꽝 박히며 % 가 터지고
--- 숫자가 다음 자릿수로 뜀(희귀 1/100~ · 영웅 1/1,000~ · 전설 1/100,000~, 부품마다의 1/N 표 Config.Gacha.OneIn) → 다시 오름.
--- LUCKY 는 일반 0번 · 희귀 1번 · 영웅 2번 · 전설 3번, 단계마다 글자·숫자가 커지고 줄·외곽선이 그 레어도 색으로 물듦,
--- 영웅부터 둘레가 어두워지고 화면이 흔들림. 끝 숫자 = 그 부품의 1/N (Gacha.oneIn). 숫자가 서면 번쩍 터지며 실루엣이 벗겨지고
--- 색이 든 부품 그림이 튀어나옴: 레어도가 높을수록 효과가 큼 (빛 고리·반짝이·불똥 수, 뒤에 도는 빛살, 색종이·흔들림·번쩍임,
--- 10회 전설은 '전설!' 띠 글자, 소리. 레어도별 수치는 아래 FX 표, 사다리 시간은 LADDER 표).
--- 그림은 한 장 (Catalog.SlotArt: 실루엣 30개 + 빛·별·빛살·불똥·폭발 별, docs/parts/make_slot_art.py). Id 가 비어 있으면
+-- 릴에는 고른 종류의 부품 모양들이 하얀 외곽선 · 까만 실루엣으로만 돌다가, 서버가 뽑은 부품 모양에서 멈춤.
+-- 멈추면 LUCKY 사다리: 릴 위 숫자 1/N 이 1/1 부터 타탁타탁 오름(일반 범위). 고급 이상이면 'LUCKY!' 가 꽝 박히며 % 가 터지고
+-- 숫자가 다음 단계의 가장 작은 1/N 으로 뜀(부품마다의 1/N 표 Config.Gacha.OneIn) → 다시 오름.
+-- 3차 (Nick 12-11 희귀도 7단계 + "부품 슬롯 당첨시 레어도부터 당첨 이펙트 더 화려하게", "아이템 숫자 올라가는것도 좀 더 천천히",
+-- "각 단계별 아이템 당첨 이펙트 화려하게 넣어줘야 더 뽑고싶은 마음이 들지"):
+-- LUCKY 는 일반 0번 · 고급 1 · 희귀 2 · 초희귀 3 · 영웅 4 · 신화 5 · 전설 6번, 단계마다 글자·숫자가 커지고 줄·외곽선이 그 레어도
+-- 색으로 물듦, 초희귀부터 둘레가 어두워지고 영웅부터 화면이 흔들림. 숫자는 전보다 천천히 오름 (LADDER 표, 약 1.7배).
+-- 끝 숫자 = 그 부품의 1/N (Gacha.oneIn). 숫자가 서면 번쩍 터지며 실루엣이 벗겨지고 색이 든 부품 그림이 튀어나옴.
+-- 공개 효과는 단계마다 하나씩 더해짐 (FX 표): 고급 = 레어도 도장('고급!') · 희귀 = 빛기둥·색종이·번쩍임 · 초희귀 = 카드 둘레를
+-- 도는 별 · 영웅 = 빛기둥 세 줄·판 둘레 빛 · 신화 = 폭죽·폭발 별 · 전설 = 금빛 비·테두리 반짝임. 10회는 영웅부터 띠 글자('영웅!').
+-- 그림은 한 장 (Catalog.SlotArt: 실루엣 + 빛·별·빛살·불똥·폭발 별, docs/parts/make_slot_art.py). Id 가 비어 있으면
 -- 실루엣은 부품 그림(Catalog.IconImages)의 금속 층을 까맣게(몸통) + 하얗게 네 번 어긋나게(외곽선) 겹쳐 그리고, 빛은 Frame 으로.
 -- 폰 사양: 릴마다 실루엣 3장을 돌려 씀(가운데를 지나 아래로 나간 장은 위로 올려 모양만 바꿈), 효과 조각은 다 쓰면 지움,
 -- 한꺼번에 떠 있는 터짐 조각(% 글자 포함)은 POP_BUDGET 개까지, 어둠·띠 글자는 판에 하나씩. 흐려지는 이웃은 그림마다
@@ -26,6 +29,7 @@ local Catalog = require(Shared:WaitForChild("Catalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Gacha = require(Shared:WaitForChild("Gacha"))
 local Lang = require(Shared:WaitForChild("Lang"))
+local Traits = require(Shared:WaitForChild("Traits"))
 
 local BuildUi = require(script.Parent:WaitForChild("BuildUi"))
 local PartIcon = require(script.Parent:WaitForChild("PartIcon"))
@@ -43,7 +47,9 @@ local WHITE = Color3.new(1, 1, 1) -- 실루엣 외곽선
 local LINE_COLOR = Color3.fromRGB(226, 220, 255) -- 릴 양옆 세로 줄 (LUCKY 마다 그 레어도 색으로)
 local BACK_LIGHT = Color3.fromRGB(92, 104, 190) -- 가운데 실루엣 뒤 은은한 빛 (까만 몸통이 어두운 판에서도 보이게)
 local ART_ORDER = { engine = 0, heat = 1, fuel = 2, sail = 3, nav = 4, core = 5 } -- 슬롯 그림 칸의 종류 차례
-local SPRITE = { Glow = 30, Star = 31, Rays = 32, Streak = 33, Burst = 34 } -- 슬롯 그림의 빛 칸
+-- 슬롯 그림의 빛 칸: 실루엣 칸(종류 6 × 모양 Catalog.Shapes) 바로 뒤에 이 차례로. Catalog.SlotSprites 가 있으면 거기 적힌 자리·크기
+local SPRITE_ORDER = { Glow = 0, Star = 1, Rays = 2, Streak = 3, Burst = 4 }
+local TIER = Config.Parts.Tier
 local CONFETTI = { GOLD, C.Pink, C.Cyan, C.Green, WHITE }
 
 -- 배치 (GachaUi 결과 판 900x610 안의 픽셀). 결과 판 위쪽 0~68 은 제목·개수, 아래 486~ 는 축하·지금 부품·확인 버튼
@@ -122,36 +128,51 @@ local SKIP_FINISH = 0.35
 local POP_BUDGET = 200 -- 한꺼번에 떠 있는 터짐 조각(반짝이·불똥·색종이·% 글자) 상한: 10회에 높은 레어도가 몰려도 폰에서 가볍게
 local POP_LIFE = 1.4 -- 터짐 조각이 떠 있는 시간 (색종이가 가장 김)
 local POP_MIN = 0.2 -- 상한에 걸려도 이만큼은 터짐
--- 레어도별 (일반 · 희귀 · 영웅 · 전설): 멈추는 데 걸리는 시간. 뜸은 멈춘 뒤 LUCKY 사다리가 들임
-local DECEL = { 0.8, 0.85, 0.9, 1.0 }
-local DECEL_TEN = { 0.45, 0.5, 0.55, 0.6 }
--- LUCKY 사다리 (멈춘 뒤): count = 1/1 부터 일반 범위를 세는 시간, 단계(1 희귀 · 2 영웅 · 3 전설)마다 slam = LUCKY 가 박히고
--- 숫자가 다음 자릿수로 뛴 뒤 숨, climb = 그 범위에서 숫자가 오르는 시간, ticks = 그동안 숫자가 바뀌는 횟수(단계 0~3)
-local LADDER = { count = 0.55, slam = { 0.28, 0.32, 0.4 }, climb = { 0.45, 0.55, 0.7 }, ticks = { 9, 10, 11, 12 } }
-local LADDER_TEN = { count = 0.28, slam = { 0.12, 0.14, 0.18 }, climb = { 0.25, 0.3, 0.4 }, ticks = { 4, 4, 5, 6 } }
-local LOCK = { 0.12, 0.2, 0.28, 0.35 } -- 끝 숫자에 선 뒤 공개까지 (레어도별)
-local LOCK_TEN = { 0.05, 0.08, 0.12, 0.18 }
-local FINISH = { 0.55, 0.6, 0.75, 0.85 } -- 마지막 공개 뒤 확인 버튼까지 (가장 높은 레어도별)
-local FINISH_TEN = { 0.45, 0.5, 0.6, 0.7 }
-local COUNTER_SIZE = { 46, 52, 58, 66 } -- 1회 숫자 글자 크기 (LUCKY 단계마다 커짐)
-local DARK_STAGE = { 0, 0.3, 0.55 } -- LUCKY 단계마다 둘레가 어두워지는 정도 (1회)
-local DARK_STAGE_TEN = { 0, 0.2, 0.4 }
-local LUCKY_TILT = { -9, 7, -5 } -- 1회 LUCKY 글자 기울기 (단계마다 번갈아)
--- 공개 효과 (레어도가 높을수록 큼). rings 빛 고리 · sparks 반짝이 · streaks 불똥 · confetti 색종이 · twinkles 둘레에 반짝이는 별 ·
--- rays 뒤에 도는 빛살 겹 수 · burst 전설 폭발 별 · flash 판 전체 번쩍임 세기 · shake 흔들림(px) · banner 띠 글자(10회 전설:
--- 1회는 LUCKY 사다리가 레어도를 알려 줌)
+-- 레어도별 (일반 · 고급 · 희귀 · 초희귀 · 영웅 · 신화 · 전설): 멈추는 데 걸리는 시간. 뜸은 멈춘 뒤 LUCKY 사다리가 들임
+local DECEL = { 0.8, 0.82, 0.85, 0.88, 0.9, 0.95, 1.0 }
+local DECEL_TEN = { 0.45, 0.47, 0.5, 0.52, 0.55, 0.58, 0.6 }
+-- LUCKY 사다리 (멈춘 뒤): count = 1/1 부터 일반 범위를 세는 시간, 단계(1 고급 … 6 전설)마다 slam = LUCKY 가 박히고
+-- 숫자가 다음 단계로 뛴 뒤 숨, climb = 그 범위에서 숫자가 오르는 시간, ticks = 그동안 숫자가 바뀌는 횟수(단계 0~6).
+-- Nick 12-11 "아이템 숫자 올라가는것도 좀 더 천천히 올라가게": 숫자 한 번에 약 0.1초 (전에는 count 0.55 · climb 0.45~0.7, 약 0.05초).
+-- 1회 확인 버튼까지 어림: 일반 4초 · 고급 5 · 희귀 6.5 · 초희귀 8 · 영웅 9.5 · 신화 11 · 전설 13초 (누르면 바로 멈춤)
+local LADDER = { count = 1.0, slam = { 0.3, 0.32, 0.35, 0.38, 0.42, 0.5 }, climb = { 0.8, 0.85, 0.9, 1.0, 1.1, 1.25 }, ticks = { 10, 10, 10, 11, 11, 12, 13 } }
+local LADDER_TEN = { count = 0.45, slam = { 0.12, 0.13, 0.14, 0.16, 0.18, 0.2 }, climb = { 0.4, 0.42, 0.45, 0.5, 0.55, 0.6 }, ticks = { 5, 5, 5, 5, 6, 6, 7 } }
+local LOCK = { 0.12, 0.16, 0.2, 0.24, 0.28, 0.32, 0.35 } -- 끝 숫자에 선 뒤 공개까지 (레어도별)
+local LOCK_TEN = { 0.05, 0.06, 0.08, 0.1, 0.12, 0.15, 0.18 }
+local FINISH = { 0.55, 0.6, 0.7, 0.8, 0.95, 1.1, 1.3 } -- 마지막 공개 뒤 확인 버튼까지 (가장 높은 레어도별. 도장·폭죽이 보일 틈)
+local FINISH_TEN = { 0.45, 0.48, 0.5, 0.55, 0.6, 0.7, 0.8 }
+local COUNTER_SIZE = { 44, 47, 50, 54, 58, 62, 68 } -- 1회 숫자 글자 크기 (LUCKY 단계마다 커짐)
+local DARK_STAGE = { 0, 0, 0.2, 0.35, 0.48, 0.6 } -- LUCKY 단계마다 둘레가 어두워지는 정도 (1회. 초희귀부터)
+local DARK_STAGE_TEN = { 0, 0, 0.12, 0.22, 0.32, 0.42 }
+local LUCKY_TILT = { -9, 7, -5, 8, -6, 4 } -- 1회 LUCKY 글자 기울기 (단계마다 번갈아)
+-- 공개 효과 (레어도가 높을수록 큼, 일반부터 전설까지 일곱 줄). rings 빛 고리 · sparks 반짝이 · streaks 불똥 · confetti 색종이 ·
+-- twinkles 둘레에 반짝이는 별 · rays 뒤에 도는 빛살 겹 수 · burst 폭발 별 · flash 판 전체 번쩍임 세기 · shake 흔들림(px) ·
+-- banner 띠 글자(10회, 그 레어도 이름: 1회는 도장이 알려 줌).
+-- 단계마다 하나씩 더해지는 효과 (Nick 12-11 "각 단계별 아이템 당첨 이펙트 화려하게"): stamp 레어도 도장 글자 크기('희귀!') ·
+-- pillars 카드 뒤에 솟는 빛기둥 수 · orbit 카드 둘레를 도는 별 수 · edge 판 둘레가 레어도 색으로 빛나는 세기 ·
+-- fireworks 판 여기저기 터지는 폭죽 수 · rain 위에서 쏟아지는 금빛 조각 수 · shimmer 카드 테두리가 반짝임.
+-- 터짐 조각(sparks·streaks·confetti·fireworks·rain)은 POP_BUDGET 안에서만 (폰 사양)
 local FX = {
 	{ rings = 1, sparks = 10, streaks = 0, confetti = 0, twinkles = 0, rays = 0, burst = false, flash = 0, shake = 0 },
-	{ rings = 2, sparks = 16, streaks = 6, confetti = 0, twinkles = 2, rays = 1, burst = false, flash = 0, shake = 0 },
-	{ rings = 3, sparks = 24, streaks = 12, confetti = 22, twinkles = 4, rays = 1, burst = false, flash = 0.5, shake = 5 },
-	{ rings = 4, sparks = 34, streaks = 18, confetti = 40, twinkles = 7, rays = 2, burst = true, flash = 0.85, shake = 10 },
+	{ rings = 2, sparks = 16, streaks = 6, confetti = 0, twinkles = 2, rays = 1, burst = false, flash = 0, shake = 0, stamp = 34 },
+	{ rings = 3, sparks = 22, streaks = 10, confetti = 16, twinkles = 4, rays = 1, burst = false, flash = 0.3, shake = 3, stamp = 40, pillars = 1 },
+	{ rings = 3, sparks = 26, streaks = 12, confetti = 22, twinkles = 5, rays = 1, burst = false, flash = 0.4, shake = 4, stamp = 44, pillars = 1, orbit = 3 },
+	{ rings = 4, sparks = 30, streaks = 14, confetti = 30, twinkles = 6, rays = 2, burst = false, flash = 0.55, shake = 6, stamp = 50, pillars = 3, orbit = 4, edge = 0.6 },
+	{ rings = 4, sparks = 34, streaks = 16, confetti = 36, twinkles = 7, rays = 2, burst = true, flash = 0.7, shake = 8, stamp = 56, pillars = 3, orbit = 5, edge = 0.8, fireworks = 3 },
+	{ rings = 5, sparks = 38, streaks = 18, confetti = 44, twinkles = 8, rays = 3, burst = true, flash = 0.9, shake = 11, stamp = 64, pillars = 5, orbit = 6, edge = 1, fireworks = 5, rain = 36, shimmer = true },
 }
 local FX_TEN = {
 	{ rings = 1, sparks = 4, streaks = 0, confetti = 0, twinkles = 0, rays = 0, burst = false, flash = 0, shake = 0 },
-	{ rings = 1, sparks = 7, streaks = 3, confetti = 0, twinkles = 0, rays = 1, burst = false, flash = 0, shake = 0 },
-	{ rings = 2, sparks = 11, streaks = 6, confetti = 10, twinkles = 2, rays = 1, burst = false, flash = 0, shake = 3 },
-	{ rings = 3, sparks = 18, streaks = 10, confetti = 24, twinkles = 4, rays = 2, burst = true, flash = 0.6, shake = 7, banner = true },
+	{ rings = 1, sparks = 6, streaks = 2, confetti = 0, twinkles = 0, rays = 1, burst = false, flash = 0, shake = 0 },
+	{ rings = 2, sparks = 8, streaks = 4, confetti = 6, twinkles = 2, rays = 1, burst = false, flash = 0, shake = 0, pillars = 1 },
+	{ rings = 2, sparks = 10, streaks = 5, confetti = 8, twinkles = 2, rays = 1, burst = false, flash = 0, shake = 2, pillars = 1, orbit = 2 },
+	{ rings = 2, sparks = 12, streaks = 6, confetti = 12, twinkles = 3, rays = 1, burst = false, flash = 0.25, shake = 3, pillars = 1, orbit = 3, edge = 0.5, banner = true },
+	{ rings = 3, sparks = 15, streaks = 8, confetti = 18, twinkles = 4, rays = 2, burst = true, flash = 0.45, shake = 5, pillars = 1, orbit = 3, edge = 0.7, fireworks = 2, banner = true },
+	{ rings = 3, sparks = 16, streaks = 8, confetti = 20, twinkles = 4, rays = 2, burst = true, flash = 0.6, shake = 7, pillars = 1, orbit = 3, edge = 1, fireworks = 3, rain = 16, shimmer = true, banner = true },
 }
+-- 레어도 도장·띠 글자 (공개 때): 일반은 없음
+local TIER_SHOUT = { "", "고급!", "희귀!", "초희귀!", "영웅!", "신화!", "전설!" }
+local FIREWORK_SPARKS = 10 -- 폭죽 하나의 반짝이 수 (10회는 6)
 
 -- 층 (결과 판의 자식끼리): 판 → 어둡게 → 뒤 빛 → 릴 칸(공개되면 결과 카드, 1/N 숫자 포함) → 앞 효과 → LUCKY·띠 글자 → 건너뛰기 버튼
 local Z_DARK = 2
@@ -193,6 +214,16 @@ end
 
 local function shapeIndex(typeId: string, shape: number): number
 	return (ART_ORDER[typeId] or 0) * Catalog.Shapes + (math.clamp(math.floor(shape), 1, Catalog.Shapes) - 1)
+end
+
+-- 슬롯 그림에서 빛 조각 kind 의 자리와 크기
+local function spriteRect(kind: string): (Vector2, Vector2)
+	local custom = (Catalog :: any).SlotSprites
+	local rect = if type(custom) == "table" then custom[kind] else nil
+	if type(rect) == "table" then
+		return Vector2.new(rect[1], rect[2]), Vector2.new(rect[3], rect[3])
+	end
+	return artRect(#Config.Parts.Types * Catalog.Shapes + (SPRITE_ORDER[kind] or 0))
 end
 
 -- 효과음. 뽑기 소리(Nick 12-10 효과음 묶음 Config.SfxBank: SpinLoop·ReelStop·Tick·Lucky·Reveal…)가 있으면 그 이름으로,
@@ -237,22 +268,29 @@ local function spinLoop(show: any, on: boolean)
 end
 
 -- 공개 소리: 레어도가 높을수록 화려하게 (10회 일반은 멈출 때 딸깍만)
-local REVEAL_SOUNDS = { "RevealCommon", "RevealRare", "RevealEpic", "RevealLegend" }
+-- 소리는 네 가지 (일반·희귀·영웅·전설)를 일곱 단계가 나눠 씀: 새 단계(고급·초희귀·신화)는 아래 단계 소리를 조금 높게
+local REVEAL_SOUNDS = { "RevealCommon", "RevealCommon", "RevealRare", "RevealRare", "RevealEpic", "RevealEpic", "RevealLegend" }
+local REVEAL_PITCH = { 1, 1.15, 1, 1.12, 1, 1.1, 1 }
+
+local function revealName(rarity: number): (string, number)
+	local r = math.clamp(rarity, 1, #REVEAL_SOUNDS)
+	return REVEAL_SOUNDS[r], REVEAL_PITCH[r]
+end
 
 local function revealSound(show: any, rarity: number)
 	if show.ten and rarity <= 1 then
 		return
 	end
-	local name = REVEAL_SOUNDS[math.clamp(rarity, 1, 4)]
+	local name, pitch = revealName(rarity)
 	if hasSound(name) then
-		sound(name)
-	elseif rarity >= 3 then
+		sound(name, nil, if pitch ~= 1 then pitch else nil)
+	elseif rarity >= TIER.Epic then
 		State.emit("Sound", "Combo")
-		if rarity >= 4 then
+		if rarity >= TIER.Legend then
 			State.emit("Sound", "MissionSuccess")
 		end
 	else
-		State.emit("Sound", if rarity == 2 and not show.ten then "Combo" else "MissionSuccess")
+		State.emit("Sound", if rarity >= TIER.Rare and not show.ten then "Combo" else "MissionSuccess")
 	end
 end
 
@@ -265,7 +303,7 @@ local function tick(pitch: number?)
 	end
 end
 
--- 레어도 rarity 부품들의 1/N 가장 작은 값 · 가장 큰 값 (일반 1/7~1/60 · 희귀 1/100~ · 영웅 1/1,000~ · 전설 1/100,000~)
+-- 레어도 rarity 부품들의 1/N 가장 작은 값 · 가장 큰 값 (일반 1/8~1/48 · 고급 1/50~ · 희귀 1/100~ · 초희귀 1/450~ · 영웅 1/2,000~ · 신화 1/30,000~ · 전설 1/1,000,000~)
 local function tierRange(rarity: number): (number, number)
 	local list = ranges
 	if list == nil then
@@ -394,7 +432,7 @@ end
 -- ------------------------------------------------------------ 빛 조각 (슬롯 그림이 없으면 Frame)
 local function sprite(parent: Instance, name: string, kind: string, color: Color3, px: number, opacity: number, z: number): GuiObject
 	if hasArt() then
-		local offset, size = artRect(SPRITE[kind])
+		local offset, size = spriteRect(kind)
 		return Ui.make("ImageLabel", {
 			Name = name,
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -592,7 +630,7 @@ local function flash(parent: Instance, x: number, y: number, w: number, h: numbe
 	dispose(light, life + 0.05)
 end
 
--- '전설!' 띠 글자 (10회): 왼쪽에서 쾅 들어와 잠깐 멈췄다가 오른쪽으로 빠짐
+-- 레어도 띠 글자 (10회, '영웅!'·'신화!'·'전설!'): 왼쪽에서 쾅 들어와 잠깐 멈췄다가 오른쪽으로 빠짐
 local function banner(show: any, text: string, color: Color3, y: number)
 	local band = Ui.frame(show.layer, "Banner", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -684,7 +722,7 @@ end
 local function luckyLabel(show: any, stage: number, x: number, y: number, big: boolean): TextLabel
 	local color = rarityColor(stage + 1)
 	local text = "LUCKY" .. string.rep("!", stage)
-	local size = if big then 44 + 12 * stage else 16 + 3 * stage
+	local size = if big then 40 + 7 * stage else math.floor(15 + 1.5 * stage) -- 1회 47(고급) … 82(전설)
 	local label = Ui.label(show.layer, "Lucky", text, size, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(x, y),
@@ -718,6 +756,141 @@ local function luckyLabel(show: any, stage: number, x: number, y: number, big: b
 	end)
 	dispose(label, hold + 0.36)
 	return label
+end
+
+-- ------------------------------------------------------------ 단계별 공개 효과 (Nick 12-11 "각 단계별 아이템 당첨 이펙트 화려하게")
+-- 레어도 도장 (1회, 고급부터): '희귀!' 같은 글자가 릴 창 위쪽에 비스듬히 꽝 찍혔다가 떠오르며 사라짐. 레어도가 높을수록 큼
+local function stamp(show: any, reel: any, rarity: number, size: number)
+	local color = rarityColor(rarity)
+	local text = Lang.t(TIER_SHOUT[math.clamp(rarity, 1, #TIER_SHOUT)])
+	if text == "" then
+		return
+	end
+	local x, y = reel.center.X, reel.center.Y - reel.height * 0.5 + 34
+	local label = Ui.label(show.layer, "Stamp", text, Ui.fitText(text, size, math.floor(size * 0.6), 280), {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(300, size + 16),
+		TextColor3 = color:Lerp(WHITE, 0.35),
+		TextStrokeTransparency = 1,
+		Rotation = -8,
+		ZIndex = Z_BANNER,
+	})
+	local outline = Ui.make("UIStroke", {
+		Color = color:Lerp(DARK, 0.55),
+		Thickness = 3,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+		Parent = label,
+	})
+	local slam = Ui.make("UIScale", { Scale = 2.6, Parent = label })
+	Ui.tween(slam, 0.2, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local hold = 0.55 + 0.05 * rarity
+	task.delay(hold, function()
+		if label.Parent then
+			Ui.tween(label, 0.35, { Position = UDim2.fromOffset(x, y - 40), TextTransparency = 1 })
+			Ui.tween(outline, 0.35, { Transparency = 1 })
+		end
+	end)
+	dispose(label, hold + 0.4)
+end
+
+-- 빛기둥 (희귀부터): 카드 뒤에서 위아래로 솟는 빛줄기. 확인을 누를 때까지 숨 쉬듯 남음. 영웅부터 양옆에 가는 줄이 더 섬
+local function pillars(show: any, reel: any, color: Color3, count: number)
+	local cx, cy = reel.center.X, reel.center.Y
+	local tall = if show.ten then 230 else 600
+	local wide = if show.ten then 30 else 84
+	for i = 1, count do
+		local side = math.floor(i / 2) * (if i % 2 == 0 then -1 else 1) -- 0, -1, 1, -2, 2
+		local thick = wide * (if i == 1 then 1 else 0.45)
+		local beam = sprite(show.layer, "Pillar", "Streak", (if i == 1 then color else GOLD):Lerp(WHITE, 0.3), 1, 0.6, Z_BACK)
+		beam.Rotation = 90
+		beam.Position = UDim2.fromOffset(cx + side * wide * 0.95, cy)
+		beam.Size = UDim2.fromOffset(tall * 0.15, thick)
+		Ui.tween(beam, 0.3, { Size = UDim2.fromOffset(tall, thick) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		table.insert(show.spinners, { obj = beam, speed = 0, pulse = 0.3, base = 0.5, phase = i * 1.3 })
+	end
+end
+
+-- 카드 둘레를 도는 별 (초희귀부터): 확인을 누를 때까지 카드 둘레를 돎 (stepShow 가 자리를 옮김)
+local function orbiters(show: any, reel: any, color: Color3, count: number)
+	local w, h = reel.rect[3], reel.rect[4]
+	for i = 1, count do
+		local star = sprite(show.layer, "Orbit", "Star", if i % 2 == 0 then GOLD else color:Lerp(WHITE, 0.4), if show.ten then 12 else 20, 1, Z_FRONT)
+		local orbit = { cx = reel.center.X, cy = reel.rect[2] + h / 2, rx = w * 0.6, ry = h * 0.56, phase = i / count * math.pi * 2, rate = 1.5 }
+		star.Position = UDim2.fromOffset(orbit.cx + math.cos(orbit.phase) * orbit.rx, orbit.cy + math.sin(orbit.phase) * orbit.ry)
+		table.insert(show.spinners, { obj = star, speed = 90, orbit = orbit })
+	end
+end
+
+-- 판 둘레 빛 (영웅부터): 결과 판 테두리가 그 레어도 색으로 숨 쉬듯 빛남. 판에 하나 (더 높은 레어도가 나오면 색·세기만 바꿈)
+local function edgeGlow(show: any, rarity: number, strength: number)
+	local color = rarityColor(rarity)
+	local edge = show.edge
+	if edge == nil or edge.frame.Parent == nil then
+		local frame = Ui.frame(show.layer, "EdgeGlow", {
+			Position = UDim2.fromOffset(4, 4),
+			Size = UDim2.new(1, -8, 1, -8),
+			ZIndex = Z_BACK,
+		})
+		Ui.corner(frame, 12)
+		local stroke = Ui.stroke(frame, color, 6, 1)
+		edge = { frame = frame, stroke = stroke, rarity = 0, spin = { stroke = stroke, speed = 0, pulse = 0.5, base = 0.5, phase = 0 } }
+		show.edge = edge
+		table.insert(show.spinners, edge.spin)
+	end
+	if rarity > edge.rarity then
+		edge.rarity = rarity
+		edge.stroke.Color = color:Lerp(WHITE, 0.15)
+		edge.spin.base = 0.25 + 0.45 * strength
+	end
+end
+
+-- 폭죽 (신화부터): 판 여기저기에서 작은 고리와 반짝이가 차례로 터짐. sparks = 폭죽 하나의 반짝이 수 (상한에 맞춰 줄인 값)
+local function fireworks(show: any, color: Color3, count: number, sparks: number)
+	for i = 1, count do
+		task.delay(0.25 + (i - 1) * 0.22, function()
+			if active ~= show or not show.alive() then
+				return
+			end
+			local x, y = rng:NextNumber(110, 790), rng:NextNumber(96, 330)
+			local main = if i % 2 == 0 then GOLD else color:Lerp(WHITE, 0.2)
+			ring(show.layer, main, x, y, 14, if show.ten then 110 else 160, 0.5, 3)
+			for k = 1, sparks do
+				spark(show.layer, if k % 2 == 0 then WHITE else main, x, y, k / sparks * math.pi * 2 + rng:NextNumber(-0.2, 0.2),
+					rng:NextNumber(46, 96) * (if show.ten then 0.8 else 1.2), rng:NextNumber(10, 16), rng:NextNumber(0.5, 0.8))
+			end
+			tick(1.3 + 0.1 * i)
+		end)
+	end
+end
+
+-- 금빛 비 (전설): 위에서 금빛·흰빛 조각이 판 가득 쏟아져 내림
+local function rain(show: any, color: Color3, count: number)
+	for i = 1, count do
+		local x = rng:NextNumber(30, 870)
+		local piece = Ui.frame(show.layer, "Rain", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x, -16),
+			Size = UDim2.fromOffset(rng:NextInteger(5, 8), rng:NextInteger(10, 16)),
+			Rotation = rng:NextNumber(0, 180),
+			BackgroundColor3 = if i % 3 == 0 then WHITE elseif i % 3 == 1 then GOLD else color,
+			BackgroundTransparency = 0,
+			ZIndex = Z_FRONT,
+			Visible = false,
+		})
+		local wait = rng:NextNumber(0, 0.9)
+		local life = rng:NextNumber(1.1, 1.7)
+		task.delay(wait, function()
+			if piece.Parent then
+				piece.Visible = true
+				Ui.tween(piece, life, {
+					Position = UDim2.fromOffset(x + rng:NextNumber(-70, 70), 630),
+					Rotation = piece.Rotation + rng:NextNumber(300, 600),
+				}, Enum.EasingStyle.Linear)
+			end
+		end)
+		dispose(piece, wait + life + 0.05)
+	end
 end
 
 -- 릴 양옆 세로 줄 (판 그림 대신, Nick "세로 줄만 양옆에"): 가운데가 밝고 위아래 끝은 사라짐. 1회·작은 릴은 줄 뒤 번진 빛도
@@ -1002,7 +1175,8 @@ local function landedItem(reel: any): Frame?
 end
 
 local function fxOf(show: any, rarity: number): any
-	return (if show.ten then FX_TEN else FX)[math.clamp(rarity, 1, 4)]
+	local list = if show.ten then FX_TEN else FX
+	return list[math.clamp(rarity, 1, #list)]
 end
 
 -- ------------------------------------------------------------ 흔들림 · 어둠
@@ -1015,7 +1189,7 @@ local function shake(show: any, amp: number, seconds: number)
 	end
 end
 
--- 둘레가 어두워짐 (영웅 이상의 LUCKY): 판에 하나 (10회에 여러 칸이 함께 숨 고르면 더 진한 쪽으로, 모두 열리면 걷힘)
+-- 둘레가 어두워짐 (초희귀 이상의 LUCKY): 판에 하나 (10회에 여러 칸이 함께 숨 고르면 더 진한 쪽으로, 모두 열리면 걷힘)
 local function darken(show: any, reel: any, level: number, seconds: number)
 	local shade = show.shade
 	if shade == nil or shade.Parent == nil then
@@ -1090,7 +1264,7 @@ local function counterFlash(show: any, reel: any, color: Color3, opacity: number
 	vanish(glow, 0.38, 0.07)
 end
 
--- 멈춘 뒤 할 일 표: 1/1 부터 일반 범위를 셈 → (희귀 이상) LUCKY 마다 다음 레어도 범위의 가장 작은 1/N 으로 뛰고 다시 오름 →
+-- 멈춘 뒤 할 일 표: 1/1 부터 일반 범위를 셈 → (고급 이상) LUCKY 마다 다음 레어도 범위의 가장 작은 1/N 으로 뛰고 다시 오름 →
 -- 끝 숫자(이 부품의 1/N)에 섬 → 공개. 숫자는 처음엔 빠르게, 끝으로 갈수록 천천히 바뀜 (타탁타탁)
 local function ladder(show: any, reel: any, t: number)
 	local spec = if show.ten then LADDER_TEN else LADDER
@@ -1133,17 +1307,18 @@ end
 local function countUp(show: any, reel: any, event: any)
 	local first = event.step == 0
 	setCounter(show, reel, event.value, event.stage, if first then 1.3 elseif show.ten then 1.06 else 1.12)
-	tick(1 + 0.1 * event.stage + 0.2 * event.step / math.max(event.steps, 1))
+	tick(1 + 0.07 * event.stage + 0.2 * event.step / math.max(event.steps, 1))
 	if not show.ten and not first then
 		local color = if event.stage == 0 then WHITE else rarityColor(event.stage + 1)
 		local side = if rng:NextNumber() < 0.5 then -1 else 1
 		local x = reel.counterAt.X + side * (counterHalf(reel) + rng:NextNumber(4, 26))
-		percentPop(show, x, reel.counterAt.Y + rng:NextNumber(-10, 10), 1, color, 44, 16 + 2 * event.stage, "up", Z_BACK)
+		percentPop(show, x, reel.counterAt.Y + rng:NextNumber(-10, 10), 1, color, 44, 16 + event.stage, "up", Z_BACK)
 	end
 end
 
--- LUCKY! (stage 1 희귀 · 2 영웅 · 3 전설): 글자가 꽝, % 가 사방으로 팍팍, 숫자가 다음 자릿수로 뛰고, 줄·외곽선이 그 레어도 색,
--- 뒤 빛이 커지고 실루엣이 떨림, 영웅부터 둘레가 어두워지고 흔들림. 마지막 단계(영웅 이상)에는 빛이 가운데로 빨려 듦
+-- LUCKY! (stage 1 고급 · 2 희귀 · 3 초희귀 · 4 영웅 · 5 신화 · 6 전설): 글자가 꽝, % 가 사방으로 팍팍, 숫자가 다음 단계로 뛰고,
+-- 줄·외곽선이 그 레어도 색, 뒤 빛이 커지고 실루엣이 떨림, 초희귀부터 둘레가 어두워지고 영웅부터 흔들림.
+-- 마지막 단계(희귀 이상)에는 빛이 가운데로 빨려 듦 (레어도가 높을수록 많이)
 local function lucky(show: any, reel: any, stage: number, value: number)
 	local ten = show.ten
 	local color = rarityColor(stage + 1)
@@ -1155,8 +1330,8 @@ local function lucky(show: any, reel: any, stage: number, value: number)
 		reel.luckyLabel:Destroy() -- 앞 단계 글자가 아직 떠 있으면 새 글자만 (겹쳐 보이지 않게)
 	end
 	reel.luckyLabel = luckyLabel(show, stage, cx, if ten then cy - 6 else cy - 10, not ten)
-	percentPop(show, reel.counterAt.X, reel.counterAt.Y, if ten then 3 + stage else 8 + 5 * stage, color,
-		if ten then 56 else 170 + 50 * stage, if ten then 13 else 22 + 5 * stage, "side", if ten then Z_FRONT else Z_BACK, counterHalf(reel))
+	percentPop(show, reel.counterAt.X, reel.counterAt.Y, if ten then 3 + math.floor(stage / 2) else 8 + 3 * stage, color,
+		if ten then 56 else 170 + 28 * stage, if ten then 13 else 22 + 2.5 * stage, "side", if ten then Z_FRONT else Z_BACK, counterHalf(reel))
 	-- 줄·외곽선·뒤 빛이 그 레어도 색으로
 	local lineColor = color:Lerp(WHITE, 0.25)
 	for _, line in ipairs(reel.lines) do
@@ -1180,23 +1355,24 @@ local function lucky(show: any, reel: any, stage: number, value: number)
 		reel.holdGlow = holdGlow
 	end
 	tintSprite(holdGlow, color)
-	local glowSize = reel.height * (0.75 + 0.35 * stage)
+	local glowSize = reel.height * (0.75 + 0.18 * stage)
 	Ui.tween(holdGlow, 0.35, { Size = UDim2.fromOffset(glowSize, glowSize) })
-	reel.tremble = (if ten then 0.7 else 1.2) * stage
+	reel.tremble = (if ten then 0.35 else 0.6) * stage
 	reel.bump.Scale = 1.05
 	Ui.tween(reel.bump, 0.2, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	-- 영웅부터 둘레가 어두워지고 흔들림
-	local dark = (if ten then DARK_STAGE_TEN else DARK_STAGE)[math.clamp(stage, 1, 3)]
+	-- 초희귀부터 둘레가 어두워지고, 영웅부터 흔들림 (10회는 신화부터)
+	local darkList = if ten then DARK_STAGE_TEN else DARK_STAGE
+	local dark = darkList[math.clamp(stage, 1, #darkList)]
 	if dark > 0 then
 		darken(show, reel, dark, 0.3)
 	end
-	if stage >= 2 and (not ten or stage >= 3) then
-		shake(show, if ten then 3 else 2 + 2.5 * (stage - 1), 0.3)
+	if stage >= TIER.Epic - 1 and (not ten or stage >= TIER.Mythic - 1) then
+		shake(show, if ten then 3 else 2 + 1.25 * (stage - 2), 0.3) -- 1회: 영웅 4.5 · 신화 5.75 · 전설 7
 	end
-	-- 마지막 단계(영웅 이상): 빛이 가운데로 빨려 듦
-	if stage == reel.rarity - 1 and reel.rarity >= 3 then
+	-- 마지막 단계(희귀 이상): 빛이 가운데로 빨려 듦
+	if stage == reel.rarity - 1 and reel.rarity >= TIER.Rare then
 		local hold = math.max(reel.revealAt - (os.clock() - show.t0), 0.3)
-		local count = if ten then 6 else 10
+		local count = if ten then 6 else 6 + 2 * (reel.rarity - TIER.Rare) -- 1회: 희귀 6 … 전설 14
 		for i = 1, count do
 			local angle = i / count * math.pi * 2
 			local star = sprite(show.layer, "Spark", "Star", if i % 2 == 0 then color else GOLD, if ten then 14 else 22, 1, Z_FRONT)
@@ -1207,10 +1383,10 @@ local function lucky(show: any, reel: any, stage: number, value: number)
 		end
 	end
 	if hasSound("Lucky") then
-		sound("Lucky", nil, 1 + 0.125 * (stage - 1)) -- 갈수록 높게 (1 · 1.125 · 1.25)
+		sound("Lucky", nil, 1 + 0.1 * (stage - 1)) -- 갈수록 높게 (1 · 1.1 · … · 1.5)
 	else
-		State.emit("Sound", "Combo", { pitch = 0.85 + 0.15 * stage })
-		if stage >= 2 and not ten then
+		State.emit("Sound", "Combo", { pitch = 0.85 + 0.08 * stage })
+		if stage >= TIER.Epic - 1 and not ten then
 			State.emit("Sound", "ItemUse")
 		end
 	end
@@ -1227,7 +1403,7 @@ local function lockCounter(show: any, reel: any, quick: boolean)
 	if quick then
 		return
 	end
-	if rarity >= 2 then
+	if rarity >= TIER.Uncommon then
 		counterFlash(show, reel, rarityColor(rarity), if show.ten then 0.45 else 0.8)
 	end
 	tick(0.75)
@@ -1259,9 +1435,15 @@ local function burst(show: any, reel: any, quick: boolean)
 	local layer = show.layer
 	local scale = if quick then 0.5 else 1
 	local confettiCount = if quick then 0 else fx.confetti
-	local room = popScale(show, math.floor(fx.sparks * scale) + math.floor(fx.streaks * scale) + confettiCount)
+	-- 폭죽·금빛 비도 터짐 조각 상한(POP_BUDGET) 안에서 (건너뛰기에서는 없음)
+	local fireSparks = if show.ten then 6 else FIREWORK_SPARKS
+	local fireCount = if quick then 0 else (fx.fireworks or 0)
+	local rainCount = if quick then 0 else (fx.rain or 0)
+	local room = popScale(show, math.floor(fx.sparks * scale) + math.floor(fx.streaks * scale) + confettiCount + fireCount * fireSparks + rainCount)
 	scale *= room
 	confettiCount = math.floor(confettiCount * room)
+	fireSparks = math.floor(fireSparks * room)
+	rainCount = math.floor(rainCount * room)
 	-- 고리
 	for i = 1, fx.rings do
 		local ringColor = if i == 1 then color elseif i == 2 then GOLD else WHITE
@@ -1289,30 +1471,54 @@ local function burst(show: any, reel: any, quick: boolean)
 			confetti(layer, cx, cy, confettiCount, if show.ten then 150 else 260, color)
 		end
 		if fx.shake > 0 then
-			shake(show, fx.shake, if rarity >= 4 then 0.45 else 0.3)
+			shake(show, fx.shake, if rarity >= TIER.Mythic then 0.45 else 0.3)
 		end
 		if fx.flash > 0 then
-			flash(layer, 0, 0, 900, 610, fx.flash, if rarity >= 4 then 0.55 else 0.4, Z_FRONT, 12)
+			flash(layer, 0, 0, 900, 610, fx.flash, if rarity >= TIER.Mythic then 0.55 else 0.4, Z_FRONT, 12)
 		end
 		if fx.banner and rarity > show.bannerRarity then -- 10회: 더 높은 레어도가 나올 때만 다시
 			show.bannerRarity = rarity
-			banner(show, Lang.t("전설!"), color, 40)
+			banner(show, Lang.t(TIER_SHOUT[rarity]), color, 40)
 		end
+		if fireCount > 0 and fireSparks > 0 then
+			fireworks(show, color, fireCount, fireSparks)
+		end
+		if rainCount > 0 then
+			rain(show, color, rainCount)
+		end
+	end
+	-- 단계별 효과 (건너뛰어도 남는 것): 레어도 도장(1회) · 빛기둥 · 둘레를 도는 별 · 판 둘레 빛 · 테두리 반짝임
+	if fx.stamp and not show.ten then
+		stamp(show, reel, rarity, fx.stamp)
+	end
+	if fx.pillars then
+		pillars(show, reel, color, fx.pillars)
+	end
+	if fx.orbit then
+		orbiters(show, reel, color, fx.orbit)
+	end
+	if fx.edge then
+		edgeGlow(show, rarity, fx.edge)
+	end
+	if fx.shimmer then
+		table.insert(show.spinners, { stroke = reel.edge, speed = 0, shimmer = color, phase = rng:NextNumber(0, 6) })
 	end
 	-- 뒤에 남아 도는 빛살·빛 (확인을 누를 때까지)
 	local w, h = reel.rect[3], reel.rect[4]
 	local big = math.max(w, h)
-	if rarity >= 2 then
+	if rarity >= TIER.Uncommon then
 		local glow = sprite(layer, "Glow", "Glow", color, big * (if show.ten then 1.5 else 1.7), 0.55, Z_BACK)
 		glow.Position = UDim2.fromOffset(cx, cy)
 		table.insert(show.spinners, { obj = glow, speed = 0, pulse = 0.5, base = 0.55, phase = rng:NextNumber(0, 6) })
 	end
 	for i = 1, fx.rays do
-		local rays = sprite(layer, "Rays", "Rays", if i == 2 or rarity >= 4 then GOLD else color, big * (if show.ten then 1.45 else 1.9) * (if i == 2 then 1.15 else 1),
-			if rarity >= 3 then 0.75 else 0.4, Z_BACK)
+		-- 겹마다 조금 더 크고 반대로 돎 (셋째 겹은 전설만: 흰빛으로 천천히)
+		local rayColor = if i == 3 then WHITE elseif i == 2 or rarity >= TIER.Legend then GOLD else color
+		local rays = sprite(layer, "Rays", "Rays", rayColor, big * (if show.ten then 1.45 else 1.9) * (1 + 0.15 * (i - 1)),
+			if i == 3 then 0.35 elseif rarity >= TIER.Epic then 0.75 else 0.4, Z_BACK)
 		rays.Position = UDim2.fromOffset(cx, cy)
-		rays.Rotation = if i == 2 then 11.25 else 0
-		table.insert(show.spinners, { obj = rays, speed = if i == 2 then -14 else 20 })
+		rays.Rotation = if i == 2 then 11.25 elseif i == 3 then 22.5 else 0
+		table.insert(show.spinners, { obj = rays, speed = if i == 2 then -14 elseif i == 3 then 8 else 20 })
 	end
 	if fx.burst then
 		local star = sprite(layer, "Burst", "Burst", GOLD, big * (if show.ten then 1.2 else 1.35), 0.55, Z_BACK)
@@ -1408,7 +1614,7 @@ local function reveal(show: any, reel: any, quick: boolean)
 	cell.BackgroundColor3 = color:Lerp(DARK, 0.8)
 	Ui.tween(cell, 0.25, { BackgroundTransparency = 0 })
 	reel.edge.Color = color
-	reel.edge.Thickness = if rarity >= 3 then 3 else 2
+	reel.edge.Thickness = if rarity >= TIER.Epic then 3 else 2
 	Ui.tween(reel.edge, 0.25, { Transparency = 0 })
 	local big = reel.big
 	reel.rarityLabel.Text = Lang.t(RARITY_NAMES[rarity])
@@ -1431,6 +1637,27 @@ local function reveal(show: any, reel: any, quick: boolean)
 		reel.percent.Font = Ui.Font
 		local subPop = Ui.make("UIScale", { Scale = 0.6, Parent = reel.percent })
 		Ui.tween(subPop, 0.25, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	end
+	-- 특성 표 (Config.Traits, Nick 12-11 "아이템간 특성을 추가할것"): 릴 창 아래쪽에 '추진 +5%' (특성 없는 기본 부품은 없음)
+	local traitInfo = if variant then Traits.get(variant.Trait) else nil
+	if traitInfo and variant then
+		local rgb = traitInfo.Color
+		local traitColor = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		local traitText = Lang.t(traitInfo.Name) .. " +" .. Traits.percentText(Traits.value(traitInfo.Id, variant.Rarity)) .. "%"
+		local tagWidth = if big then 150 else reel.width - 8
+		local traitTag = Ui.label(cell, "TraitTag", traitText, Ui.fitAny(traitText, if big then 16 else 10, if big then 11 else 8, tagWidth - 8), {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.fromOffset(window.Position.X.Offset + reel.width / 2, window.Position.Y.Offset + reel.height - 4),
+			Size = UDim2.fromOffset(tagWidth, if big then 24 else 14),
+			BackgroundColor3 = traitColor:Lerp(DARK, 0.75),
+			BackgroundTransparency = 0.1,
+			TextColor3 = traitColor,
+			TextStrokeTransparency = 1,
+			ZIndex = Z_CELL + 2,
+		})
+		traitTag:SetAttribute("Trait", traitInfo.Id)
+		cell:SetAttribute("Trait", traitInfo.Id)
+		Ui.corner(traitTag, 6)
 	end
 	if result.isNew then
 		local tag = Ui.label(cell, "NewTag", Lang.t("도감 NEW"), if big then 16 else 11, {
@@ -1464,7 +1691,7 @@ local function finish(show: any)
 end
 
 -- 화면을 누르면: 아직 안 열린 릴을 모두 그 칸에 세우고 끝 숫자로 한꺼번에 열기 (효과는 작게, 가장 높은 레어도로 한 번 크게:
--- 희귀 이상이면 그 단계의 LUCKY 글자 하나)
+-- 고급 이상이면 그 단계의 LUCKY 글자 하나)
 local function skipAll(show: any)
 	if show.skipped or show.finished then
 		return
@@ -1491,14 +1718,15 @@ local function skipAll(show: any)
 		if count > 0 then
 			confetti(show.layer, cx, cy, count, if show.ten then 150 else 260, color)
 		end
-		if bestReel.rarity >= 2 then
+		if bestReel.rarity >= TIER.Uncommon then
 			luckyLabel(show, bestReel.rarity - 1, cx, if show.ten then cy - 6 else cy - 10, not show.ten)
 		end
 		if fx.banner and bestReel.rarity > show.bannerRarity then
 			show.bannerRarity = bestReel.rarity
-			banner(show, Lang.t("전설!"), color, 40)
+			banner(show, Lang.t(TIER_SHOUT[bestReel.rarity]), color, 40)
 		end
-		sound(REVEAL_SOUNDS[math.clamp(bestReel.rarity, 1, 4)], if bestReel.rarity >= 3 then "Combo" else "MissionSuccess")
+		local name, pitch = revealName(bestReel.rarity)
+		sound(name, if bestReel.rarity >= TIER.Epic then "Combo" else "MissionSuccess", if pitch ~= 1 then pitch else nil)
 	end
 	show.finishAt = t + SKIP_FINISH
 end
@@ -1529,6 +1757,7 @@ function GachaSlot.play(layer: Frame, opts: any)
 		shadeLevel = 0,
 		shadeHolders = 0,
 		bannerRarity = 0, -- 띠 글자를 띄운 가장 높은 레어도
+		edge = nil, -- 판 둘레 빛 (영웅부터, 하나)
 	}
 	if active and active ~= show then
 		spinLoop(active, false)
@@ -1660,13 +1889,29 @@ local function stepShow(show: any, dt: number)
 	-- 뒤 빛살은 돌고, 빛·별은 숨 쉬듯 밝아졌다 어두워짐
 	for _, spin in ipairs(show.spinners) do
 		local obj = spin.obj
-		if obj.Parent then
+		local stroke = spin.stroke
+		if stroke then
+			-- 테두리 (판 둘레 빛 · 전설 카드 테두리 반짝임): 숨 쉬듯 밝아지거나, 레어도 색과 흰빛 사이를 오감
+			if stroke.Parent then
+				local wave = 0.5 + 0.5 * math.sin(now * 3 + spin.phase)
+				if spin.shimmer then
+					stroke.Color = spin.shimmer:Lerp(WHITE, 0.7 * wave)
+				else
+					stroke.Transparency = 1 - math.clamp(spin.base + (wave - 0.5) * spin.pulse, 0, 1)
+				end
+			end
+		elseif obj.Parent then
 			if spin.speed ~= 0 then
 				obj.Rotation += spin.speed * dt
 			end
 			if spin.pulse then
 				local wave = 0.5 + 0.5 * math.sin(now * (if spin.twinkle then 5 else 2.4) + spin.phase)
 				setOpacity(obj, math.clamp(spin.base + (wave - 0.5) * spin.pulse, 0, 1))
+			end
+			local orbit = spin.orbit
+			if orbit then
+				local angle = orbit.phase + (now - show.t0) * orbit.rate
+				obj.Position = UDim2.fromOffset(orbit.cx + math.cos(angle) * orbit.rx, orbit.cy + math.sin(angle) * orbit.ry)
 			end
 		end
 	end
