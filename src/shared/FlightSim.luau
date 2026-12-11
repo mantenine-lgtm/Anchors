@@ -55,6 +55,7 @@ export type Sim = {
 	fever: number, -- 부품 피버 속도 배율 (1 = 피버 없음). 미션 판정 때 서버가 정함 (Fever.luau)
 	waveScale: number, -- 충격파가 빨라지는 빠르기 배율 (행성 규칙 Wave, 1 = 기본)
 	routeEnd: number, -- 탈출 지점 = 폭발권 밖 (km, 행성 규칙 EscapeKm)
+	holdUntil: number, -- 이 비행 시각까지 미션 가속(boost)이 줄지 않음 (층 돌파 뽑기로 미션이 멈춘 동안, Config.AirGacha. 없으면 -1)
 }
 
 -- 파워 자릿수: 파워가 10배가 되면 1씩 늘어남
@@ -107,6 +108,7 @@ function FlightSim.new(totals: Totals, captainBonus: number, rules: PlanetRules.
 		fever = 1,
 		waveScale = planet.Wave,
 		routeEnd = planet.EscapeKm,
+		holdUntil = -1,
 	}
 end
 
@@ -186,7 +188,9 @@ function FlightSim.step(sim: Sim, missionRate: number?, missionFactor: number?)
 	end
 	local dt = F.Dt
 	sim.vb *= math.exp(FlightSim.rate(sim) * dt)
-	sim.boost *= math.exp(-dt / F.BoostDecayTime)
+	if sim.t >= sim.holdUntil then -- 층 돌파 뽑기로 미션이 멈춘 동안은 줄지 않음
+		sim.boost *= math.exp(-dt / F.BoostDecayTime)
+	end
 	if missionRate ~= nil then
 		FlightSim.applyMission(sim, missionRate, missionFactor)
 	end

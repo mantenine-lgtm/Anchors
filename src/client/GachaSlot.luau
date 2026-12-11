@@ -21,6 +21,8 @@
 -- 한꺼번에 떠 있는 터짐 조각(% 글자 포함)은 POP_BUDGET 개까지, 어둠·띠 글자는 판에 하나씩. 흐려지는 이웃은 그림마다
 -- UIGradient 하나의 Offset 만 옮김(새 객체 없음).
 -- 연출 중 화면을 누르면 바로 모두 멈추고 끝 숫자로 열림. 뽑기 창 왼쪽 칸에도 작은 릴 하나가 천천히 돎 (GachaSlot.idle).
+-- 층 돌파 뽑기(Nick 12-11, client/AirGacha)도 이 연출을 씀: 판 없이 투명한 층에 작은 릴 6개 한 줄 (opts.top), 누르는 칸 없음
+-- (opts.noSkip: 아래 화면을 막지 않게), 둘레 어둠·판 둘레 빛·판 번쩍임은 판 대신 화면 전체에 (opts.screen).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -125,6 +127,8 @@ local SETTLE = 0.16 -- 지나친 만큼 돌아오는 시간
 local TICK_GAP = 0.05 -- 딸깍 소리의 최소 간격
 local TICK_SPEED = 10 -- 이보다 느리게 돌 때 칸이 가운데를 지나면 딸깍
 local SKIP_FINISH = 0.35
+local SCREEN_FLASH = 0.6 -- 투명한 층(opts.screen)이면 판 번쩍임 대신 화면 전체가 이 배만큼 옅게 번쩍임
+local SCREEN_DARK = 0.8 -- 같은 때 둘레 어둠도 화면 전체에 이 배만큼
 local POP_BUDGET = 200 -- 한꺼번에 떠 있는 터짐 조각(반짝이·불똥·색종이·% 글자) 상한: 10회에 높은 레어도가 몰려도 폰에서 가볍게
 local POP_LIFE = 1.4 -- 터짐 조각이 떠 있는 시간 (색종이가 가장 김)
 local POP_MIN = 0.2 -- 상한에 걸려도 이만큼은 터짐
@@ -827,7 +831,7 @@ local function edgeGlow(show: any, rarity: number, strength: number)
 	local color = rarityColor(rarity)
 	local edge = show.edge
 	if edge == nil or edge.frame.Parent == nil then
-		local frame = Ui.frame(show.layer, "EdgeGlow", {
+		local frame = Ui.frame(show.screen or show.layer, "EdgeGlow", {
 			Position = UDim2.fromOffset(4, 4),
 			Size = UDim2.new(1, -8, 1, -8),
 			ZIndex = Z_BACK,
@@ -852,7 +856,7 @@ local function fireworks(show: any, color: Color3, count: number, sparks: number
 			if active ~= show or not show.alive() then
 				return
 			end
-			local x, y = rng:NextNumber(110, 790), rng:NextNumber(96, 330)
+			local x, y = rng:NextNumber(110, 790), rng:NextNumber(show.fireY[1], show.fireY[2])
 			local main = if i % 2 == 0 then GOLD else color:Lerp(WHITE, 0.2)
 			ring(show.layer, main, x, y, 14, if show.ten then 110 else 160, 0.5, 3)
 			for k = 1, sparks do
@@ -1193,7 +1197,7 @@ end
 local function darken(show: any, reel: any, level: number, seconds: number)
 	local shade = show.shade
 	if shade == nil or shade.Parent == nil then
-		shade = Ui.frame(show.layer, "Darken", {
+		shade = Ui.frame(show.screen or show.layer, "Darken", {
 			Position = UDim2.fromOffset(4, 4),
 			Size = UDim2.new(1, -8, 1, -8),
 			BackgroundColor3 = INK,
@@ -1210,7 +1214,7 @@ local function darken(show: any, reel: any, level: number, seconds: number)
 	end
 	if level > show.shadeLevel then
 		show.shadeLevel = level
-		Ui.tween(shade, seconds, { BackgroundTransparency = 1 - level })
+		Ui.tween(shade, seconds, { BackgroundTransparency = 1 - level * (if show.screen then SCREEN_DARK else 1) })
 	end
 end
 
@@ -1474,11 +1478,24 @@ local function burst(show: any, reel: any, quick: boolean)
 			shake(show, fx.shake, if rarity >= TIER.Mythic then 0.45 else 0.3)
 		end
 		if fx.flash > 0 then
-			flash(layer, 0, 0, 900, 610, fx.flash, if rarity >= TIER.Mythic then 0.55 else 0.4, Z_FRONT, 12)
+			local life = if rarity >= TIER.Mythic then 0.55 else 0.4
+			if show.screen then
+				-- 투명한 층: 판(900x610) 모양으로 번쩍이면 창처럼 보이므로 화면 전체를 옅게 (릴 뒤)
+				local light = Ui.frame(show.screen, "Flash", {
+					Size = UDim2.fromScale(1, 1),
+					BackgroundColor3 = WHITE,
+					BackgroundTransparency = 1 - fx.flash * SCREEN_FLASH,
+					ZIndex = Z_FRONT,
+				})
+				Ui.tween(light, life, { BackgroundTransparency = 1 })
+				dispose(light, life + 0.05)
+			else
+				flash(layer, 0, 0, 900, 610, fx.flash, life, Z_FRONT, 12)
+			end
 		end
 		if fx.banner and rarity > show.bannerRarity then -- 10회: 더 높은 레어도가 나올 때만 다시
 			show.bannerRarity = rarity
-			banner(show, Lang.t(TIER_SHOUT[rarity]), color, 40)
+			banner(show, Lang.t(TIER_SHOUT[rarity]), color, show.bannerY)
 		end
 		if fireCount > 0 and fireSparks > 0 then
 			fireworks(show, color, fireCount, fireSparks)
@@ -1723,7 +1740,7 @@ local function skipAll(show: any)
 		end
 		if fx.banner and bestReel.rarity > show.bannerRarity then
 			show.bannerRarity = bestReel.rarity
-			banner(show, Lang.t(TIER_SHOUT[bestReel.rarity]), color, 40)
+			banner(show, Lang.t(TIER_SHOUT[bestReel.rarity]), color, show.bannerY)
 		end
 		local name, pitch = revealName(bestReel.rarity)
 		sound(name, if bestReel.rarity >= TIER.Epic then "Combo" else "MissionSuccess", if pitch ~= 1 then pitch else nil)
@@ -1731,13 +1748,49 @@ local function skipAll(show: any)
 	show.finishAt = t + SKIP_FINISH
 end
 
+-- 그 판(layer)의 연출을 바로 끝까지 (아직 안 열린 릴을 모두 그 칸에 세우고 열기: 화면을 누른 것과 같음). 다른 판의 연출이면 그대로.
+-- 층 돌파 뽑기(client/AirGacha)가 미션이 다시 뜰 때까지 다 못 열었거나 충격파에 잡혔을 때 부름
+function GachaSlot.skip(layer: Instance)
+	local show = active
+	if show and show.layer == layer and show.alive() then
+		skipAll(show)
+	end
+end
+
+-- 그 판(layer)의 연출이 아직 돌고 있는지 (다른 판의 연출이 시작되면 그쪽으로 넘어가 false)
+function GachaSlot.playing(layer: Instance): boolean
+	return active ~= nil and active.layer == layer
+end
+
+-- 다른 연출이 아직 다 안 열린 채 돌고 있는지 (뽑기 창 결과: 층 돌파 뽑기는 그 연출을 끊지 않게 끝날 때까지 기다림)
+function GachaSlot.busy(): boolean
+	local show = active
+	return show ~= nil and not show.finished and show.layer.Parent ~= nil and show.alive()
+end
+
 -- ------------------------------------------------------------ 연출 시작
+-- 여러 개(10회·층 돌파 뽑기) 칸 index 의 자리: 판(900 너비) 안의 x, y, 너비, 높이. 한 줄에 TEN.perRow 개씩 가운데 맞춤,
+-- top = 첫 줄 위 끝 (안 주면 결과 판의 TEN.top)
+function GachaSlot.cellRect(index: number, count: number, top: number?): (number, number, number, number)
+	local row = math.floor((index - 1) / TEN.perRow)
+	local col = (index - 1) % TEN.perRow
+	local inRow = math.min(TEN.perRow, count - row * TEN.perRow)
+	local left = (900 - (inRow * TEN.cellW + (inRow - 1) * TEN.gap)) / 2
+	return left + col * (TEN.cellW + TEN.gap), (top or TEN.top) + row * (TEN.cellH + TEN.gap), TEN.cellW, TEN.cellH
+end
+
 -- layer: GachaUi 결과 판 (900x610). opts = { typeId, results, alive(), outcome(result, big) → (글자, 색), onDone() }
+-- 층 돌파 뽑기(투명한 층)는 더해서: top = 릴 줄 위 끝, noSkip = 누르는 칸·안내 없음, screen = 판 밖 화면 전체 (판 뒤에 깔린 칸:
+-- 둘레 어둠·판 둘레 빛·번쩍임을 여기에), bannerY = 레어도 띠 글자 높이 (안 주면 40, 결과 판 제목 자리)
 function GachaSlot.play(layer: Frame, opts: any)
 	local results = if type(opts.results) == "table" then opts.results else {}
 	local ten = #results > 1
+	local top: number? = if type(opts.top) == "number" then opts.top else nil
 	local show: any = {
 		layer = layer,
+		screen = if typeof(opts.screen) == "Instance" then opts.screen else nil,
+		bannerY = if type(opts.bannerY) == "number" then opts.bannerY else 40,
+		fireY = if top then { top - 50, top + TEN.cellH + 50 } else { 96, 330 }, -- 폭죽이 터지는 높이 범위 (판 안)
 		typeId = opts.typeId,
 		ten = ten,
 		alive = opts.alive,
@@ -1767,11 +1820,8 @@ function GachaSlot.play(layer: Frame, opts: any)
 	if ten then
 		local count = #results
 		for index, result in ipairs(results) do
-			local row = math.floor((index - 1) / TEN.perRow)
-			local col = (index - 1) % TEN.perRow
-			local inRow = math.min(TEN.perRow, count - row * TEN.perRow)
-			local left = (900 - (inRow * TEN.cellW + (inRow - 1) * TEN.gap)) / 2
-			local reel = makeReel(show, TEN, false, result, left + col * (TEN.cellW + TEN.gap), TEN.top + row * (TEN.cellH + TEN.gap), TEN.cellW, TEN.cellH)
+			local x, y, w, h = GachaSlot.cellRect(index, count, top)
+			local reel = makeReel(show, TEN, false, result, x, y, w, h)
 			local start = SPIN_AT + (index - 1) * WAVE
 			-- 멈추기 시작: 첫 릴은 CRUISE_TEN 뒤, 다음 릴은 STAGGER 씩 늦게 (돌기 시작이 늦은 만큼은 빼서 차례가 고르게)
 			local decelAt = ACCEL + CRUISE_TEN + (index - 1) * (STAGGER - WAVE)
@@ -1795,6 +1845,9 @@ function GachaSlot.play(layer: Frame, opts: any)
 	end
 	State.emit("Sound", "Press")
 	spinLoop(show, true)
+	if opts.noSkip then
+		return -- 층 돌파 뽑기: 누르는 칸 없음 (아래 화면의 부스터 버튼 등을 막지 않게)
+	end
 	-- 연출 중 아무 데나 누르면 바로 열기
 	show.hint = Ui.label(layer, "SkipHint", Lang.t("누르면 바로 멈춰요"), 15, {
 		AnchorPoint = Vector2.new(0.5, 1),

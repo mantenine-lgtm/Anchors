@@ -26,6 +26,7 @@ local WeekendEvent = require(Shared:WaitForChild("WeekendEvent"))
 
 local Assembly = require(script.Parent.Assembly)
 local Bots = require(script.Parent.Bots)
+local GachaService = require(script.Parent.GachaService)
 local Metrics = require(script.Parent.Metrics)
 local PartProgress = require(script.Parent.PartProgress)
 local RarityHalo = require(script.Parent.RarityHalo)
@@ -88,6 +89,7 @@ local options = {
 	tap = TapMission.mode(Config.Tap.Default), -- 연타 미션 시험 방식 (보통 / 전부 연타 / 끄기)
 	planetRules = PlanetRules.mode(Config.PlanetRules.Default), -- 행성마다 다른 규칙 시험 방식 (보통 / 끄기)
 	event = WeekendEvent.mode(Config.WeekendEvent.Default), -- 주말 이벤트 시험 방식 (자동 / 이벤트 시간 / 2배 판 / 끄기)
+	airGacha = if Config.AirGacha.Default == "off" then "off" else "normal", -- 층 돌파 뽑기 시험 방식 (보통 / 끄기)
 }
 
 local function now(): number
@@ -222,6 +224,7 @@ local function resetFlightState()
 	for index = 1, AirLayers.count() do
 		state:SetAttribute(AirLayers.bonusAttribute(index), 0)
 	end
+	state:SetAttribute("MissionPauseUntil", 0) -- 층 돌파 뽑기로 미션이 멈추는 끝 (서버 시각, 멈춤이 없으면 0. Config.AirGacha)
 end
 
 local function showOptions()
@@ -563,6 +566,8 @@ local function runBuild(joined: { Player }): any
 		boosterBonus = 0, -- 부스터 1개를 쓸 때마다 탄 사람 모두가 받는 코인 (비행이 시작할 때 예상 거리로 정함, Scoring.boosterBonus)
 		airBonus = {}, -- 대기권 층마다 뚫을 때 탄 사람 모두가 받는 코인 (비행이 시작할 때 예상 거리로 정함, Scoring.airBonus)
 		airBroken = 0, -- 이번 비행에 뚫은 층 수 (Config.AirLayers)
+		airGachaUntil = 0, -- 층 돌파 뽑기로 미션이 멈추는 끝 (서버 시각, Config.AirGacha)
+		pauseUntil = -1, -- 같은 끝 (비행 시각): 이때까지 미션을 띄우지도 판정하지도 않음
 		expectedTap = 1, -- 연타 미션 평균 배율 (refreshAssembly). 디버그 빨리 감기 때 건너뛴 연타 미션에 씀
 		planetId = "", -- 이번 판 발사 행성 Id (lockRules)
 		rulesId = "", -- 이번 판 규칙을 정한 행성 Id (lockRules. 규칙 '끄기'면 빈 글자)
@@ -983,13 +988,59 @@ end
 -- 대기권 층 돌파 (Nick 12-09 "대기권을 각 층으로 나누고 xxx 돌파! 하면서 보너스 코인 더 지급할것", Config.AirLayers):
 -- 로켓이 층의 꼭대기를 넘을 때마다 탄 사람(봇·나간 사람 빼고, 자리 비움은 정산에서 절반) 모두가 그 층 보너스를 받음.
 -- 화면은 AirBroken 이 늘면 'OO 돌파!'를 띄우고 AirBonus_<층> 만큼 코인을 터뜨림 (client/AirBreak, CoinFx).
--- 웜홀·새총·디버그 빨리 감기로 한 번에 여러 층을 넘으면 넘은 층을 모두 차례로 줌. 비행 계산 한 칸마다 부름
-local function breakLayers(round: any)
+-- 층 돌파 뽑기 (Nick 12-11, Config.AirGacha): 탄 사람마다(봇·나간 사람 빼고) 부품 6종을 한 번씩 무료로 뽑아 내 부품에 넣고
+-- 그 사람 화면에 'AirGacha' (뚫은 층, 미션이 멈추는 서버 시각 startAt~untilAt, 결과)를 보냄 → client/AirGacha 가 투명한 슬롯 6개.
+-- 멈추는 시간은 그때 뽑힌 가장 높은 레어도(탄 사람 모두 중)로 정함: 전설의 LUCKY 사다리까지 끝까지 보이게.
+-- 앞 뽑기의 멈춤이 아직이면 그 끝에 이어 붙임. 미션이 멈추는 끝을 RoundState MissionPauseUntil 로 알리고 (미션 판이 숨음)
+-- 비행 루프에 '지금부터 미션을 멈출 시간(초)'을 돌려줌. 탄 사람이 없거나 '끄기'면 0
+local function airGacha(round: any, layer: number): number
+	local A = Config.AirGacha
+	if options.airGacha == "off" or not table.find(A.Layers, layer) then
+		return 0
+	end
+	local grants = {}
+	local best = 1
+	for _, member: Member in ipairs(round.crew) do
+		local player = member.player
+		if player and not member.isBot and not member.left and player.Parent == Players then
+			local results, top, topType = GachaService.grantSet(player)
+			if #results > 0 then
+				table.insert(grants, { player = player, results = results, top = top, topType = topType })
+				if top then
+					best = math.max(best, top.rarity)
+				end
+			end
+		end
+	end
+	if #grants == 0 then
+		return 0
+	end
+	local t = now()
+	local startAt = math.max(t, round.airGachaUntil)
+	local untilAt = startAt + A.Seconds[math.clamp(best, 1, #A.Seconds)]
+	round.airGachaUntil = untilAt
+	state:SetAttribute("MissionPauseUntil", untilAt)
+	for _, grant in ipairs(grants) do
+		Net.event("AirGacha"):FireClient(grant.player, {
+			layer = layer,
+			startAt = startAt,
+			untilAt = untilAt,
+			results = grant.results,
+		})
+		GachaService.announceLater(grant.player, grant.topType, grant.top, untilAt - t)
+	end
+	return untilAt - t
+end
+
+-- 웜홀·새총·디버그 빨리 감기로 한 번에 여러 층을 넘으면 넘은 층을 모두 차례로 줌. 비행 계산 한 칸마다 부름.
+-- 뽑기를 주는 층이면(Config.AirGacha) 미션을 멈출 시간(초)을 돌려줌 (없으면 0)
+local function breakLayers(round: any): number
 	local broken = AirLayers.broken(round.sim.x)
 	if broken <= round.airBroken then
-		return
+		return 0
 	end
-	for index = round.airBroken + 1, broken do
+	local from = round.airBroken + 1
+	for index = from, broken do
 		local bonus = round.airBonus[index] or 0
 		for _, member: Member in ipairs(round.crew) do
 			if not member.isBot and not member.left then
@@ -1000,6 +1051,11 @@ local function breakLayers(round: any)
 	end
 	round.airBroken = broken
 	state:SetAttribute("AirBroken", broken)
+	local pause = 0
+	for index = from, broken do
+		pause = math.max(pause, airGacha(round, index))
+	end
+	return pause
 end
 
 local function runFlight(round: any)
@@ -1046,9 +1102,43 @@ local function runFlight(round: any)
 	round.expAt = sim.t -- 부품 경험치를 마지막으로 준 비행 시각
 	round.expSeconds = 0 -- 그 뒤로 모인 (비행 초 × 스테이지 배율)
 	local resolveAt = Missions.resolveTime(1)
+	local missionShift = 0 -- 층 돌파 뽑기로 미션을 멈춘 만큼 뒤로 민 시간 (그 뒤 판정 시각 = Missions.resolveTime + 이 값)
 	local accumulator = 0
 	local lastSync = 0
 	local lastEtaCheck = 0
+	round.pauseUntil = -1
+
+	-- 층 돌파 뽑기 (Config.AirGacha): 지금부터 seconds 초 동안 미션을 멈춤. 떠 있던 미션은 판정 없이 거두고(같은 번호로 다시 띄움)
+	-- 멈춤이 끝나면 제한 시간을 온전히 주고 띄움. 다음 판정 시각들은 멈춘 만큼 뒤로. 미션 가속(부스트)은 멈춘 동안 줄지 않음
+	-- (부스터마다 함께 도는 '안 쓴 비행'도 같게: 부스터로 늘린 거리에 섞이지 않게)
+	local function pauseMissions(seconds: number)
+		if seconds <= 0 then
+			return
+		end
+		local before = math.max(round.pauseUntil, sim.t)
+		round.pauseUntil = math.max(round.pauseUntil, sim.t + seconds)
+		local extend = round.pauseUntil - before
+		sim.holdUntil = round.pauseUntil
+		for _, item in ipairs(round.items) do
+			if item.shadow then
+				item.shadow.holdUntil = round.pauseUntil
+			end
+		end
+		local fresh = round.pauseUntil + missionLimit(missionIndex, sim.x) + Config.Mission.InputGrace
+		local target = math.max(resolveAt + extend, fresh)
+		if round.mission ~= nil then
+			if round.mission.kind == "tap" then
+				state:SetAttribute("TapId", 0)
+				state:SetAttribute("TapTotal", 0)
+			end
+			round.mission = nil
+			target = fresh
+		end
+		if target > resolveAt then
+			missionShift += target - resolveAt
+			resolveAt = target
+		end
+	end
 
 	while not sim.ended do
 		accumulator = math.min(accumulator + RunService.Heartbeat:Wait(), 0.25)
@@ -1075,17 +1165,18 @@ local function runFlight(round: any)
 						autoFactor = round.expectedTap -- 건너뛴 연타 미션은 평균 배율로
 					end
 					missionIndex += 1
-					resolveAt = Missions.resolveTime(missionIndex)
+					resolveAt = Missions.resolveTime(missionIndex) + missionShift
 				end
 				FlightSim.step(sim, autoRate, autoFactor)
 				earnPartExp(round)
 				stepShadows(round, autoRate, autoFactor)
 				steps += 1
 			end
-			breakLayers(round) -- 빨리 감는 동안 넘은 층도 보너스
+			local paused = breakLayers(round) -- 빨리 감는 동안 넘은 층도 보너스 (뽑기를 주는 층이면 미션 멈춤)
 			-- 다음 미션은 제한 시간을 온전히 주고 시작
 			local nextLimit = missionLimit(missionIndex, sim.x)
 			resolveAt = math.max(resolveAt, sim.t + nextLimit + Config.Mission.InputGrace)
+			pauseMissions(paused)
 			accumulator = 0
 			lastSync = -1
 			lastEtaCheck = -1
@@ -1093,8 +1184,8 @@ local function runFlight(round: any)
 		end
 		while accumulator >= dt and not sim.ended do
 			accumulator -= dt
-			-- 미션은 판정 시각보다 (제한 시간 + 여유)만큼 먼저 띄움
-			if round.mission == nil then
+			-- 미션은 판정 시각보다 (제한 시간 + 여유)만큼 먼저 띄움. 층 돌파 뽑기로 멈춘 동안은 안 띄움
+			if round.mission == nil and sim.t >= round.pauseUntil then
 				local limit = missionLimit(missionIndex, sim.x)
 				if sim.t >= resolveAt - limit - Config.Mission.InputGrace then
 					startMission(round, missionIndex, resolveAt - sim.t)
@@ -1114,12 +1205,12 @@ local function runFlight(round: any)
 				feverMine = rollFever(round) -- 이 칸의 이동부터 새 피버 배율
 				round.mission = nil
 				missionIndex += 1
-				resolveAt = Missions.resolveTime(missionIndex)
+				resolveAt = Missions.resolveTime(missionIndex) + missionShift
 			end
 			FlightSim.step(sim, rate, factor)
 			earnPartExp(round)
 			stepShadows(round, rate, factor)
-			breakLayers(round)
+			pauseMissions(breakLayers(round))
 			if resolved ~= nil and rate ~= nil then
 				broadcastMissionResult(round, resolved, rate, feverMine or {})
 			end
@@ -1142,6 +1233,7 @@ local function runFlight(round: any)
 	round.ended = true
 	round.mission = nil
 	state:SetAttribute("TapId", 0)
+	state:SetAttribute("MissionPauseUntil", 0)
 	syncFlight(round)
 	awardPartExp(round, true)
 	hideFever(round)
@@ -1854,6 +1946,11 @@ end
 function Round.setTapMode(id: string)
 	options.tap = TapMission.mode(id)
 	showOptions()
+end
+
+-- 층 돌파 뽑기 시험 방식 ("normal" 보통 / "off" 끄기: 뽑기·미션 멈춤 없음). 다음에 뚫는 층부터
+function Round.setAirGacha(id: string)
+	options.airGacha = if id == "off" then "off" else "normal"
 end
 
 -- 봇 하나가 구원 연료를 쓰게 함 (감사 버튼 시험용)

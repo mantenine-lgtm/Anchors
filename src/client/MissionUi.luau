@@ -127,6 +127,7 @@ local sinkingKeys = false
 
 local mission: Mission? = nil
 local tap: Tap? = nil
+local pauseSeen = 0 -- 마지막으로 미션 판을 거둔 층 돌파 뽑기 멈춤 (RoundState.MissionPauseUntil 값)
 local hideAt = 0 -- 이 시각(os.clock)이 지나면 판을 숨김
 local lastCombo = 0
 local usedTouch = false -- 화면을 한 번이라도 터치했는지
@@ -841,6 +842,16 @@ end
 function MissionUi.update(_dt: number)
 	local flying = State.flying() -- 충격파에 잡히면(엔딩) 남은 미션 판을 바로 닫음
 	local crew = State.role() == "Crew"
+
+	-- 층 돌파 뽑기 (Config.AirGacha): 서버가 미션을 멈추면 떠 있던 미션 판(결과 글자도)을 거둠. 그 미션은 멈춤이 끝나면
+	-- 제한 시간을 온전히 받아 처음부터 다시 옴. 멈춤마다 한 번만 거둠 (끝날 무렵 다시 온 미션은 시계가 조금 어긋나도 그대로)
+	local pause = State.number("MissionPauseUntil")
+	if pause > 0 and pause ~= pauseSeen and State.now() < pause then
+		pauseSeen = pause
+		mission = nil
+		tap = nil
+		panel.Visible = false
+	end
 
 	local m = mission
 	if m then
