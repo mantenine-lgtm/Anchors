@@ -17,6 +17,7 @@ local Hatch = require(script.Parent.Hatch)
 local DebugCommands = require(script.Parent.DebugCommands)
 local GachaService = require(script.Parent.GachaService)
 local RarityHalo = require(script.Parent.RarityHalo)
+local Community = require(script.Parent.Community)
 
 World.build()
 Shop.start() -- 티켓 지갑·구매 처리 (판이 돌기 전에: 들어온 사람의 티켓을 먼저 읽기 시작)
@@ -26,5 +27,6 @@ Hatch.start() -- 탑승 해치: 참여 확인 동안 열리고, 걸어서 선실
 DebugCommands.init()
 GachaService.init()
 RarityHalo.start() -- 머리 뒤 희귀도 후광 (부품 그림은 각자 화면의 HaloFx)
+Community.start() -- 커뮤니티 가입 보상: 게시판 받기 버튼 → 가입 확인 → 계정마다 한 번 티켓 (Nick 12-11)
 
 print("[ROFLY] 데모 1 서버 시작")

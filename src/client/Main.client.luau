@@ -39,6 +39,8 @@ State.init()
 table.insert(MODULE_NAMES, 1, "TitleScreen")
 -- 선장 단상의 문·울타리·이름판 (DaisFx, Nick 12-10). 줄을 따로 두어 위 목록 줄을 고치는 다른 작업과 겹치지 않게
 table.insert(MODULE_NAMES, "DaisFx")
+-- 커뮤니티 가입 보상 게시판 (CommunityBoard, Nick 12-11). 줄을 따로 두어 다른 작업과 겹치지 않게
+table.insert(MODULE_NAMES, "CommunityBoard")
 for _, name in ipairs(MODULE_NAMES) do
 	local ok, result = pcall(function()
 		local module = (require :: any)(script.Parent:WaitForChild(name))

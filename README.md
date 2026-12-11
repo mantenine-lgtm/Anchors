@@ -319,6 +319,18 @@ ROFLY(로블록스FLY) 게임 저장소. [Rojo](https://rojo.space)로 VS Code�
   저장까지 시험하려면 Game Settings › Security › Enable Studio Access to API Services를 켜고 `Config.Shop.SaveInStudio = true`로
   돌립니다(실서버 티켓과 같은 저장소를 쓰니 시험 뒤에는 되돌립니다).
 
+## 커뮤니티 가입 보상
+
+Roblox 커뮤니티(옛 그룹)에 가입하면 부스터 티켓 3장을 계정마다 한 번 줍니다 (Nick 12-11).
+
+- **게시판:** 리스폰 광장 앞 왼쪽(엘리베이터 가는 길 옆)에 서 있고, '1. 좋아요 눌러 주세요! 2. 커뮤니티 가입하면 부스터권 3장!'.
+  좋아요는 코드로 알 수 없어 확인하지 않고 부탁만 합니다 (보상 문장은 가입에만, Nick 12-11 카드).
+- **받기:** 게시판 받기 버튼 → Roblox 커뮤니티 가입 창 → 가입했거나 이미 회원이면 서버가 다시 확인(`GroupService:GetGroupsAsync`)하고
+  티켓과 '받음'을 티켓 저장소(`RoflyWallet`)의 같은 키에 한 번에 적습니다 (`Shop.claim`). 다른 서버·다시 들어와도 두 번 받지 않습니다.
+- **켜기:** 커뮤니티를 만든 뒤 `Config.Community.GroupId`에 커뮤니티 번호를 넣습니다 (커뮤니티 주소 `roblox.com/communities/<번호>/…`의 숫자).
+  0이면 게시판이 안 생깁니다. 티켓 수는 `Config.Community.Tickets`, 자리는 `Board`·`BoardFace`.
+- **Studio 테스트:** 저장소 없이 그 접속 동안만 기억합니다 (다시 들어오면 또 받음).
+
 ## 화면 언어 (번역)
 
 화면 글자는 플레이어의 Roblox 앱 언어를 따릅니다. 한국어 Roblox로 들어오면 한국어, 그 밖의 언어는 모두 영어입니다. 디버그 패널은 개발용이라 한국어 그대로입니다.

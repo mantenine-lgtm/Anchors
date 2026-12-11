@@ -21,6 +21,7 @@ local LaunchPad = require(script.Parent.LaunchPad)
 local RocketShell = require(script.Parent.RocketShell)
 -- 선실 가운데 선장 단상 (Nick 12-10)
 local CaptainDais = require(script.Parent.CaptainDais)
+local Community = require(script.Parent.Community) -- 커뮤니티 가입 보상 게시판 (Nick 12-11)
 
 local World = {}
 
@@ -126,6 +127,10 @@ local function buildPad(parent: Instance): Model
 	if liftCar then
 		liftCar.Parent = parent
 	end
+
+	-- 커뮤니티 가입 보상 게시판 (Nick 12-11 "탑승장 옆에 NPC/게시판"): 리스폰 판 앞 왼쪽. 커뮤니티 번호가 없으면 안 만듦.
+	-- Spawn 보다 먼저: 화면은 Spawn 이 온 뒤 발사장 파트를 기억해서 비행 중에 행성과 같이 옮김
+	Community.buildBoard(model)
 
 	-- 리스폰 지점: 탑승 팔(브릿지) 바로 아래 광장, 발사탑 엘리베이터 칸을 바라봄 (Nick 12-09)
 	local spawnPosition = Vector3.new(W.LobbySpawn[1], 0.5, W.LobbySpawn[2])

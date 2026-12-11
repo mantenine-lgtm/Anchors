@@ -14,6 +14,9 @@
 --     그래도 안 되면 그 변화(쓴 티켓)는 버립니다: 티켓이 안 깎인 채 남을 뿐, 산 티켓이 사라지는 일은 없습니다 (산 티켓은 저장된 뒤에만 줌).
 --   · 같은 계정이 나가자마자 다시 들어오면 나갈 때의 저장이 끝난 뒤에 읽습니다 (RejoinSeconds 까지).
 --   · Studio 테스트는 저장소를 건드리지 않고 그 접속 동안만 기억합니다 (SaveInStudio = false. 들어올 때마다 FirstGift 장).
+--   · 계정마다 한 번만 주는 보상(커뮤니티 가입 등, Shop.claim)은 '받음'(claims)을 티켓과 같은 키에 한 번에 적어 두 번 주지 않습니다.
+--     받았는지는 플레이어 속성 Claimed_<이름> 으로 화면에 알립니다.
+--   · 이 코드가 모르는 칸이 저장소 값에 있으면 지우지 않고 그대로 둡니다 (나중 버전이 칸을 늘려도 옛 서버가 지우지 않게).
 -- 구매 (MarketplaceService.ProcessReceipt)
 --   · Roblox 는 결제가 끝나면, 그리고 처리하지 못한 결제가 남아 있으면 그 사람이 들어올 때마다 이 함수를 부릅니다.
 --     같은 결제로 여러 번, 두 서버에서 동시에 부를 수도 있어서, 구매 번호(PurchaseId)를 티켓과 같은 키에 같이 적어 한 번만 줍니다.
@@ -44,6 +47,7 @@ type Data = {
 	gift: boolean, -- 첫 선물을 이미 받음
 	receipts: { [string]: number }, -- 준 구매 번호 -> 준 시각(os.time)
 	ops: { [string]: number }, -- 적용한 티켓 변화 번호 -> 적용한 시각 (같은 번호를 다시 보내면 한 번만 적용)
+	claims: { [string]: number }, -- 받은 한 번뿐인 보상 이름(Shop.claim) -> 받은 시각
 }
 
 -- 저장소에 보내는 티켓 변화 하나. 답을 못 받으면 같은 번호로 다시 보냄
@@ -64,6 +68,8 @@ type Wallet = {
 	loading: boolean, -- 읽는 중 (실패하면 다시 읽기까지)
 	syncing: boolean, -- 구매 저장이 실패로 끝난 뒤 저장소 값을 다시 읽으려는 중
 	gone: boolean, -- 나갔거나 서버가 꺼지는 중
+	claimed: { [string]: boolean }, -- 받은 것으로 아는 한 번뿐인 보상 (저장소 값을 읽을 때마다 맞춤. 저장 없이 돌 때는 이 접속 동안만)
+	claiming: { [string]: boolean }, -- 지금 저장소에 받음을 적는 중인 보상 (같은 보상을 겹쳐 적지 않게)
 }
 
 local wallets: { [number]: Wallet } = {}
@@ -98,14 +104,20 @@ local function stamps(value: any): { [string]: number }
 	return out
 end
 
--- 저장소에서 읽은 값을 쓸 수 있는 모양으로 (없거나 깨졌으면 빈 지갑)
+-- 저장소에서 읽은 값을 쓸 수 있는 모양으로 (없거나 깨졌으면 빈 지갑). 모르는 칸은 그대로 둠
 local function normalize(old: any): Data
-	local data: Data = { v = 1, tickets = 0, gift = false, receipts = {}, ops = {} }
+	local data: Data = { v = 1, tickets = 0, gift = false, receipts = {}, ops = {}, claims = {} }
 	if type(old) == "table" then
 		data.tickets = whole(old.tickets)
 		data.gift = old.gift == true
 		data.receipts = stamps(old.receipts)
 		data.ops = stamps(old.ops)
+		data.claims = stamps(old.claims)
+		for key, value in pairs(old) do
+			if type(key) == "string" and (data :: any)[key] == nil then
+				(data :: any)[key] = value
+			end
+		end
 	end
 	return data
 end
@@ -138,6 +150,24 @@ local function setTickets(wallet: Wallet, tickets: number)
 	end
 end
 
+-- 한 번뿐인 보상을 받은 것으로 기억하고 화면에 알림 (속성 Claimed_<이름>)
+local function markClaimed(wallet: Wallet, id: string)
+	if wallet.claimed[id] then
+		return
+	end
+	wallet.claimed[id] = true
+	if not wallet.gone then
+		wallet.player:SetAttribute("Claimed_" .. id, true)
+	end
+end
+
+-- 저장소 값에 적힌 받은 보상을 모두 기억
+local function markClaims(wallet: Wallet, data: Data)
+	for id in pairs(data.claims) do
+		markClaimed(wallet, id)
+	end
+end
+
 -- 저장소에서 막 받은 값에 이 서버의 티켓 수를 맞춤: 아직 안 보낸 변화(pending)를 더하고,
 -- 보냈지만 답을 못 받은 변화(op)는 저장소에 그 번호가 있으면 이미 적힌 것, 없으면 아직 안 적힌 것이라 더함
 local function settle(wallet: Wallet, data: Data)
@@ -151,6 +181,7 @@ local function settle(wallet: Wallet, data: Data)
 		end
 	end
 	setTickets(wallet, tickets)
+	markClaims(wallet, data)
 end
 
 -- 저장소의 그 계정 값을 한 번에 고침 (다른 서버와 겹쳐도 안전한 UpdateAsync). 성공하면 true 와 고친 뒤의 값.
@@ -271,6 +302,7 @@ end
 local function ready(wallet: Wallet, data: Data)
 	wallet.loaded = true
 	setTickets(wallet, data.tickets + wallet.pending)
+	markClaims(wallet, data)
 	wallet.player:SetAttribute("TicketsReady", true)
 end
 
@@ -358,6 +390,8 @@ local function onPlayerAdded(player: Player)
 		loading = false,
 		syncing = false,
 		gone = false,
+		claimed = {},
+		claiming = {},
 	}
 	wallets[userId] = wallet
 	if store == nil then
@@ -426,6 +460,64 @@ function Shop.add(player: Player, count: number): boolean
 		task.spawn(flush, wallet)
 	end
 	return true
+end
+
+-- 한 번뿐인 보상(id)을 이 사람이 이미 받았는지 (이 서버가 아는 것: 저장소를 읽을 때마다 맞춤)
+function Shop.claimed(player: Player, id: string): boolean
+	local wallet = wallets[player.UserId]
+	return wallet ~= nil and wallet.player == player and wallet.claimed[id] == true
+end
+
+-- 계정마다 한 번만 주는 보상 (커뮤니티 가입 등): 티켓 count 장과 '받음'을 저장소의 같은 키에 한 번에 적음 (첫 선물과 같은 방식).
+-- 다른 서버에서 동시에 불러도, 저장이 실패로 답이 왔는데 실제로는 적혔어도 두 번 주지 않음. 저장소 요청을 기다림.
+-- 돌려주는 값: "Granted" 줬음 | "Already" 전에 받음 | "NotReady" 아직 티켓을 못 읽음(나중에 다시) | "Busy" 적는 중 | "Failed" 저장 실패(나중에 다시)
+function Shop.claim(player: Player, id: string, count: number): string
+	count = whole(count)
+	local wallet = wallets[player.UserId]
+	if count <= 0 or id == "" or wallet == nil or wallet.player ~= player or wallet.gone or not wallet.loaded then
+		return "NotReady"
+	end
+	if wallet.claimed[id] then
+		return "Already"
+	end
+	if wallet.claiming[id] then
+		return "Busy"
+	end
+	if store == nil then
+		if not studio then
+			return "Failed" -- 실서버에서 저장소를 못 열었음: 한 번만 줬다는 것을 적을 수 없어 주지 않음
+		end
+		-- Studio 테스트: 이 접속 동안만 기억 (다시 들어오면 또 받음)
+		markClaimed(wallet, id)
+		setTickets(wallet, wallet.tickets + count)
+		return "Granted"
+	end
+	wallet.claiming[id] = true
+	lock(wallet)
+	local fresh = false
+	local ok, data = update(wallet.userId, function(data: Data)
+		fresh = data.claims[id] == nil
+		if fresh then
+			data.tickets += count
+			data.claims[id] = os.time()
+		end
+	end)
+	if ok and data and not wallet.gone then
+		settle(wallet, data) -- 티켓과 받음(claims)을 저장소 값에 맞춤 (그동안 쌓인 변화는 아직 안 적힘)
+	end
+	unlock(wallet)
+	wallet.claiming[id] = nil
+	if wallet.pending ~= 0 or wallet.op ~= nil then
+		task.spawn(flush, wallet)
+	end
+	if not ok then
+		-- 실패로 답이 왔어도 실제로는 적혔을 수 있음: 조금 뒤 저장소 값을 다시 읽어 맞춤 (적혔으면 받음으로 바뀌어 다시 눌러도 안 줌)
+		if not wallet.gone then
+			task.spawn(resync, wallet)
+		end
+		return "Failed"
+	end
+	return if fresh then "Granted" else "Already"
 end
 
 -- ------------------------------------------------------------ 구매
