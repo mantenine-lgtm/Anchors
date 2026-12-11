@@ -128,6 +128,7 @@ local SKIP_FINISH = 0.35
 local POP_BUDGET = 200 -- 한꺼번에 떠 있는 터짐 조각(반짝이·불똥·색종이·% 글자) 상한: 10회에 높은 레어도가 몰려도 폰에서 가볍게
 local POP_LIFE = 1.4 -- 터짐 조각이 떠 있는 시간 (색종이가 가장 김)
 local POP_MIN = 0.2 -- 상한에 걸려도 이만큼은 터짐
+local POP_BUDGET_FULL_TEN = POP_BUDGET - 30 -- 큰 무대 10회: 화면 쪽 조각(덮개·빛기둥·둘레 빛·번쩍)이 더 떠 있어 터짐 조각 상한을 줄임 (폰 사양)
 -- 레어도별 (일반 · 고급 · 희귀 · 초희귀 · 영웅 · 신화 · 전설): 멈추는 데 걸리는 시간. 뜸은 멈춘 뒤 LUCKY 사다리가 들임
 local DECEL = { 0.8, 0.82, 0.85, 0.88, 0.9, 0.95, 1.0 }
 local DECEL_TEN = { 0.45, 0.47, 0.5, 0.52, 0.55, 0.58, 0.6 }
@@ -204,6 +205,7 @@ local STAGE = {
 	beams = { 0, 0, 1, 1, 3, 3, 5 }, -- 공개 때 화면 위아래를 꿰는 빛기둥 수
 	beamWidth = { 0, 0, 70, 84, 104, 124, 150 },
 	shower = { 0, 0, 16, 24, 34, 46, 64 }, -- 공개 뒤 화면 가득 떨어지는 별·조각 (터짐 조각 상한 안)
+	showerTen = 0.5, -- 10회는 칸 11개 효과가 같이 떠 있어 절반 (폰 사양: 10회 모두 전설 GUI 수 한도 안에 여유)
 	shakeReveal = { 0, 0, 5, 6, 9, 12, 16 },
 	stampScale = 1.5, -- 공개 때 레어도 도장 글자 (1회)
 	burstSize = 2.7, -- 공개 효과 거리 배율 (예전 2.2)
@@ -761,7 +763,7 @@ local function popScale(show: any, need: number): number
 			live += made.count
 		end
 	end
-	local room = math.max(POP_BUDGET - live, 0)
+	local room = math.max((if show.full and show.ten then POP_BUDGET_FULL_TEN else POP_BUDGET) - live, 0)
 	local scale = if need > room then math.max(room / need, POP_MIN) else 1
 	table.insert(show.pops, { at = now, count = math.ceil(need * scale) })
 	return scale
@@ -1663,7 +1665,7 @@ local function fullBurst(show: any, reel: any, quick: boolean)
 		sound("GachaBeam")
 	end
 	if STAGE.shower[rarity] > 0 then
-		shower(show, color, math.floor(STAGE.shower[rarity] * scale))
+		shower(show, color, math.floor(STAGE.shower[rarity] * scale * (if show.ten then STAGE.showerTen else 1)))
 		task.delay(0.2, function()
 			if active == show and show.alive() then
 				sound("GachaShards")
