@@ -151,9 +151,18 @@ function SpaceZones.startKm(): number
 	return START_KM
 end
 
--- 우주 배경이 보이는 정도(0~1): 대기권 끝에서 Config.Space.FadeKm 만큼 가는 동안 서서히 나타남
-function SpaceZones.shown(km: number): number
-	return smooth((km - START_KM) / Config.Space.FadeKm)
+-- 우주 배경이 보이는 정도(0~1): 대기권 끝에서 Config.Space.FadeKm 만큼 가는 동안 서서히 나타남.
+-- seconds = 대기권 끝을 넘은 뒤 흐른 시간(초, 화면이 셈). 주면 늦어도 Config.Space.FadeSeconds 안에 다 나타남
+-- (Nick 12-12 "대기권 끝쪽에서 계속 멈춰있는것같이 됨": 로켓이 느려져 대기권 끝 근처에 머물러도 우주로 바뀌게)
+function SpaceZones.shown(km: number, seconds: number?): number
+	if km < START_KM then
+		return 0
+	end
+	local byKm = smooth((km - START_KM) / Config.Space.FadeKm)
+	if seconds ~= nil and seconds > 0 then
+		return math.max(byKm, smooth(seconds / Config.Space.FadeSeconds))
+	end
+	return byKm
 end
 
 -- 거리(km)가 속한 구역 번호 (1부터). 아직 대기권 안이면 0

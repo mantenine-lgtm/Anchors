@@ -6,7 +6,9 @@
 --    그 뒤의 하늘 상자를 새 그림으로 바꾸고, 덮개를 Config.AirSky.FadeSeconds 동안 서서히 투명하게 합니다
 --    → 앞 하늘이 녹아 사라지며 새 하늘이 드러남. 덮개는 바뀌는 몇 초 동안만 있고, 화질이 낮은 기기도 그리도록
 --    카메라에서 CoverDistance(500 스터드 안쪽)에 둡니다.
---  · 대기권을 벗어나면(스테이지 5부터) 같은 방법으로 예전 하늘(맵의 하늘 그림)로 돌아가고, 우주 풍경은 Cosmos 가 그립니다.
+--  · 대기권을 벗어나면(스테이지 5부터) 같은 방법으로 우주 하늘 그림(AirSkies.space, 모든 행성 같음)으로 바꿉니다 (Nick 12-12
+--    "배경도 우주배경으로 서서히 바뀌어야함": 덮개가 Config.AirSky.SpaceFadeSeconds 동안 사라지며 별과 은하수가 드러남).
+--    그 앞의 성운·은하·천체 같은 우주 풍경은 Cosmos 가 그립니다. 우주 그림이 없거나 못 받으면 예전 하늘(맵의 하늘 그림)로.
 --    예전 하늘에서 그림 하늘로(접속 직후, 판이 끝나 발사장으로 돌아올 때)는 덮개 없이 바로 바꿈: 예전 하늘은 안개·밤 시각
 --    때문에 덮개 그림과 다르게 보여 덮개가 오히려 튐.
 --  · 그림 하늘일 때 (Studio 에서 잰 것): 대기 안개(Haze)는 0 (조금만 있어도 지평선 아래 그림이 안개 빛깔로 덮임),
@@ -34,6 +36,7 @@ local AirSky = {}
 local C = Config.AirSky
 local FACES = AirSkies.faceNames() -- Bk, Dn, Ft, Lf, Rt, Up
 local BASE = "base" -- 예전 하늘 (맵의 하늘 그림)
+local SPACE = "space" -- 우주 하늘 그림 (대기권 밖, AirSkies.space)
 local CANVAS = Vector2.new(512, 512)
 
 -- 덮개 상자의 면: 하늘 상자의 같은 이름 면과 같은 방향·같은 모양으로 보이게 둡니다.
@@ -92,7 +95,14 @@ local function stageNow(): number
 end
 
 local function targetKey(planet: string, stage: number): string
-	if stage > AirSkies.stages() or AirSkies.get(planet, stage) == nil then
+	if stage > AirSkies.stages() then
+		-- 대기권 밖: 우주 하늘 그림 (없거나 못 받았으면 예전 하늘)
+		if AirSkies.space() == nil or broken[SPACE] then
+			return BASE
+		end
+		return SPACE
+	end
+	if AirSkies.get(planet, stage) == nil then
 		return BASE
 	end
 	local key = keyOf(planet, stage)
@@ -112,7 +122,7 @@ local function sixOf(key: string): Six
 		return cached
 	end
 	local parts = keyParts[key]
-	local faces = if parts then AirSkies.get(parts.planet, parts.stage) else nil
+	local faces = if key == SPACE then AirSkies.space() elseif parts then AirSkies.get(parts.planet, parts.stage) else nil
 	local six: Six = {}
 	if faces then
 		for _, name in ipairs(FACES) do
@@ -284,8 +294,8 @@ function AirSky.update(dt: number)
 	local key = targetKey(planet, stage)
 	-- 지금 단계와 다음 단계 그림을 미리 받아 둠
 	request(key)
-	if stage < AirSkies.stages() then
-		request(targetKey(planet, stage + 1))
+	if stage <= AirSkies.stages() then
+		request(targetKey(planet, stage + 1)) -- 4단계(오로라 하늘)면 다음은 우주 하늘
 	end
 
 	if step == "idle" then
@@ -326,7 +336,8 @@ function AirSky.update(dt: number)
 				if loaded then
 					step = "fade"
 					timer = 0
-					fadeSeconds = C.FadeSeconds
+					-- 우주로 나갈 때는 더 천천히 (대기권 하늘이 녹아 사라지며 별·은하수가 드러남)
+					fadeSeconds = if shownKey == SPACE then C.SpaceFadeSeconds else C.FadeSeconds
 				else
 					-- 덮개 그림을 못 불러옴: 덮개 없이 바로 바꿈
 					hideCover()

@@ -13,6 +13,7 @@
 -- make_faces.py --dip). Id 는 docs/sky/ids.json 에 적고
 -- docs/sky/fill_ids.py 가 아래 표로 옮깁니다 (손으로 옮겨 적지 않음).
 -- 표에 없는 행성이거나 Id 가 하나라도 비어 있으면 그 단계는 예전 하늘(맵의 하늘 그림) 그대로입니다. 씌우고 바꾸는 것은 client/AirSky.luau.
+-- 대기권 밖(스테이지 5부터)은 모든 행성이 같은 우주 하늘 (아래 SPACE, AirSkies.space).
 
 local AirSkies = {}
 
@@ -79,7 +80,28 @@ local function complete(faces: Faces): boolean
 	return true
 end
 
--- 그림 하늘이 있는 단계 수 (스테이지 1부터 이만큼. 그 뒤는 우주라 예전 하늘)
+-- 우주 하늘 (Nick 12-12 "배경도 우주배경으로 서서히 바뀌어야함", "배경 이미지도 필요하면 만들어줘"): 대기권 끝(스테이지 5)부터
+-- 모든 행성이 같은 우주 하늘 상자 그림. 짙은 남색 바탕·기울어진 은하수 띠·자홍·청록·보라·주황 성운·별 (네온 은하 톤).
+-- 하늘 방향마다 계산해 그린 그림이라 여섯 면이 모두 다르고 이음매 없이 이어짐 (docs/sky/space/make_space.py, 면마다 512x512).
+-- Id 는 docs/sky/space/ids.json 과 같아야 함. 대기권 그림 → 우주 그림은 client/AirSky.luau 가 덮개로 Config.AirSky.SpaceFadeSeconds 동안 서서히
+local SPACE: Faces = {
+	Bk = "rbxassetid://97628140701823",
+	Dn = "rbxassetid://122455834980998",
+	Ft = "rbxassetid://122983178884810",
+	Lf = "rbxassetid://73763942375736",
+	Rt = "rbxassetid://102930774156072",
+	Up = "rbxassetid://122398339841595",
+}
+
+-- 대기권 밖(스테이지 STAGES + 1 부터) 우주 하늘 그림. 다 채워지지 않았으면 nil (예전 하늘)
+function AirSkies.space(): Faces?
+	if not complete(SPACE) then
+		return nil
+	end
+	return SPACE
+end
+
+-- 그림 하늘이 있는 대기권 단계 수 (스테이지 1부터 이만큼. 그 뒤는 우주 하늘 AirSkies.space)
 function AirSkies.stages(): number
 	return STAGES
 end
@@ -105,6 +127,7 @@ end
 -- 검사용
 AirSkies._internal = {
 	skies = SKIES,
+	space = SPACE,
 }
 
 return AirSkies
