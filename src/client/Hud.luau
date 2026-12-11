@@ -459,6 +459,44 @@ local function buildItem()
 	end)
 end
 
+-- 발사 게이지 칸 빗금 (Nick 12-10 "발사 버튼 타이밍 바에서 퍼펙트와 그레이트 쪽은 빗금으로 강조"):
+-- 좋음(그레이트)·완벽(퍼펙트) 칸 안에 그림 없이 45도로 기운 가는 막대("/")를 늘어놓음.
+-- 칸의 ClipsDescendants 는 네모로만 잘라 둥근 모서리는 못 막고, 기운(Rotation) 물체를 안 자른다는 옛 보고도 있어서
+-- (Studio 0.749 에선 잘림, 12-11 실측) 자르기에 기대지 않음: 막대마다 칸 안(가장자리에서 HATCH_MARGIN 안쪽)에
+-- 네 모서리가 다 들어가는 길이를 계산해서 놓음 (칸 밖·둥근 모서리 밖으로 안 삐져나감). 빗금 자리는 게이지 왼쪽 끝 기준이라
+-- 좋음·완벽 칸의 빗금이 같은 줄로 이어져 보임. 칸마다 막대 3~10개, 한 번 만들고 끝 (프레임마다 도는 코드 없음, 폰 사양).
+local HATCH_PERIOD = 11 -- 빗금 간격 (가로로 잰 거리, 기준 px)
+local HATCH_WIDTH = 4 -- 빗금 굵기
+local HATCH_MARGIN = 3 -- 칸 가장자리와 빗금 사이 틈 (칸의 둥근 모서리 4 밖으로도 안 나감)
+local GAUGE_HEIGHT = 30 -- 발사 게이지 높이 (기준 px)
+
+-- zone 안에 빗금. left·width = 게이지 왼쪽 끝에서 잰 칸의 왼쪽 끝·너비, height = 칸 높이 (모두 기준 px)
+local function hatch(zone: GuiObject, left: number, width: number, height: number, color: Color3, transparency: number): Frame
+	local holder = Ui.frame(zone, "Hatch", { Size = UDim2.fromScale(1, 1) })
+	local x0, x1 = left + HATCH_MARGIN, left + width - HATCH_MARGIN
+	local y0, y1 = HATCH_MARGIN, height - HATCH_MARGIN
+	-- k 번째 빗금 = 게이지 좌표에서 x + y = k × 간격 인 선 (오른쪽으로 갈수록 올라감)
+	for k = math.ceil((x0 + y0) / HATCH_PERIOD), math.floor((x1 + y1) / HATCH_PERIOD) do
+		local c = k * HATCH_PERIOD
+		local top = math.max(y0, c - x1) -- 칸 안에 든 선의 오른쪽 위 끝 y
+		local bottom = math.min(y1, c - x0) -- 왼쪽 아래 끝 y
+		-- 막대 양 끝을 굵기 절반씩 줄이면 네 모서리가 모두 칸 안에 듦. 굵기 두 배보다 짧은 모서리 조각은 점처럼 보여서 안 그림
+		local length = (bottom - top) * math.sqrt(2) - HATCH_WIDTH
+		if length >= HATCH_WIDTH * 2 then
+			local y = (top + bottom) / 2
+			Ui.frame(holder, "Stripe", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromOffset(c - y - left, y),
+				Size = UDim2.fromOffset(HATCH_WIDTH, length),
+				Rotation = 45,
+				BackgroundColor3 = color,
+				BackgroundTransparency = transparency,
+			})
+		end
+	end
+	return holder
+end
+
 local function buildLaunch()
 	-- 큰 숫자는 전광판 아래, 선장 머리 위(외창 자리)에
 	countdownLabel = Ui.bigLabel(root, "Countdown", "", 130, {
@@ -483,7 +521,7 @@ local function buildLaunch()
 	local target = Config.Captain.GaugeSeconds / total
 	local gauge = Ui.frame(launchPanel, "Gauge", {
 		Position = UDim2.fromOffset(0, 38),
-		Size = UDim2.new(1, 0, 0, 30),
+		Size = UDim2.new(1, 0, 0, GAUGE_HEIGHT),
 		BackgroundColor3 = C.Black,
 		BackgroundTransparency = 0.4,
 	})
@@ -512,6 +550,10 @@ local function buildLaunch()
 			UiSkin.overlay(zone, "Fill")
 		end
 	end
+	-- 좋음·완벽 칸 빗금: 좋음은 옅은 초록 바탕에 밝은 초록 줄, 완벽은 노랑 바탕에 주황 줄 (흰 바늘이 잘 보이는 색)
+	local gaugeWidth = launchPanel.Size.X.Offset -- 게이지 너비 = 발사 판 너비
+	hatch(good, gaugeWidth * (target - goodHalf), gaugeWidth * goodHalf * 2, GAUGE_HEIGHT, C.Green, 0.15)
+	hatch(perfect, gaugeWidth * (target - perfectHalf), gaugeWidth * perfectHalf * 2, GAUGE_HEIGHT, C.Orange, 0.2)
 	launchMarker = Ui.frame(gauge, "Marker", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0, 0.5),
