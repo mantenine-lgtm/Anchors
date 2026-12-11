@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Fmt = require(Shared:WaitForChild("Fmt"))
 local Lang = require(Shared:WaitForChild("Lang"))
 
 local BoosterMenu = require(script.Parent:WaitForChild("BoosterMenu"))
@@ -243,6 +244,62 @@ local function onLaunched(info: any)
 	end
 end
 
+-- ------------------------------------------------------------ 충격파 밀어내기 (Config.Push, Nick 12-11)
+-- 미션 성공 도장 아래에 '충격파 밀어냄! +N초', 거리 판의 충격파와의 거리 숫자에서 벌어진 km 가 튀어 오르고, 화면 아래 끝(충격파 쪽)이 하늘색으로 물듦.
+-- 거리 판 제목 줄·전광판 충격파 면·창밖 충격파 면은 각 화면(Hud·ChaseView·Backdrop)이 따로 맡음
+local PUSH_COLOR = Color3.fromRGB(90, 230, 255)
+
+local function pushMoment(info: any)
+	local seconds = math.max(1, math.floor(info.pushSeconds + 0.5))
+	front:stamp({
+		text = Lang.f("충격파 밀어냄! +%d초", seconds),
+		at = MISSION_AT,
+		y = 54,
+		size = 34,
+		color = WHITE,
+		color2 = PUSH_COLOR,
+		outline = dark(PUSH_COLOR),
+		tilt = -2,
+		from = 1.8,
+		time = 1.4,
+		delay = 0.22,
+	})
+	back:wash({ edge = "bottom", size = 60, sizeTo = 200, color = PUSH_COLOR, alpha = 0.45, time = 0.8, hold = 0.15, delay = 0.15 })
+	local gap = find("RoflyHud", "DistanceBar", "WaveKm")
+	local at = if gap and gap.Visible then front:pointOf(gap) else nil
+	if at then
+		back:ring({ at = at, from = 16, to = 150, thick = 6, thickTo = 1, color = PUSH_COLOR, alpha = 0.9, time = 0.6, delay = 0.2 })
+		front:sparks({
+			at = at,
+			count = 10,
+			speed = { 160, 320 },
+			gravity = 500,
+			size = { 4, 8 },
+			colors = { PUSH_COLOR, WHITE },
+			time = { 0.4, 0.7 },
+			delay = 0.2,
+			spin = 200,
+		})
+		local km: number = if type(info.push) == "number" then info.push else 0
+		if km > 0 then
+			front:stamp({
+				text = "+" .. Fmt.km(km),
+				at = at,
+				y = -30,
+				size = 28,
+				color = WHITE,
+				color2 = PUSH_COLOR,
+				outline = dark(PUSH_COLOR),
+				from = 1.6,
+				rise = 28,
+				time = 1.4,
+				delay = 0.25,
+			})
+		end
+	end
+	State.emit("Sound", Config.Push.Sound, { pitch = Config.Push.SoundPitch })
+end
+
 -- ------------------------------------------------------------ 미션 결과
 local function onMissionResult(info: any)
 	if type(info) ~= "table" or type(info.rate) ~= "number" then
@@ -339,6 +396,9 @@ local function onMissionResult(info: any)
 		for _ = 1, 5 do
 			front:glint({ at = MISSION_AT, x = rand(-280, 280), y = rand(-56, 44), size = rand(30, 60), color = C.Yellow, delay = rand(0, 0.45) })
 		end
+	end
+	if type(info.pushSeconds) == "number" and info.pushSeconds > 0 then
+		pushMoment(info)
 	end
 end
 

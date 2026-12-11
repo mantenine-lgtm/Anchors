@@ -146,6 +146,7 @@ return {
 	["충격파와의 거리 · 아직 멀리"] = "Gap to shockwave · still far",
 	["충격파와의 거리 · 약 %d초 뒤 도달"] = "Gap to shockwave · hits in ~%ds",
 	["충격파 접근! 약 %d초 뒤 도달"] = "Shockwave incoming! ~%ds left",
+	["충격파 밀어냄! +%d초"] = "Shockwave pushed back! +%ds",
 	["이번 비행은 관전 중입니다. 다음 판에 탑승하세요."] = "You're watching this flight. Board next round.",
 	["고마워요!"] = "Thanks!",
 	["고마워요! (%d)"] = "Thanks! (%d)",

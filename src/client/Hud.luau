@@ -57,6 +57,10 @@ local distanceStroke: UIStroke
 local flightKmLabel: TextLabel
 local waveTitle: TextLabel -- '충격파와의 거리' + 도달 예상 시간
 local waveKmLabel: TextLabel
+-- 충격파 밀어내기 (Config.Push): 밀어낸 뒤 FxSeconds 동안 제목 줄에 '충격파 밀어냄! +N초', 숫자·테두리는 하늘색
+-- (벌어진 km 가 숫자에서 튀어 오르는 글자는 MomentFx)
+local pushAt = -100 -- 밀어낸 시각 (os.clock)
+local pushSeconds = 0
 
 -- 위기
 local crisisBorder: Frame
@@ -380,7 +384,7 @@ local function fitFlightTexts()
 	recordLabel.TextSize = fitAll({ Lang.t("첫 비행"), far, Fmt.km(888888) }, RECORD_SIZE, RECORD_MIN, recordWidth)
 	recordSub.TextSize = fitAll({ Lang.t("이번 거리가 첫 기록"), Lang.t("신기록 갱신 중!"), Lang.f("기록까지 %s", far) },
 		RECORD_SUB_SIZE, RECORD_SUB_MIN, recordSubWidth)
-	waveTitle.TextSize = fitAll({ Lang.t("충격파와의 거리 · 아직 멀리"), Lang.f("충격파와의 거리 · 약 %d초 뒤 도달", 88) },
+	waveTitle.TextSize = fitAll({ Lang.t("충격파와의 거리 · 아직 멀리"), Lang.f("충격파와의 거리 · 약 %d초 뒤 도달", 88), Lang.f("충격파 밀어냄! +%d초", 88) },
 		DISTANCE_TITLE_SIZE, DISTANCE_TITLE_MIN, distanceTitleWidth())
 end
 
@@ -776,6 +780,14 @@ local function updateFlight()
 	end
 	waveKmLabel.TextColor3 = if crisis then C.Red else C.Text
 	distanceStroke.Color = if crisis then C.Red else C.Line
+	-- 충격파를 밀어낸 직후: 제목 줄은 늘린 초, 숫자·테두리는 하늘색 (숫자 자체는 서버 값을 따라 커짐)
+	local pushed = (os.clock() - pushAt) / Config.Push.FxSeconds
+	if pushed >= 0 and pushed < 1 then
+		waveTitle.Text = Lang.f("충격파 밀어냄! +%d초", pushSeconds)
+		waveTitle.TextColor3 = C.Cyan
+		waveKmLabel.TextColor3 = C.Cyan
+		distanceStroke.Color = C.Cyan
+	end
 
 	local best = State.number("BestKm")
 	if best <= 0 then
@@ -938,6 +950,12 @@ function Hud.init()
 	end)
 
 	State.on("Launched", onLaunched)
+	State.on("MissionResult", function(info: any)
+		if type(info) == "table" and type(info.pushSeconds) == "number" and info.pushSeconds > 0 then
+			pushAt = os.clock()
+			pushSeconds = math.max(1, math.floor(info.pushSeconds + 0.5))
+		end
+	end)
 	State.on("ItemUsed", onItemUsed)
 	State.on("ThanksFx", onThanksFx)
 	State.on("FlightEnd", onFlightEnd)

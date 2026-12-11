@@ -116,6 +116,17 @@ local wave: Part
 -- 멀리 있을 때의 충격파 높이: 바깥 시점 화면 아래 끝보다 낮아서 안 보임. 다가오면(도달 30초 이내) 올라와 보이기 시작
 local WAVE_FAR_Y = -1150
 local waveY = WAVE_FAR_Y
+local WAVE_COLOR = Color3.fromRGB(255, 96, 40)
+-- 충격파 밀어내기 (Config.Push): 로켓 밑에서 하늘색 빛 원판이 충격파 쪽으로 퍼지며 내려가고, 충격파 면이 하늘색으로 번쩍이며
+-- 평소보다 빨리 아래로 물러남 (도달 예상이 늘어 목표 높이가 내려감). 원판 하나를 돌려 씀
+local PUSH_COLOR = Color3.fromRGB(90, 230, 255)
+local PUSH_RING_TIME = 0.6 -- 빛 원판이 퍼지며 내려가는 시간(초)
+local PUSH_RING_DROP = 220 -- 그동안 내려가는 높이(스터드)
+local PUSH_FLASH_TIME = 0.8 -- 충격파 면이 하늘색으로 번쩍였다 돌아오는 시간(초)
+local PUSH_FOLLOW_TIME = 1.2 -- 충격파 면이 빨리 물러나는 시간(초)
+local pushRing: Part
+local pushAt = -100 -- 밀어낸 시각 (os.clock)
+local pushFromY = 0 -- 빛 원판이 떠나는 높이
 
 type Streak = {
 	part: Part,
@@ -172,10 +183,17 @@ local function buildWave()
 	wave = localPart("Shockwave", container)
 	wave.Shape = Enum.PartType.Cylinder
 	wave.Material = Enum.Material.Neon
-	wave.Color = Color3.fromRGB(255, 96, 40)
+	wave.Color = WAVE_COLOR
 	wave.Transparency = 1
 	wave.Size = Vector3.new(6, 2040, 2040)
 	wave.CFrame = CFrame.new(0, waveY, 0) * CFrame.Angles(0, 0, math.rad(90))
+	pushRing = localPart("ShockPush", container)
+	pushRing.Shape = Enum.PartType.Cylinder
+	pushRing.Material = Enum.Material.Neon
+	pushRing.Color = PUSH_COLOR
+	pushRing.Transparency = 1
+	pushRing.Size = Vector3.new(2, 100, 100)
+	pushRing.CFrame = CFrame.new(0, WAVE_FAR_Y, 0) * CFrame.Angles(0, 0, math.rad(90))
 end
 
 -- 로켓 둘레에 놓일 방향(각도)을 뽑음. 구름 공이나 빛줄기가 바깥 시점 카메라를 덮으면 화면이 갑자기
@@ -477,6 +495,13 @@ function Backdrop.init()
 			caughtAt = os.clock()
 		end
 	end)
+	State.on("MissionResult", function(info: any)
+		if type(info) == "table" and type(info.pushSeconds) == "number" and info.pushSeconds > 0 then
+			pushAt = os.clock()
+			-- 로켓 밑동(선체 바닥)에서 떠남. 충격파가 그보다 위로 올라와 있으면(선실 바로 밑까지 옴) 충격파 면에서
+			pushFromY = math.max(W.RocketBaseY, if waveY > WAVE_FAR_Y then waveY else W.RocketBaseY)
+		end
+	end)
 	State.on("Phase", function(phase: string)
 		if phase == "Join" or phase == "Build" then
 			caughtAt = 0
@@ -639,8 +664,9 @@ function Backdrop.update(dt: number)
 		waveVisible = true
 		targetY = W.CabinCeilY + 60
 	end
+	local sincePush = clock - pushAt
 	if waveVisible then
-		local rate = if phase == "Results" then 2.2 else 3
+		local rate = if phase == "Results" then 2.2 elseif moving and sincePush < PUSH_FOLLOW_TIME then 7 else 3
 		if snap then
 			waveY = targetY
 		else
@@ -648,9 +674,26 @@ function Backdrop.update(dt: number)
 		end
 		wave.Transparency = 0.12
 		wave.CFrame = CFrame.new(0, waveY, 0) * CFrame.Angles(0, 0, math.rad(90))
+		local flash = if moving and sincePush >= 0 then 1 - sincePush / PUSH_FLASH_TIME else 0
+		if flash > 0 then
+			wave.Color = WAVE_COLOR:Lerp(PUSH_COLOR, 0.75 * flash)
+		elseif wave.Color ~= WAVE_COLOR then
+			wave.Color = WAVE_COLOR
+		end
 	else
 		waveY = WAVE_FAR_Y
 		wave.Transparency = 1
+	end
+	-- 밀어내는 빛 원판: 선체 반지름에서 퍼지며 아래(충격파 쪽)로 내려가 사라짐
+	local ring = if moving and not endingView and sincePush >= 0 then sincePush / PUSH_RING_TIME else 1
+	if ring < 1 then
+		local k = 1 - (1 - ring) * (1 - ring)
+		local diameter = 2 * (W.HullRadius * 1.15 + 300 * k)
+		pushRing.Size = Vector3.new(2, diameter, diameter)
+		pushRing.CFrame = CFrame.new(0, pushFromY - PUSH_RING_DROP * k, 0) * CFrame.Angles(0, 0, math.rad(90))
+		pushRing.Transparency = 0.25 + 0.75 * ring
+	elseif pushRing.Transparency < 1 then
+		pushRing.Transparency = 1
 	end
 end
 
