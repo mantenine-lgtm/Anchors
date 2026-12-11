@@ -93,10 +93,9 @@ return {
 	["%s 진입"] = "Entering %s",
 	-- 위쪽 안내·탑승·발사 (Hud·Board·CaptainAlert)
 	["탑승"] = "Board",
-	["탑승 취소"] = "Get Off",
 	["행성 붕괴까지 %s"] = "Planet collapses in %s",
 	["탑승 완료 · %d/%d명 탑승 · 곧 로켓을 조립합니다"] = "You're aboard · %d/%d aboard · Assembly soon",
-	["탑승 버튼을 누르거나 엘리베이터로 올라가 로켓에 타세요 · %d/%d명 탑승"] = "Press Board or take the elevator up · %d/%d aboard",
+	["시간이 되면 모두 자동으로 탑승해요 · %d/%d명 탑승"] = "Everyone boards automatically when time's up · %d/%d aboard",
 	["로켓 조립 중 %s"] = "Building the rocket %s",
 	["당신이 선장입니다! 카운트다운이 0이 될 때 발사 버튼을 누르세요"] = "You're the captain! Press Launch when the countdown hits 0",
 	["승무원 %d명 · 장비 %s · 예상 거리 %s · 선장 %s"] = "Crew %d · Gear %s · Est. %s · Captain %s",

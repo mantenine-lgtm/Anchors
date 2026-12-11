@@ -78,6 +78,9 @@ local bestKm = 0
 local lastKingUserId = 0
 local lastCaptainUserId = 0
 local lateGhosts = 0
+-- 이번 참여 확인에서 '이번 판은 관전'을 고른 사람 (Join 신호 false). 화면에는 이 버튼이 없고(Nick 12-11 자동 탑승),
+-- 디버그·검사가 관전자를 만들 때만 씀. 참여 확인이 시작할 때마다 비움
+local sittingOut: { [Player]: boolean } = {}
 
 -- 디버그 패널에서 바꾸는 값
 local options = {
@@ -244,11 +247,16 @@ local function showBuild(totals: { [string]: number }?, gearName: string)
 end
 
 -- ------------------------------------------------------------ 참여 확인
+-- 자동 탑승 (Nick 12-11 "서버에 들어와있는 사람들은 자동으로 탑승시키기"): 참여 확인 시간이 끝날 때 서버에 있는 사람은
+-- 모두 탑니다 (광장·엘리베이터·탑승 팔 어디에 있든, 시작 화면을 아직 안 넘겼어도). 탑승 버튼을 누르거나 해치로 걸어 들어온
+-- 사람은 Joined = true ('먼저 탐')이고, 모두 먼저 타면 JoinAllReady 초만 더 기다림. 취소 버튼은 없음.
+-- 판 도중(조립부터)에 들어온 사람은 그 판은 선실에서 관전하고, 다음 판부터 자동으로 탐 (onPlayerAdded)
 local function runJoin(): { Player }
 	while true do
 		for _, player in ipairs(Players:GetPlayers()) do
 			player:SetAttribute("Joined", false)
 		end
+		table.clear(sittingOut)
 		state:SetAttribute("JoinedCount", 0)
 		state:SetAttribute("PlayerCount", #Players:GetPlayers())
 		local endsAt = now() + Config.Phase.Join
@@ -277,9 +285,10 @@ local function runJoin(): { Player }
 			end
 			task.wait(0.1)
 		end
+		-- 서버에 있는 사람 모두 (관전을 고른 사람은 빼되, 그 뒤에 해치로 걸어 들어왔으면 태움)
 		local list: { Player } = {}
 		for _, player in ipairs(Players:GetPlayers()) do
-			if skipped or player:GetAttribute("Joined") == true then
+			if skipped or player:GetAttribute("Joined") == true or not sittingOut[player] then
 				table.insert(list, player)
 			end
 		end
@@ -1590,6 +1599,7 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
+	sittingOut[player] = nil
 	local round = current
 	if round then
 		local member = round.byPlayer[player]
@@ -1600,9 +1610,12 @@ local function onPlayerRemoving(player: Player)
 end
 
 local function connectRemotes()
+	-- 탑승 버튼 (true): 먼저 탐. false 는 '이번 판은 관전' (화면에 버튼은 없음, 디버그·검사용)
 	Net.event("Join").OnServerEvent:Connect(function(player: Player, wantJoin: any)
 		if state:GetAttribute("Phase") == "Join" then
-			player:SetAttribute("Joined", wantJoin == true)
+			local join = wantJoin == true
+			player:SetAttribute("Joined", join)
+			sittingOut[player] = if join then nil else true
 		end
 	end)
 
