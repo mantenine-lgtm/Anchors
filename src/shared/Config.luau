@@ -1033,7 +1033,7 @@ Config.Sounds = {
 -- Id 와 Clips 를 통째로 바꿉니다 (구간 사이는 0.25초 무음이라 구간 끝이 조금 넘쳐도 다음 소리가 섞이지 않음).
 -- 이 게임에서만 쓰고, 소리 파일은 저장소에 올리지 않습니다 (ElevenLabs 약관).
 Config.SfxBank = {
-	Id = "rbxassetid://1",
+	Id = "rbxassetid://74009568589888",
 	Clips = {
 		Press = { At = 0.05, Len = 0.16 }, -- 화면 버튼을 누를 때 (가장 자주) 2안
 		Wrong = { At = 0.46, Len = 0.26 }, -- 안 되는 것을 눌렀을 때·미션 입력 틀림 2안
