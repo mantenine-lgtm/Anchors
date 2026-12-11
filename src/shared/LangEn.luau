@@ -350,9 +350,10 @@ return {
 	["내려가기"] = "Go down",
 	["부르기"] = "Call",
 	["엘리베이터"] = "Elevator",
-	-- 시작 화면 (TitleScreen, Nick 12-09)
-	["행성이 무너지고 있다!"] = "PLANET COLLAPSING!",
-	["지금 바로 탈출하라!"] = "ESCAPE NOW!",
+	-- 시작 화면 (TitleScreen, Nick 12-09. 12-11 썸네일 톤: 말풍선 '행성 폭발!' + LOCK IN!(두 언어 그대로), 한국어 화면만 띠 '모두 탑승!', PLAY 버튼)
+	["행성 폭발!"] = "PLANET EXPLODING!",
+	["모두 탑승!"] = "ALL ABOARD!",
+	["플레이!"] = "PLAY!",
 	["아무 키나 누르거나 클릭하면 시작해요"] = "Press any key or click to start",
 	["화면을 터치하면 시작해요"] = "Tap anywhere to start",
 	["아무 버튼이나 누르면 시작해요"] = "Press any button to start",
