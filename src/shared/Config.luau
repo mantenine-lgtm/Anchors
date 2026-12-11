@@ -1111,7 +1111,7 @@ Config.Sounds = {
 -- 3차 묶음: 63개, 109초, ogg 748 KB (모노). 끝의 'N안' 은 소리마다 만든 3안 중 고른 것.
 -- 이 게임에서만 쓰고, 소리 파일은 저장소에 올리지 않습니다 (ElevenLabs 약관).
 Config.SfxBank = {
-	Id = "",
+	Id = "rbxassetid://115580843672654",
 	Clips = {
 		Engine = { At = 0.05, Len = 5.05, Loop = true }, -- 비행 내내 엔진음 (반복, 굉음·웅웅 두 겹이 높이를 달리해 같이 씀) 2안
 		Wind = { At = 5.35, Len = 4.6, Loop = true }, -- 대기권 안 비행 바람 (반복, 빠를수록 커짐) 2안
