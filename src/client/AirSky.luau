@@ -10,7 +10,7 @@
 --    "배경도 우주배경으로 서서히 바뀌어야함": 덮개가 Config.AirSky.SpaceFadeSeconds 동안 사라지며 별과 은하수가 드러남).
 --    그 앞의 성운·은하·천체 같은 우주 풍경은 Cosmos 가 그립니다. 우주 그림이 없거나 못 받으면 예전 하늘(맵의 하늘 그림)로.
 --    예전 하늘에서 그림 하늘로(접속 직후, 판이 끝나 발사장으로 돌아올 때)는 덮개 없이 바로 바꿈: 예전 하늘은 안개·밤 시각
---    때문에 덮개 그림과 다르게 보여 덮개가 오히려 튐.
+--    때문에 덮개 그림과 다르게 보여 덮개가 오히려 튐. 우주 하늘에서 발사장으로 돌아올 때도 바로.
 --  · 그림 하늘일 때 (Studio 에서 잰 것): 대기 안개(Haze)는 0 (조금만 있어도 지평선 아래 그림이 안개 빛깔로 덮임),
 --    짙기(Density)는 줄임 (짙으면 덮개 그림이 뿌옇게 보임), 시각은 낮(Config.AirSky.ClockMax 까지)으로 당김
 --    (해가 지면 하늘 상자 그림이 어두워지고 붉어짐), 엔진이 그리는 해·달·별은 숨김(PlanetMood, 하늘은 그림에 다 있음).
@@ -304,8 +304,11 @@ function AirSky.update(dt: number)
 			if state == "bad" then
 				broken[key] = true
 			elseif state == "ok" then
-				if shownKey == BASE then
-					-- 예전 하늘 -> 그림 하늘: 덮개 없이 바로 (위 설명)
+				local phase = State.phase()
+				local backToPad = shownKey == SPACE and phase ~= "Flight" and phase ~= "Results"
+				if shownKey == BASE or backToPad then
+					-- 예전 하늘 -> 그림 하늘: 덮개 없이 바로 (위 설명). 판이 끝나 우주에서 발사장으로 돌아올 때도 바로
+					-- (모두 발사장으로 옮겨지는 순간이라 우주 하늘이 발사장 위에서 몇 초 녹아 보이지 않게)
 					shown = sixOf(key)
 					shownKey = key
 					applySky(shown)
