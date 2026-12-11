@@ -1681,9 +1681,7 @@ end
 
 -- ------------------------------------------------------------ 플레이어
 local function onPlayerAdded(player: Player)
-	-- 티켓(속성 Tickets)은 상점(Shop)이 저장소에서 읽어 넣음
-	player:SetAttribute("Coins", Config.Rewards.StartCoins) -- 처음 값으로 뽑기 두 번 (경제 v9·v10)
-	player:SetAttribute("BestKm", 0)
+	-- 티켓(속성 Tickets)은 상점(Shop)이, 코인(Coins)·최고 기록(BestKm)은 계정 저장(Profile)이 저장소에서 읽어 넣음
 	player:SetAttribute("Joined", false)
 	player:SetAttribute("Seat", 0)
 	player:SetAttribute("Captain", false)

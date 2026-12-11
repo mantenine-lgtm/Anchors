@@ -1,6 +1,7 @@
 -- 사람마다 부품 6종(종류별 1개)의 레어도·레벨·경험치·돌파(★)·모양 (만렙 Config.Progress.MaxLevel). 시작은 6종 모두 일반 Lv1 ★1,
 -- 모양은 그 종류의 첫 일반 부품(Catalog.starter). 뽑은 부품의 이름·모양은 종류마다 도감(owned)에 모입니다.
--- 서버가 켜져 있는 동안 UserId 로 기억해서 나갔다 들어와도 이어집니다. 저장(DataStore)은 아직 없습니다(코인과 같음).
+-- 서버가 켜져 있는 동안 UserId 로 기억합니다. 실서버에서는 계정 저장(server/Profile)이 들어올 때 저장된 값을 넣고(import)
+-- 주기적으로·나갈 때 저장합니다(export). 뽑기·모양 바꾸기는 onChange 로 Profile 에 알려 곧 저장하게 함.
 -- 비행 중 1초마다 탄 사람의 부품 6개가 경험치를 얻습니다 (멀리 갈수록 스테이지 배율만큼 더. Round 가 Config.Progress.SendInterval 마다 몰아서 줌).
 -- 레벨은 돌파 한도(Leveling.cap)에서 멈추고 남는 경험치는 쌓아 둡니다. 뽑기(GachaService → applyPull)로 돌파하면 한꺼번에 오름.
 -- 그 사람 화면에만 'PartProgress' 신호로 알립니다:
@@ -43,6 +44,14 @@ export type PullResult = {
 }
 
 local records: { [number]: Record } = {}
+local listeners: { (userId: number) -> () } = {}
+
+-- 뽑기·모양 바꾸기처럼 곧 저장해야 할 변화를 알림 (비행 경험치는 너무 잦아서 알리지 않음: 주기 저장)
+local function changed(userId: number)
+	for _, listener in ipairs(listeners) do
+		task.spawn(listener, userId)
+	end
+end
 
 local function newPart(typeId: string, rarity: number, look: string?): Part
 	local starter = Catalog.ofRarity(typeId, rarity)[1]
@@ -156,6 +165,7 @@ function PartProgress.applyPull(userId: number, typeId: string, variantId: strin
 	end
 	result.star = part.star
 	result.level = part.level
+	changed(userId)
 	return result
 end
 
@@ -170,6 +180,7 @@ function PartProgress.setLook(userId: number, typeId: string, variantId: any): b
 		return false
 	end
 	part.look = variant.Id
+	changed(userId)
 	return true
 end
 
@@ -217,6 +228,83 @@ end
 
 function PartProgress.send(player: Player, ups: { [string]: number }?, full: boolean?)
 	Net.event("PartProgress"):FireClient(player, PartProgress.payload(player.UserId, ups, full))
+end
+
+-- ------------------------------------------------------------ 계정 저장 (server/Profile)
+-- 뽑기·모양 바꾸기로 바뀌면 fn(userId) 를 부름 (기다리지 않음)
+function PartProgress.onChange(fn: (userId: number) -> ())
+	table.insert(listeners, fn)
+end
+
+-- 저장소에 두는 모양: 종류 Id -> { rarity, level, exp, star, look, owned = { 부품 Id, ... } } (사본)
+function PartProgress.export(userId: number): { [string]: any }
+	local out = {}
+	for typeId, part in pairs(record(userId)) do
+		local owned = {}
+		for id in pairs(part.owned) do
+			table.insert(owned, id)
+		end
+		table.sort(owned)
+		out[typeId] = { rarity = part.rarity, level = part.level, exp = part.exp, star = part.star, look = part.look, owned = owned }
+	end
+	return out
+end
+
+local function wholeIn(value: any, low: number, high: number, default: number): number
+	if type(value) ~= "number" or value ~= value then
+		return default
+	end
+	return math.clamp(math.floor(value), low, high)
+end
+
+-- 저장된 부품 하나를 쓸 수 있는 모양으로 (없거나 깨졌으면 기본 부품). 모르는 Id 도 그 종류 이름이면 도감에 그대로 둠
+local function importPart(typeId: string, saved: any): Part
+	if type(saved) ~= "table" then
+		return newPart(typeId, 1, nil)
+	end
+	local rarity = wholeIn(saved.rarity, 1, #Config.Parts.RarityNames, 1)
+	if #Catalog.ofRarity(typeId, rarity) == 0 then
+		rarity = 1
+	end
+	local star = wholeIn(saved.star, 1, Leveling.MaxStars, 1)
+	local level = wholeIn(saved.level, 1, Leveling.cap(star), 1)
+	local exp = if type(saved.exp) == "number" and saved.exp == saved.exp and saved.exp > 0 and saved.exp < math.huge then saved.exp else 0
+	local owned: { [string]: boolean } = {}
+	if type(saved.owned) == "table" then
+		local prefix = typeId .. "_"
+		for _, id in ipairs(saved.owned) do
+			if type(id) == "string" and #id <= 40 and string.sub(id, 1, #prefix) == prefix then
+				owned[id] = true
+			end
+		end
+	end
+	local look = Catalog.get(saved.look)
+	local lookId: string
+	if look ~= nil and look.Type == typeId and look.Rarity == rarity then
+		lookId = look.Id
+	else
+		lookId = ""
+		for _, variant in ipairs(Catalog.ofRarity(typeId, rarity)) do
+			if owned[variant.Id] then
+				lookId = variant.Id
+				break
+			end
+		end
+		if lookId == "" then
+			lookId = Catalog.ofRarity(typeId, rarity)[1].Id
+		end
+	end
+	owned[lookId] = true
+	return { rarity = rarity, level = level, exp = exp, star = star, look = lookId, owned = owned }
+end
+
+-- 저장된 값으로 바꿈 (export 의 모양). nil 이면 처음 부품 6개
+function PartProgress.import(userId: number, saved: any)
+	local new: Record = {}
+	for _, info in ipairs(Config.Parts.Types) do
+		new[info.Id] = importPart(info.Id, if type(saved) == "table" then saved[info.Id] else nil)
+	end
+	records[userId] = new
 end
 
 -- 검사·디버그용: 서버 기억을 지움

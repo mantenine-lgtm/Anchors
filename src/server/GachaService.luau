@@ -20,6 +20,7 @@ local Gacha = require(Shared:WaitForChild("Gacha"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local PartProgress = require(script.Parent.PartProgress)
+local Profile = require(script.Parent.Profile)
 
 local GachaService = {}
 
@@ -92,6 +93,11 @@ local function pull(player: Player, typeId: any, ten: any)
 	end
 	if not Gacha.open(phase()) then
 		refuse(player, "카운트다운·비행 중에는 뽑을 수 없어요")
+		return
+	end
+	if not Profile.ready(player) then
+		-- 계정 저장소에서 코인·부품을 아직 못 읽음: 처음 값으로 뽑으면 읽을 때 덮여 사라지므로 막음
+		refuse(player, "저장된 코인·부품을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요")
 		return
 	end
 	local isTen = ten == true
