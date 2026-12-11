@@ -8,9 +8,10 @@
 --  · 행성 레이더 부스터 (Nick 12-10): 그 판에 누가 썼으면 서버가 SlotRadar(쓴 사람 이름)를 알리고, 후보는 가중치가
 --    Config.PlanetSlot.RadarMaxWeight 이하인 행성만 (흔한 행성이 빠짐). '희귀' 표시는 레이더가 없을 때의 확률로 정해서
 --    수정 행성처럼 원래 희귀한 행성은 레이더 판에도 '희귀'. 판 위쪽에 레이더 그림·쓴 사람 이름, 테두리가 레이더 색.
---  · 썸네일은 Planets.luau 의 Thumb (Roblox 이미지). 아직 비어 있으면 행성 색으로 그린 둥근 그림을 씁니다.
+--  · 썸네일은 Planets.luau 의 Thumb (Roblox 이미지). 비어 있거나 못 받으면(권한·심사) 행성 색으로 그린 둥근 그림을 씁니다.
 --  · 슬롯 판은 정산 판(Hud)과 같은 자리에 조금 더 크게, 그 위 층에 그려 정산 판을 가립니다.
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -108,25 +109,8 @@ function PlanetSlot.isRare(chance: number): boolean
 	return chance * 100 <= S.RarePercent + 1e-9
 end
 
--- 행성 썸네일 (size x size). 이미지가 있으면 그 이미지, 없으면 행성 색으로 그린 둥근 행성.
-local function drawPlanet(parent: Instance, planet: Planets.Planet, size: number, props: { [string]: any }?): Frame
-	local box = Ui.frame(parent, "Thumb", { Size = UDim2.fromOffset(size, size) })
-	if props then
-		for key, value in pairs(props) do
-			(box :: any)[key] = value
-		end
-	end
-	if planet.Thumb ~= "" then
-		Ui.make("ImageLabel", {
-			Name = "Image",
-			BackgroundTransparency = 1,
-			Image = planet.Thumb,
-			ScaleType = Enum.ScaleType.Fit,
-			Size = UDim2.fromScale(1, 1),
-			Parent = box,
-		})
-		return box
-	end
+-- 행성 색으로 그린 둥근 행성 (썸네일 이미지가 없거나 못 받았을 때).
+local function drawBall(box: Frame, planet: Planets.Planet, size: number)
 	-- 바다가 많은 행성은 바다 바탕에 섬, 아니면 땅 바탕에 호수(용암 행성은 용암 호수)
 	local seaWorld = planet.SeaShare >= 0.5
 	local ball = Ui.frame(box, "Ball", {
@@ -183,6 +167,47 @@ local function drawPlanet(parent: Instance, planet: Planets.Planet, size: number
 		ZIndex = 3,
 	})
 	round(shine)
+end
+
+-- 썸네일 이미지를 못 받으면(권한 없음·심사 탈락 등) 이미지를 치우고 그린 행성으로 바꿈.
+-- (12-11: 옛 계정이 올린 그림이라 게임에서 "not authorized" 로 빈 칸이 되던 일)
+local function fallBackIfMissing(box: Frame, image: ImageLabel, planet: Planets.Planet, size: number)
+	task.spawn(function()
+		local ok, status = pcall(function()
+			ContentProvider:PreloadAsync({ image })
+			return ContentProvider:GetAssetFetchStatus(planet.Thumb)
+		end)
+		if not ok or not box.Parent or not image.Parent then
+			return
+		end
+		if status == Enum.AssetFetchStatus.Failure or status == Enum.AssetFetchStatus.TimedOut then
+			image:Destroy()
+			drawBall(box, planet, size)
+		end
+	end)
+end
+
+-- 행성 썸네일 (size x size). 이미지가 있으면 그 이미지, 없으면 행성 색으로 그린 둥근 행성.
+local function drawPlanet(parent: Instance, planet: Planets.Planet, size: number, props: { [string]: any }?): Frame
+	local box = Ui.frame(parent, "Thumb", { Size = UDim2.fromOffset(size, size) })
+	if props then
+		for key, value in pairs(props) do
+			(box :: any)[key] = value
+		end
+	end
+	if planet.Thumb ~= "" then
+		local image = Ui.make("ImageLabel", {
+			Name = "Image",
+			BackgroundTransparency = 1,
+			Image = planet.Thumb,
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.fromScale(1, 1),
+			Parent = box,
+		})
+		fallBackIfMissing(box, image, planet, size)
+		return box
+	end
+	drawBall(box, planet, size)
 	return box
 end
 
