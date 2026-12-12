@@ -19,6 +19,7 @@ local Fmt = require(Shared:WaitForChild("Fmt"))
 local Gacha = require(Shared:WaitForChild("Gacha"))
 local Net = require(Shared:WaitForChild("Net"))
 
+local Analytics = require(script.Parent.Analytics)
 local PartProgress = require(script.Parent.PartProgress)
 local Profile = require(script.Parent.Profile)
 
@@ -141,6 +142,9 @@ local function pull(player: Player, typeId: any, ten: any)
 	if best and best.rarity >= G.AnnounceRarity then
 		announce(player, typeId, best)
 	end
+	-- 분석: 뽑기에 쓴 코인 (부품 종류별), 온보딩 '처음 코인 뽑기'
+	Analytics.coins(player, false, price, wallet - price, "Shop", if isTen then "Gacha x10" else "Gacha x1", "Part - " .. typeId)
+	Analytics.onboard(player, "Gacha")
 end
 
 -- 층 돌파 뽑기 (Config.AirGacha, Round 가 부름): 부품 6종을 한 번씩 무료로 (코인·단계·연달아 누름 확인 없음, 확률·규칙은 뽑기 1회와 같음).
@@ -197,6 +201,7 @@ local function cheer(player: Player, id: any)
 			item.cheered[player.UserId] = true
 			item.count += 1
 			player:SetAttribute("Coins", coins(player) + G.CheerCoins)
+			Analytics.coins(player, true, G.CheerCoins, coins(player), "Gameplay", "Cheer")
 			Net.event("GachaCheered"):FireAllClients({ id = item.id, count = item.count, fromUserId = player.UserId })
 			return
 		end

@@ -36,6 +36,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
 
+local Analytics = require(script.Parent.Analytics)
+
 local Shop = {}
 
 local S = Config.Shop
@@ -290,12 +292,14 @@ local function resync(wallet: Wallet)
 	wallet.syncing = false
 end
 
--- 저장소에서 처음 읽을 때 같이 하는 일: 처음 온 계정이면 선물을 한 번만
-local function gift(data: Data)
+-- 저장소에서 처음 읽을 때 같이 하는 일: 처음 온 계정이면 선물을 한 번만. 이번에 줬으면 true
+local function gift(data: Data): boolean
 	if not data.gift then
 		data.gift = true
 		data.tickets += S.FirstGift
+		return true
 	end
+	return false
 end
 
 -- 저장소 값을 읽었음: 이제부터 이 지갑은 티켓을 쓰고 저장할 수 있음
@@ -335,9 +339,15 @@ local function load(wallet: Wallet)
 		lock(wallet)
 		-- 차례를 기다리는 사이에 구매 처리(grant)가 대신 읽었거나, 나갔거나, 저장 없이 돌기로 바뀌었으면 요청하지 않음
 		if not wallet.loaded and not wallet.gone and store ~= nil then
-			local ok, data = update(wallet.userId, gift)
+			local gave = false
+			local ok, data = update(wallet.userId, function(data: Data)
+				gave = gift(data)
+			end)
 			if ok and data and not wallet.gone then
 				ready(wallet, data)
+				if gave then
+					Analytics.tickets(wallet.player, true, S.FirstGift, wallet.tickets, "Onboarding", "First Gift") -- 분석: 첫 선물
+				end
 			end
 		end
 		unlock(wallet)
@@ -517,6 +527,9 @@ function Shop.claim(player: Player, id: string, count: number): string
 		end
 		return "Failed"
 	end
+	if fresh then
+		Analytics.tickets(player, true, count, wallet.tickets, "Reward", id) -- 분석: 한 번뿐인 보상 (커뮤니티 가입 등)
+	end
 	return if fresh then "Granted" else "Already"
 end
 
@@ -611,6 +624,9 @@ local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
 		local player = Players:GetPlayerByUserId(userId)
 		if player then
 			Net.event("ShopBought"):FireClient(player, product.Id, product.Tickets)
+			-- 분석: 산 티켓 (잔액은 저장소 값에 맞춘 뒤), 상점 깔때기 '구매 완료'
+			Analytics.tickets(player, true, product.Tickets, Shop.tickets(player), "IAP", product.Id)
+			Analytics.shopBought(player, product.Id)
 		end
 	end
 	return Enum.ProductPurchaseDecision.PurchaseGranted

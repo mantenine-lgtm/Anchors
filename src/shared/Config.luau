@@ -1344,6 +1344,70 @@ Config.Save = {
 	RejoinSeconds = 30, -- 같은 계정이 나가자마자 다시 들어오면 나갈 때의 저장이 끝나기를 이만큼까지 기다렸다가 읽음(초)
 }
 
+-- 분석 이벤트 (Nick 12-12 "이거 하고싶음": Creator Hub › 애널리틱스 › 유입 경로(Funnel) 대시보드를 켜기). server/Analytics 가 보냄.
+-- Roblox AnalyticsService 는 서버에서만, 게시된 게임에서만 보냄 (Studio·화면 코드에서 부르면 Roblox 가 버림). 대시보드는 첫 이벤트 뒤 하루쯤 지나 채워짐.
+-- 단계 이름은 영어 (대시보드에 그대로 보임). 단계 번호는 Roblox 가 번호로 기록을 이어 가므로, 바꿀 때는 뒤에 붙이고 앞 번호의 뜻은 바꾸지 않음.
+-- Roblox 규칙: 깔때기(funnel) 10개(온보딩 1개 포함), 깔때기마다 단계 100개, 단계를 건너뛰고 뒤 단계를 보내면 앞 단계는 지난 것으로 셈
+-- (그래서 온보딩·판 진행은 바로 앞 단계를 보낸 사람에게만 다음 단계를 보냄), 같은 단계는 처음 것만 셈.
+Config.Analytics = {
+	Enabled = true,
+	PrintInStudio = false, -- Studio 테스트에서 보낼 이벤트를 Output 에 찍기 (Roblox 는 Studio 이벤트를 안 받으므로 확인용)
+	ReportGap = 0.5, -- 화면이 보내는 알림(시작 화면 넘김·상점 열기·구매 창)을 한 사람이 같은 종류로 다시 보낼 수 있는 간격(초)
+	-- 온보딩 (처음 한 번, LogOnboardingFunnelStepEvent): 처음 온 사람이 어디서 그만두는지
+	Onboarding = {
+		{ Key = "Joined", Name = "Player Joined" }, -- 서버에 들어옴
+		{ Key = "Title", Name = "Title Closed" }, -- 시작 화면(PLAY)을 넘김
+		{ Key = "Boarded", Name = "Boarded Rocket" }, -- 처음으로 판에 탐 (조립 시작 때 승무원)
+		{ Key = "Launched", Name = "First Launch" }, -- 처음으로 발사 (그때까지 남아 있음)
+		{ Key = "Results", Name = "First Results" }, -- 처음으로 정산을 받음 (비행 끝까지 남아 있음)
+		{ Key = "Gacha", Name = "First Gacha Pull" }, -- 처음으로 코인 뽑기 (층 돌파 무료 뽑기 말고)
+	},
+	-- 판 진행 (판마다, 깔때기 세션 = 판): 판의 어느 단계에서 나가는지
+	Round = {
+		Name = "Round Flow",
+		Steps = {
+			{ Key = "Waiting", Name = "Waiting To Board" }, -- 참여 확인 (탑승 대기) 동안 서버에 있음
+			{ Key = "Boarded", Name = "Boarded" }, -- 조립 시작 때 승무원
+			{ Key = "Countdown", Name = "Countdown" }, -- 조립을 마치고 카운트다운까지 남음
+			{ Key = "Launched", Name = "Launched" }, -- 발사까지 남음
+			{ Key = "Results", Name = "Results" }, -- 정산까지 남음
+		},
+	},
+	-- 거리 이정표 (판마다·계정마다 같은 표): 대기권 층 (Config.AirLayers) + 스테이지 끝 (Config.Route.Stages), 마지막은 탈출
+	Distance = {
+		{ Km = 0, Name = "Launched" },
+		{ Km = 10, Name = "10 km Troposphere" },
+		{ Km = 50, Name = "50 km Stratosphere" },
+		{ Km = 80, Name = "80 km Mesosphere" },
+		{ Km = 100, Name = "100 km Space" },
+		{ Km = 400, Name = "400 km Orbit Debris" },
+		{ Km = 2000, Name = "2,000 km" },
+		{ Km = 10000, Name = "10,000 km" },
+		{ Km = 36000, Name = "36,000 km Earth Orbit" },
+		{ Km = 80000, Name = "80,000 km" },
+		{ Km = 180000, Name = "180,000 km" },
+		{ Km = 400000, Name = "400,000 km Moon" },
+		{ Km = 500000, Name = "500,000 km" },
+		{ Km = 600000, Name = "600,000 km" },
+		{ Km = 700000, Name = "700,000 km" },
+		{ Km = 800000, Name = "800,000 km Escaped" },
+	},
+	FlightName = "Flight Distance", -- 판마다 이번 비행이 어디까지 갔는지 (비행이 끝날 때 탄 사람마다 한 번, 깔때기 세션 = 판)
+	BestName = "Best Distance", -- 진행 (계정마다 한 번): 최고 기록이 어디서 멈추는지 (정산 때 기록이 올랐으면 한 번)
+	-- 상점 (구매 창을 띄울 때마다, 깔때기 세션 = 상점을 연 한 번): 어디서 구매를 그만두는지
+	Shop = {
+		Name = "Booster Shop",
+		Steps = {
+			{ Key = "Open", Name = "Shop Opened" }, -- 상점 창을 열었음, 또는 티켓 없이 부스터를 눌렀음 (첫 단계 Entry 칸)
+			{ Key = "Prompt", Name = "Purchase Prompted" }, -- Roblox 구매 창이 떴음
+			{ Key = "Bought", Name = "Purchase Complete" }, -- 결제를 확인하고 티켓을 넣었음 (server/Shop)
+		},
+	},
+	-- 경제 활동 (LogEconomyEvent) 화폐 이름 (Roblox 한도 10개)
+	Coins = "Coins",
+	Tickets = "Booster Tickets",
+}
+
 -- 디버그 패널을 쓸 수 있는 사람. Nick 12-04 "디버그 메뉴도 없애줘야함": 공개 서버에서는 게임 주인에게도 안 보이게 (Studio 테스트에서만)
 Config.Debug = {
 	AllowInStudio = true,

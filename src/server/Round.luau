@@ -24,6 +24,7 @@ local TapMission = require(Shared:WaitForChild("TapMission"))
 local Traits = require(Shared:WaitForChild("Traits"))
 local WeekendEvent = require(Shared:WaitForChild("WeekendEvent"))
 
+local Analytics = require(script.Parent.Analytics)
 local Assembly = require(script.Parent.Assembly)
 local Bots = require(script.Parent.Bots)
 local GachaService = require(script.Parent.GachaService)
@@ -259,6 +260,7 @@ local function runJoin(): { Player }
 		for _, player in ipairs(Players:GetPlayers()) do
 			player:SetAttribute("Joined", false)
 		end
+		Analytics.roundBegin() -- 분석: 판 진행 깔때기의 새 세션 + 서버에 있는 모두 '탑승 대기'
 		table.clear(sittingOut)
 		state:SetAttribute("JoinedCount", 0)
 		state:SetAttribute("PlayerCount", #Players:GetPlayers())
@@ -526,6 +528,8 @@ local function runBuild(joined: { Player }): any
 		local player = member.player
 		if player then
 			Seating.board(player, member.seat, member.isCaptain)
+			Analytics.roundStep(player, "Boarded")
+			Analytics.onboard(player, "Boarded")
 		else
 			Bots.place(member.botIndex, member.seat)
 		end
@@ -598,8 +602,21 @@ local function runBuild(joined: { Player }): any
 	return round
 end
 
+-- 분석: 이번 판에 탄 사람 중 아직 서버에 있는 사람마다 (봇 빼고)
+local function eachRider(round: any, fn: (Player) -> ())
+	for _, member: Member in ipairs(round.crew) do
+		local player = member.player
+		if player and not member.left and player.Parent == Players then
+			fn(player)
+		end
+	end
+end
+
 -- ------------------------------------------------------------ 카운트다운
 local function runCountdown(round: any)
+	eachRider(round, function(player: Player)
+		Analytics.roundStep(player, "Countdown")
+	end)
 	local launchAt = now() + Config.Phase.Countdown
 	state:SetAttribute("LaunchAt", launchAt)
 	setPhase("Countdown", Config.Phase.Countdown)
@@ -1104,6 +1121,10 @@ local function runFlight(round: any)
 	state:SetAttribute("SailTime", sim.stats.sail)
 	syncFlight(round)
 	setPhase("Flight", 0)
+	eachRider(round, function(player: Player)
+		Analytics.roundStep(player, "Launched")
+		Analytics.onboard(player, "Launched")
+	end)
 	Net.event("Launched"):FireAllClients({
 		quality = round.launchQuality,
 		bonus = round.captainBonus,
@@ -1268,6 +1289,9 @@ local function runFlight(round: any)
 	hideFever(round)
 	state:SetAttribute("Crisis", false)
 	state:SetAttribute("Escaped", sim.escaped)
+	eachRider(round, function(player: Player)
+		Analytics.flightReach(player, sim.x, sim.escaped) -- 분석: 이번 비행이 닿은 가장 먼 이정표
+	end)
 	-- 탈출이 아니면 충격파에 잡힘 (디버그 건너뛰기·시간 한도도 같음): 엔딩이 시작된 시각
 	local caughtAt = if sim.escaped then 0 else now()
 	state:SetAttribute("CaughtAt", caughtAt)
@@ -1323,6 +1347,7 @@ local function useBooster(round: any, member: Member, boosterId: string): (boole
 			return false, { "티켓이 없습니다" }
 		end
 		round.ticketsUsed += info.Cost
+		Analytics.tickets(player, false, info.Cost, Shop.tickets(player), "Gameplay", boosterId)
 	end
 
 	-- 이 부스터 하나만 안 썼을 때의 비행을 따로 이어 감 (황금 항로·행성 레이더는 거리를 바꾸지 않아 필요 없음).
@@ -1568,9 +1593,14 @@ local function runResults(round: any)
 				player:SetAttribute("BestKm", distance)
 			end
 			player:SetAttribute("Coins", getNumber(player, "Coins") + coins)
-			if tickets > 0 then
-				Shop.add(player, tickets)
+			if tickets > 0 and Shop.add(player, tickets) then
+				Analytics.tickets(player, true, tickets, Shop.tickets(player), "Gameplay", "Award")
 			end
+			-- 분석: 판 진행·온보딩 '정산', 최고 기록 이정표, 정산 코인
+			Analytics.roundStep(player, "Results")
+			Analytics.onboard(player, "Results")
+			Analytics.bestReach(player, getNumber(player, "BestKm"), sim.escaped)
+			Analytics.coins(player, true, coins, getNumber(player, "Coins"), "Gameplay", "Flight Reward")
 			local rank, people = Scoring.rank(member.id, contributions, entries)
 			me = {
 				coins = coins,
@@ -1693,6 +1723,7 @@ local function onPlayerAdded(player: Player)
 	end)
 	if state:GetAttribute("Phase") == "Join" then
 		player:SetAttribute("Role", "Lobby")
+		Analytics.roundStep(player, "Waiting") -- 분석: 탑승 대기 중에 들어옴
 	else
 		-- 판 도중에 들어온 사람은 유령으로 관전
 		lateGhosts += 1

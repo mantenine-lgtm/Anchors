@@ -357,6 +357,25 @@ Roblox 커뮤니티(옛 그룹)에 가입하면 부스터 티켓 3장을 계정�
 - **Studio 테스트:** 저장소를 건드리지 않습니다(`Config.Save.SaveInStudio = false`, 전과 같이 들어올 때마다 처음 코인).
   저장까지 시험하려면 API 접근을 켜고 `SaveInStudio = true`(실서버와 같은 저장소라 시험 뒤에는 되돌림).
 
+## 분석 이벤트 (유입 경로·경제 활동)
+
+Creator Hub › 게임 › 애널리틱스 › **유입 경로(Funnel)** 와 **경제 활동(Economy)** 대시보드를 채웁니다 (Nick 12-12).
+코드는 `src/server/Analytics.luau`, 단계 이름·이정표는 `Config.Analytics`. 대시보드는 게시 뒤 첫 이벤트에서 하루쯤 지나 보입니다.
+
+| 깔때기 | 종류 | 단계 |
+|---|---|---|
+| 온보딩 | 처음 한 번 | Player Joined → Title Closed → Boarded Rocket → First Launch → First Results → First Gacha Pull |
+| Round Flow | 판마다 | Waiting To Board → Boarded → Countdown → Launched → Results |
+| Flight Distance | 판마다 | 이번 비행이 닿은 이정표 (Launched → 10·50·80·100 km 대기권 층 → 400 km … 800,000 km Escaped) |
+| Best Distance | 계정마다 한 번 (진행) | 최고 기록의 이정표 (같은 표) |
+| Booster Shop | 상점을 열 때마다 | Shop Opened (입구 Panel·Booster) → Purchase Prompted (상품) → Purchase Complete |
+
+- **경제 활동:** `Coins` (정산 +, 뽑기 −, 축하 +), `Booster Tickets` (첫 선물·구매·시상·커뮤니티 +, 부스터 −). 잔액은 바뀐 뒤 값.
+- **규칙:** Roblox 는 단계를 건너뛰면 앞 단계를 지난 것으로 세므로, 온보딩·Round Flow 는 바로 앞 단계를 보낸 사람에게만 다음 단계를 보냅니다
+  (시작 화면에 머문 채 자동 탑승한 사람이 '넘김'으로 세지지 않게). 단계 번호는 기록이 번호로 이어지므로 바꿀 때는 뒤에 붙입니다.
+- **화면 알림:** 시작 화면 넘김·상점 열기·구매 창은 화면이 신호 `Funnel` 로 알리고, 서버가 이름·상품을 다시 확인합니다. 구매 완료는 결제를 확인한 서버가 보냅니다.
+- **Studio:** Roblox 가 Studio 이벤트를 받지 않아 부르지 않습니다. `Config.Analytics.PrintInStudio = true` 면 보낼 것을 Output 에 찍습니다.
+
 ## 화면 언어 (번역)
 
 화면 글자는 플레이어의 Roblox 앱 언어를 따릅니다. 한국어 Roblox로 들어오면 한국어, 그 밖의 언어는 모두 영어입니다. 디버그 패널은 개발용이라 한국어 그대로입니다.

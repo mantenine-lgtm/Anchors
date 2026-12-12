@@ -37,6 +37,7 @@ Net.Events = {
 	"ShopBought", -- 서버 -> 그 사람: 결제를 확인하고 티켓을 넣었음 (상품 Id, 티켓 수). 구매 창은 화면이 Roblox 에 바로 띄움
 	"CommunityClaim", -- 클라 -> 서버: 커뮤니티 가입 보상 받기 (화면이 가입 창을 띄운 뒤. 가입은 서버가 다시 확인)
 	"CommunityResult", -- 서버 -> 그 사람: 커뮤니티 보상 결과 (상태, 티켓 수)
+	"Funnel", -- 클라 -> 서버: 분석 알림 ("Title" 시작 화면 넘김 | "ShopOpen" 상점 열기 | "ShopPrompt" 구매 창, 상품 Id). 서버가 이름·값을 다시 확인 (server/Analytics)
 }
 
 local cache: { [string]: RemoteEvent } = {}
