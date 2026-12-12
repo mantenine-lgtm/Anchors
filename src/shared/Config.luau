@@ -1317,7 +1317,7 @@ Config.Shop = {
 -- 가입돼 있으면 계정마다 한 번만 부스터 티켓 Tickets 장 (티켓과 '받음'을 같이 저장, Shop.claim).
 -- 좋아요는 코드로 알 수 없어 확인하지 않음 (게시판은 부탁만, 보상 문장은 가입에만: Nick 12-11 카드)
 Config.Community = {
-	GroupId = 0, -- Roblox 커뮤니티(옛 그룹) 번호. 0 이면 게시판을 만들지 않음 (커뮤니티를 만든 뒤 넣음)
+	GroupId = 1045720043, -- Roblox 커뮤니티 AnchorWorks Games (roblox.com/communities/1045720043, 12-12 만듦). 0 이면 게시판을 만들지 않음
 	Tickets = 3, -- 가입 보상 티켓 (Nick 12-11)
 	ClaimId = "community", -- 저장소에 '받음'을 적는 이름. 바꾸면 모두가 다시 받을 수 있게 됨
 	Board = { 80, -31 }, -- 게시판 가운데 (x, z): 리스폰 판(60, 0) 앞 왼쪽, 엘리베이터 가는 길 옆. 교각 받침(x 84~106, z -22.5 까지)을 비킴
