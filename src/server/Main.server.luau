@@ -9,6 +9,7 @@ local Net = require(Shared:WaitForChild("Net"))
 -- 신호(RemoteEvent)를 먼저 만들어야 다른 모듈이 연결할 수 있음
 Net.setupServer()
 
+local Analytics = require(script.Parent.Analytics)
 local World = require(script.Parent.World)
 local Shop = require(script.Parent.Shop)
 local Profile = require(script.Parent.Profile)
@@ -21,6 +22,7 @@ local RarityHalo = require(script.Parent.RarityHalo)
 local Community = require(script.Parent.Community)
 
 World.build()
+Analytics.start() -- 분석 이벤트 (Creator Hub 유입 경로·경제 활동): 들어온 사람의 온보딩 첫 단계, 화면 알림(Funnel) 받기
 Shop.start() -- 티켓 지갑·구매 처리 (판이 돌기 전에: 들어온 사람의 티켓을 먼저 읽기 시작)
 Profile.start() -- 계정 저장: 코인·최고 기록·부품 (들어온 사람의 속성 Coins·BestKm 도 여기서 넣음)
 Round.start()

@@ -116,6 +116,13 @@ local function refresh()
 	end
 end
 
+-- 분석 알림을 서버로 (server/Analytics). 신호를 기다리느라 화면이 멈추지 않게 따로 보냄
+local function report(key: string, detail: string?)
+	task.spawn(function()
+		Net.event("Funnel"):FireServer(key, detail)
+	end)
+end
+
 function ShopUi.setOpen(open: boolean)
 	if panel == nil or isOpen == open then
 		return
@@ -125,6 +132,7 @@ function ShopUi.setOpen(open: boolean)
 	if open then
 		setStatus("")
 		refresh()
+		report("ShopOpen", "Panel") -- 분석: 상점 깔때기 '상점 열기' (server/Analytics)
 	end
 end
 
@@ -149,6 +157,11 @@ function ShopUi.buy(id: string): boolean
 		return false
 	end
 	promptUntil = os.clock() + PROMPT_GUARD
+	-- 분석: 상점 깔때기 '구매 창'. 상점 창 없이(티켓 없이 부스터를 누름) 띄웠으면 '상점 열기'(입구 Booster)부터
+	if not isOpen then
+		report("ShopOpen", "Booster")
+	end
+	report("ShopPrompt", product.Id)
 	return true
 end
 

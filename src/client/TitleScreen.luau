@@ -23,6 +23,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Lang = require(Shared:WaitForChild("Lang"))
+local Net = require(Shared:WaitForChild("Net"))
 
 local State = require(script.Parent:WaitForChild("State"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
@@ -156,6 +157,13 @@ local function restoreOthers()
 	table.clear(hidden)
 end
 
+-- 분석 알림을 서버로 (server/Analytics). 신호를 기다리느라 화면이 멈추지 않게 따로 보냄
+local function report(key: string, detail: string?)
+	task.spawn(function()
+		Net.event("Funnel"):FireServer(key, detail)
+	end)
+end
+
 -- 넘기기 (떠 있는 동안 한 번만. 막 떴을 때의 입력은 무시)
 local function accept()
 	if stage ~= "open" or os.clock() - openedAt < T.MinShow then
@@ -164,6 +172,7 @@ local function accept()
 	stage = "out"
 	stageAt = os.clock()
 	State.emit("Sound", "Press")
+	report("Title") -- 분석: 온보딩 '시작 화면 넘김' (server/Analytics)
 end
 
 -- 0 → 1 로 튀어나옴 (살짝 넘쳤다가 돌아옴)
@@ -686,6 +695,7 @@ end
 
 function TitleScreen.init()
 	if not T.Enabled then
+		report("Title") -- 시작 화면이 없으면 넘긴 것으로 (온보딩 다음 단계가 막히지 않게)
 		return
 	end
 	local ok, message = pcall(build)
@@ -695,6 +705,7 @@ function TitleScreen.init()
 			gui = nil
 		end
 		warn("[ROFLY] 시작 화면을 만들지 못해 건너뜁니다: " .. tostring(message))
+		report("Title")
 		return
 	end
 	openedAt = os.clock()
