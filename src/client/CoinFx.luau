@@ -639,7 +639,8 @@ local function popup(burst: Burst)
 	if burst.power >= 0.7 then
 		text ..= "!"
 	end
-	local size = math.floor(16 + 16 * burst.power + 0.5)
+	-- 영어는 칸(360)에 들어가게 줄임 ('+1,000 Stratosphere Breakthrough!' 처럼 층 돌파 이름이 길 때, 12-12 병합 검사에서 폰 넘침)
+	local size = Ui.fitText(text, math.floor(16 + 16 * burst.power + 0.5), 10, 360)
 	-- 겹치지 않게: 막 뜬 글자가 있으면 그 아래에
 	local below = 0
 	for _, effect in ipairs(effects) do

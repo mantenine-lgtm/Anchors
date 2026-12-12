@@ -11,7 +11,7 @@
 --  · 하늘: 행성마다 다른 천체(붉은 해, 달, 고리 행성, 성운, 오로라, 구름). 하늘빛은 Planets.luau 의 Sky 를 Backdrop 이 씀.
 --  · 분위기: 떠다니는 입자·빛나는 소품의 불빛·발사장 불빛 색은 PlanetMood.luau 가 행성을 만들 때 더함 (빛·색감도 그 모듈).
 --  · 비행: 로켓은 원점에 그대로 있고 행성 쪽을 움직입니다. 처음 몇 초는 실제처럼 아래로 내려가고,
---    그 뒤로는 '보이는 고도'가 거리(km)의 0.38제곱으로 느리게 늘어 행성이 점점 작아지는 공이 됩니다.
+--    그 뒤로는 '보이는 고도'가 거리(km)를 따라 늘어 행성이 점점 작아지는 공이 됩니다 (2 km 부터 더 빨리 멀어짐, Nick 12-12).
 --    카메라는 옆을 보고 있으므로 행성을 시선 아래쪽으로 돌려 놓아 화면에 계속 보이게 합니다
 --    (선실: 선실 어디에 서 있든 +Z 외창 너머, 지평선이 창 아래쪽에 걸림. 바깥 시점: 로켓 뒤 아래쪽, 작아지면 옆으로 비킴).
 --    발사 전과 발사 직후에는 실제 자리(발사대 아래)에 있다가 보이는 고도가 오르면서 그 자리로 옮겨 갑니다.
@@ -50,8 +50,15 @@ local SKY_DISTANCE = 1600 -- 하늘 천체까지 거리 (멀수록 대기 안개
 
 -- ------------------------------------------------------------ 비행 중 멀어지는 정도
 local TRUE_STUDS_PER_KM = 1000 * W.StudsPerMeter -- 실제 높이 (처음 몇 초)
-local FAR_SCALE = 418 -- 그 뒤 보이는 고도 = FAR_SCALE × km^FAR_POWER (스터드)
-local FAR_POWER = 0.381 -- (선실에서 1 km = 각반지름 약 59도, 30 km = 41도, 100 km = 33도, 36,000 km = 6.7도, 80만 km = 2.2도)
+local FAR_SCALE = 418 -- 그 뒤 보이는 고도 = FAR_SCALE × km^FAR_POWER × (1 + km/AWAY_KM)^AWAY_POWER / (1 + km/SPACE_KM)^SPACE_POWER (스터드)
+local FAR_POWER = 0.381
+-- 행성이 공처럼 보이기 시작하면 더 빨리 작아지며 멀어짐 (Nick 12-12 "행성이 어느정도 보이기 시작하면 행성이 작아지면서 멀어지는것처럼"):
+-- 2 km 부터 고도가 더 가파르게 늘고, 우주(150 km 쯤)부터는 다시 느리게. 선실에서 본 각반지름:
+-- 1 km 약 60도(예전 61) · 10 km 40도(예전 49) · 30 km 28도(41) · 100 km 18도(34) · 400 km 11도(25) · 36,000 km 2.7도(6.7) · 80만 km 1도(2.2)
+local AWAY_KM = 2
+local AWAY_POWER = 0.3
+local SPACE_KM = 150
+local SPACE_POWER = 0.36
 local MAX_DISTANCE = 4500 -- 카메라에서 행성 중심까지 이보다 멀면 크기를 줄여 그만큼 가깝게 둠 (안개에 덜 흐려짐).
 -- 반지름의 1.5배: 발사 전(선실·바깥 시점 카메라에서 중심까지 약 3100)에는 줄이지 않음 (줄이면 발사 광장도 같이 줄어 움직임)
 local SCALE_STEPS = 32 -- 크기 배율은 2배마다 이만큼의 단계로만 바꿈 (크기 바꾸기는 무거워서 자주 하지 않음. 보이는 모습은 같음)
@@ -701,13 +708,13 @@ local function build(planet: Planets.Planet, seed: number)
 end
 
 -- ------------------------------------------------------------ 비행 중 행성 자리
--- 보이는 고도(스터드): 처음 100 스터드쯤은 실제 높이, 그 뒤는 km^0.381 로 느리게 (둘 중 작은 쪽을 부드럽게 고름)
+-- 보이는 고도(스터드): 처음 100 스터드쯤은 실제 높이, 그 뒤는 km^0.381 로 느리게, 2 km 부터는 더 빨리 멀어짐 (둘 중 작은 쪽을 부드럽게 고름)
 function Planet.visualAltitude(km: number): number
 	if km <= 0 then
 		return 0
 	end
 	local trueAltitude = km * TRUE_STUDS_PER_KM
-	local farAltitude = FAR_SCALE * km ^ FAR_POWER
+	local farAltitude = FAR_SCALE * km ^ FAR_POWER * (1 + km / AWAY_KM) ^ AWAY_POWER / (1 + km / SPACE_KM) ^ SPACE_POWER
 	return (trueAltitude ^ -3 + farAltitude ^ -3) ^ (-1 / 3)
 end
 

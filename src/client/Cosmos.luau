@@ -847,6 +847,7 @@ end
 
 -- ------------------------------------------------------------ 매 프레임
 local active = false -- 우주 풍경이 켜져 있는지 (대기권 밖 비행·정산)
+local spaceSince = -1 -- 이번 비행에서 대기권 끝을 넘은 시각 (os.clock, 아직이면 -1)
 local stationTurn = 0
 
 local function hideAll()
@@ -892,14 +893,22 @@ function Cosmos.update(dt: number)
 	local phase = State.phase()
 	local inFlight = phase == "Flight" or phase == "Results"
 	local km = if inFlight then State.flight.km else 0
-	local shown = if inFlight then SpaceZones.shown(km) else 0
+	local clock = os.clock()
+	-- 대기권 끝을 넘은 시각: 느린 로켓도 늦어도 Config.Space.FadeSeconds 안에 우주 배경이 다 나타나게 (SpaceZones.shown)
+	if inFlight and km >= SpaceZones.startKm() then
+		if spaceSince < 0 then
+			spaceSince = clock
+		end
+	else
+		spaceSince = -1
+	end
+	local shown = if inFlight then SpaceZones.shown(km, if spaceSince >= 0 then clock - spaceSince else nil) else 0
 	if shown <= 0 then
 		if active then
 			hideAll()
 		end
 		return
 	end
-	local clock = os.clock()
 	local escapeKm = State.rules().EscapeKm
 	local escaped = State.flag("Escaped")
 	local safety = if escaped then 1 else SpaceZones.safety(km, escapeKm)
